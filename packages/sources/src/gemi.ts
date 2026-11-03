@@ -1,0 +1,242 @@
+// Client for the GEMI OpenData API, the Greek business register. Schemas
+// follow the API's published Swagger 2.0 spec at
+// https://opendata-api.businessportal.gr/api-docs; see ../context.md.
+
+import { z } from "zod";
+import { readJson, send, type TransportOptions } from "./http";
+
+const SOURCE = "GEMI";
+export const GEMI_BASE_URL =
+  "https://opendata-api.businessportal.gr/api/opendata/v1";
+/** The API rejects larger search pages. */
+export const GEMI_MAX_PAGE_SIZE = 200;
+
+const codeSchema = z.object({ id: z.number(), descr: z.string() });
+
+const personSchema = z.object({
+  /** Set for a natural person. */
+  personName: z.string().nullish(),
+  /** Set for a legal entity. */
+  businessName: z.string().nullish(),
+  role: z.string().nullish(),
+  dtFrom: z.string().nullish(),
+  dtTo: z.string().nullish(),
+  isRepresentativeAlone: z.boolean().nullish(),
+  isRepresentativeInCommon: z.boolean().nullish(),
+  percentage: z.string().nullish(),
+  category: z.string().nullish(),
+});
+
+const activitySchema = z.object({
+  activity: z.object({
+    id: z.string(),
+    descr: z.string(),
+    kadVersion: z.string().nullish(),
+  }),
+  type: z.string().nullish(),
+  dtFrom: z.string().nullish(),
+  dtTo: z.string().nullish(),
+});
+
+export const gemiCompanySchema = z.object({
+  arGemi: z.number(),
+  afm: z.string().nullish(),
+  coNameEl: z.string(),
+  coNamesEn: z.array(z.string()).nullish(),
+  coTitlesEl: z.array(z.string()).nullish(),
+  coTitlesEn: z.array(z.string()).nullish(),
+  municipality: codeSchema.nullish(),
+  prefecture: codeSchema.nullish(),
+  city: z.string().nullish(),
+  street: z.string().nullish(),
+  streetNumber: z.string().nullish(),
+  zipCode: z.string().nullish(),
+  poBox: z.string().nullish(),
+  url: z.string().nullish(),
+  email: z.string().nullish(),
+  isBranch: z.boolean().nullish(),
+  objective: z.string().nullish(),
+  legalType: codeSchema.nullish(),
+  gemiOffice: codeSchema.nullish(),
+  incorporationDate: z.string().nullish(),
+  lastStatusChange: z.string().nullish(),
+  status: codeSchema.nullish(),
+  autoRegistered: z.boolean().nullish(),
+  activities: z.array(activitySchema).nullish(),
+  persons: z.array(personSchema).nullish(),
+  // The spec leaves the fields of these objects undocumented.
+  capital: z.array(z.record(z.string(), z.unknown())).nullish(),
+  stocks: z.array(z.record(z.string(), z.unknown())).nullish(),
+  branch: z.array(z.number()).nullish(),
+});
+
+const searchResultSchema = z.object({
+  searchMetadata: z.object({
+    totalCount: z.number(),
+    resultsOffset: z.number(),
+    // The spec types the page size as a string.
+    resultsSize: z.coerce.number(),
+  }),
+  searchResults: z.array(gemiCompanySchema),
+});
+
+const documentSetSchema = z.object({
+  decision: z
+    .array(
+      z.object({
+        dateAssemblyDecided: z.string().nullish(),
+        assembly: z.string().nullish(),
+        summary: z.string().nullish(),
+        kak: z.string().nullish(),
+        decisionSubject: z.string().nullish(),
+        decisionSubjectID: z.string().nullish(),
+        dateAnnounced: z.string().nullish(),
+        assemblyDecisionUrl: z.string().nullish(),
+        dateRegistrated: z.string().nullish(),
+        applicationStatusId: z.string().nullish(),
+        applicationStatusDescription: z.string().nullish(),
+        referenceKak: z.string().nullish(),
+      }),
+    )
+    .nullish(),
+  publication: z
+    .array(z.object({ url: z.string().nullish(), kad: z.string().nullish() }))
+    .nullish(),
+});
+
+// Entries differ by list (municipalities carry a prefectureId, offices an
+// address), so unknown fields are kept.
+const metadataEntrySchema = z.looseObject({
+  id: z.union([z.number(), z.string()]),
+  descr: z.string(),
+  descrEn: z.string().nullish(),
+  lastUpdated: z.string().nullish(),
+});
+
+export type GemiCompany = z.infer<typeof gemiCompanySchema>;
+export type GemiCompanySearchResult = z.infer<typeof searchResultSchema>;
+export type GemiDocumentSet = z.infer<typeof documentSetSchema>;
+export type GemiMetadataEntry = z.infer<typeof metadataEntrySchema>;
+export type GemiMetadataList =
+  | "activities"
+  | "prefectures"
+  | "municipalities"
+  | "companyStatuses"
+  | "legalTypes"
+  | "gemiOffices"
+  | "assemblySubjects";
+
+/** Search filters; the API needs at least one and combines them with AND. */
+export interface GemiCompanySearch {
+  arGemi?: number;
+  afm?: string;
+  /** Matches part of the name or the distinctive title. */
+  name?: string;
+  legalTypes?: readonly number[];
+  gemiOffices?: readonly number[];
+  municipalities?: readonly number[];
+  prefectures?: readonly number[];
+  statuses?: readonly number[];
+  isActive?: boolean;
+  /** Activity (KAD) codes. */
+  activities?: readonly string[];
+  /** A field name, prefixed with + for ascending or - for descending. */
+  sortBy?: string;
+  offset?: number;
+  size?: number;
+}
+
+export function gemiSearchParams(search: GemiCompanySearch): URLSearchParams {
+  const params = new URLSearchParams();
+  const set = (key: string, value: string | number | boolean | undefined) => {
+    if (value !== undefined && value !== "") params.set(key, String(value));
+  };
+  const list = (key: string, values?: readonly (string | number)[]) => {
+    if (values?.length) params.set(key, values.join(","));
+  };
+
+  set("arGemi", search.arGemi);
+  // GEMI stores tax IDs as 9-digit strings, so leading zeros matter.
+  set("afm", search.afm?.padStart(9, "0"));
+  set("name", search.name);
+  list("legalTypes", search.legalTypes);
+  list("gemiOffices", search.gemiOffices);
+  list("municipalities", search.municipalities);
+  list("prefectures", search.prefectures);
+  list("statuses", search.statuses);
+  set("isActive", search.isActive);
+  list("activities", search.activities);
+  if (!params.toString()) {
+    throw new Error("GEMI company search needs at least one filter");
+  }
+
+  const size = search.size ?? GEMI_MAX_PAGE_SIZE;
+  if (!Number.isInteger(size) || size < 1 || size > GEMI_MAX_PAGE_SIZE) {
+    throw new RangeError(
+      `GEMI search size must be 1 to ${GEMI_MAX_PAGE_SIZE}, got ${size}`,
+    );
+  }
+  set("resultsSortBy", search.sortBy);
+  set("resultsOffset", search.offset);
+  set("resultsSize", size);
+  return params;
+}
+
+export interface GemiClientOptions extends TransportOptions {
+  apiKey: string;
+  baseUrl?: string;
+}
+
+export function createGemiClient(options: GemiClientOptions) {
+  const baseUrl = options.baseUrl ?? GEMI_BASE_URL;
+
+  async function get(path: string) {
+    const url = `${baseUrl}${path}`;
+    const response = await send(
+      url,
+      { headers: { api_key: options.apiKey, accept: "application/json" } },
+      options,
+    );
+    return { url, response };
+  }
+
+  return {
+    async searchCompanies(
+      search: GemiCompanySearch,
+    ): Promise<GemiCompanySearchResult> {
+      const { url, response } = await get(
+        `/companies?${gemiSearchParams(search)}`,
+      );
+      return searchResultSchema.parse(await readJson(SOURCE, url, response));
+    },
+
+    /** Returns null when no company has that GEMI number. */
+    async getCompany(arGemi: number): Promise<GemiCompany | null> {
+      const { url, response } = await get(`/companies/${arGemi}`);
+      if (response.status === 404) {
+        await response.body?.cancel();
+        return null;
+      }
+      return gemiCompanySchema.parse(await readJson(SOURCE, url, response));
+    },
+
+    /** A company's public decisions and publications; empty when it has none. */
+    async getCompanyDocuments(arGemi: number): Promise<GemiDocumentSet> {
+      const { url, response } = await get(`/companies/${arGemi}/documents`);
+      if (response.status === 404) {
+        await response.body?.cancel();
+        return { decision: [], publication: [] };
+      }
+      return documentSetSchema.parse(await readJson(SOURCE, url, response));
+    },
+
+    async listMetadata(list: GemiMetadataList): Promise<GemiMetadataEntry[]> {
+      const { url, response } = await get(`/metadata/${list}`);
+      return z
+        .array(metadataEntrySchema)
+        .parse(await readJson(SOURCE, url, response));
+    },
+  };
+}
+
+export type GemiClient = ReturnType<typeof createGemiClient>;

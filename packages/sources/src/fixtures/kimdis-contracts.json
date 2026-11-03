@@ -1,0 +1,419 @@
+{
+  "pageable": {
+    "pageNumber": 0,
+    "pageSize": 50,
+    "sort": {
+      "sorted": false,
+      "unsorted": true,
+      "empty": true
+    },
+    "offset": 0,
+    "paged": true,
+    "unpaged": false
+  },
+  "last": false,
+  "totalPages": 27,
+  "totalElements": 1305,
+  "numberOfElements": 50,
+  "first": true,
+  "size": 50,
+  "number": 0,
+  "sort": {
+    "sorted": false,
+    "unsorted": true,
+    "empty": true
+  },
+  "empty": false,
+  "content": [
+    {
+      "title": "Παροχή υπηρεσιών Εσωτερικού Ελέγχου σύμφωνα με τον ν. 4795/2021",
+      "referenceNumber": "26SYMV019905518",
+      "prevReferenceNo": null,
+      "noticeReferenceNumber": null,
+      "submissionDate": "2026-10-01T23:58:16.142",
+      "lastUpdateDate": null,
+      "contractSignedDate": "2026-10-01",
+      "startDate": "2026-10-01",
+      "noEndDate": false,
+      "endDate": "2027-06-30",
+      "cancelled": false,
+      "cancellationDate": null,
+      "cancellationType": null,
+      "cancellationReason": null,
+      "cancellationADA": null,
+      "decisionRelatedAda": null,
+      "contractNumber": "5757/2026",
+      "authorEmail": "redacted@example.gr",
+      "organizationVatNumber": "998565714",
+      "greekOrganizationVatNumber": null,
+      "commitmentNo": null,
+      "diavgeiaADA": null,
+      "aaht": "1007.E81703.0001",
+      "budget": null,
+      "contractBudget": 14500,
+      "bidsSubmitted": null,
+      "maxBidsSubmitted": 3,
+      "numberOfSections": 1,
+      "assignedContract": {
+        "key": "2",
+        "value": "Όχι"
+      },
+      "socialContract": {
+        "key": "2",
+        "value": "Όχι"
+      },
+      "centralGovernmentAuthority": {
+        "key": "2",
+        "value": "Όχι"
+      },
+      "nutsCodes": [
+        {
+          "nutsCode": {
+            "key": "EL533",
+            "value": "Φλώρινα"
+          }
+        }
+      ],
+      "approvedRequestsList": [],
+      "organization": {
+        "key": "6254",
+        "value": "ΔΗΜΟΣ ΠΡΕΣΠΩΝ"
+      },
+      "procedureType": {
+        "key": "6",
+        "value": "Απευθείας ανάθεση"
+      },
+      "awardProcedure": null,
+      "nutsCode": {
+        "key": "EL533",
+        "value": "Φλώρινα"
+      },
+      "nutsCity": "ΛΑΙΜΟΣ ΠΡΠΕΣΠΩΝ ΦΛΩΡΙΝΑ",
+      "nutsPostalCode": "53150",
+      "nutsCountry": {
+        "key": "GR",
+        "value": "Ελλάδα"
+      },
+      "centralizedMarkets": [
+        {
+          "centralizedMarket": {
+            "key": "8",
+            "value": "Δεν χρησιμοποιείται"
+          }
+        }
+      ],
+      "legalContext": {
+        "key": "5",
+        "value": "ν.4412/2016 - Βιβλίο Ι – κάτω των ορίων"
+      },
+      "contractType": {
+        "key": "9",
+        "value": "Υπηρεσίες"
+      },
+      "assignCriteria": {
+        "key": "2",
+        "value": "Βάσει τιμής"
+      },
+      "classificationOfPublicLawOrganization": {
+        "key": "2",
+        "value": "ΟΤΑ"
+      },
+      "typeOfContractingAuthority": {
+        "key": "9",
+        "value": "ΝΠΔΔ"
+      },
+      "contractingAuthorityActivity": {
+        "key": "1",
+        "value": "Γενικές δημόσιες υπηρεσίες"
+      },
+      "contractDuration": 10,
+      "contractDurationUnitOfMeasure": {
+        "key": "3",
+        "value": "Μήνες"
+      },
+      "contractRelatedADA": {
+        "number1": null,
+        "number2": null,
+        "number3": "9ΔΝΔΩΞ8-5Τ3"
+      },
+      "fundingDetails": {
+        "publicFundingRef": null,
+        "publicFundingRefNum": null,
+        "publicFundingRefOps": null,
+        "cofundProgramRef": null,
+        "selfFundProgramRef": "010.2420903001",
+        "espaFundProgramRef": null,
+        "regularBudgetFundedProgramRef": null
+      },
+      "contractingDataDetails": {
+        "unitsOperator": {
+          "key": "81389",
+          "value": "ΓΡΑΦΕΙΟ ΔΗΜΑΡΧΟΥ"
+        },
+        "signers": {
+          "key": "0",
+          "value": "REDACTED"
+        },
+        "contractingMembersDataList": [
+          {
+            "country": {
+              "key": "GR",
+              "value": "Ελλάδα"
+            },
+            "vatNumber": "803036380",
+            "greekVatNumber": true,
+            "name": "ΕΣΩΤΕΡΙΚΟΙ ΕΛΕΓΚΤΕΣ ΜΟΝΟΠΡΟΣΩΠΗ ΙΚΕ",
+            "transactorDescription": null
+          }
+        ]
+      },
+      "totalCostWithVAT": 17980.0,
+      "totalCostWithoutVAT": 14500.0,
+      "objectDetailsList": [
+        {
+          "quantity": 1,
+          "type": {
+            "key": "E48",
+            "value": "Υπηρεσία"
+          },
+          "costWithoutVAT": 14500,
+          "vat": "24",
+          "currency": {
+            "key": "EUR",
+            "value": "Ευρώ"
+          },
+          "shortDescription": "Σύμφωνα με την υπ’ αριθ. 107/2026 Μελέτη του Δήμου Πρεσπών (αρ. πρωτ. 4973/02-09-2026), και στο πλαίσιο των υποχρεώσεων του Δήμου για την εφαρμογή συστήματος και διαδικασιών εσωτερικού ελέγχου, κρίνεται αναγκαία η παροχή ανεξάρτητων υπηρεσιών εσωτερικού ελέγχου, με σκοπό την ενίσχυση του υφιστάμενου συστήματος εσωτερικού ελέγχου, τη βελτίωση της λειτουργικότητας των υπηρεσιών, την πρόληψη σφαλμάτω",
+          "cpvs": [
+            {
+              "key": "79212200-5",
+              "value": "Υπηρεσίες εσωτερικού διαχειριστικού ελέγχου"
+            }
+          ],
+          "greenContracts": {
+            "key": "1",
+            "value": "Δεν εμπίπτει στο ΕΣΔ"
+          },
+          "goodServices": null,
+          "cityOfConstruction": null,
+          "countryOfDelivery": {
+            "key": "GR",
+            "value": "Ελλάδα"
+          },
+          "addressForDelivery": null,
+          "postalCode": null,
+          "city": "ΛΑΙ",
+          "streetNumber": null,
+          "budgetCode": null,
+          "requestRefNo": "26AWRD019870143"
+        }
+      ],
+      "additionalContractTypes": null,
+      "mixedContract": false,
+      "requestRefNo": null,
+      "nextRefNo": null,
+      "nextExtended": null,
+      "nextModified": null,
+      "auctionRefNo": "26AWRD019870143",
+      "paymentRefNo": [],
+      "revoked": false,
+      "revocationStatus": null,
+      "revocationReason": null,
+      "exceptions": null
+    },
+    {
+      "title": "ΔΟΚΙΜΑΣΤΙΚΗ ΣΥΜΒΑΣΗ",
+      "referenceNumber": "26SYMV000000014",
+      "prevReferenceNo": null,
+      "noticeReferenceNumber": null,
+      "submissionDate": "2026-01-01T12:00:00.00",
+      "lastUpdateDate": null,
+      "contractSignedDate": "2026-01-01",
+      "startDate": "2026-01-01",
+      "noEndDate": false,
+      "endDate": "2026-01-05",
+      "cancelled": false,
+      "cancellationDate": null,
+      "cancellationType": null,
+      "cancellationReason": null,
+      "cancellationADA": null,
+      "decisionRelatedAda": null,
+      "contractNumber": "1",
+      "authorEmail": "redacted@example.gr",
+      "organizationVatNumber": "000000000",
+      "greekOrganizationVatNumber": null,
+      "commitmentNo": null,
+      "diavgeiaADA": null,
+      "aaht": "0000.E00000.0000",
+      "budget": null,
+      "contractBudget": 1000,
+      "bidsSubmitted": null,
+      "maxBidsSubmitted": 1,
+      "numberOfSections": 1,
+      "assignedContract": {
+        "key": "1",
+        "value": "Ναι"
+      },
+      "socialContract": {
+        "key": "2",
+        "value": "Όχι"
+      },
+      "centralGovernmentAuthority": {
+        "key": "2",
+        "value": "Όχι"
+      },
+      "nutsCodes": [
+        {
+          "nutsCode": {
+            "key": "EL",
+            "value": "ΕΛΛΑΔΑ"
+          }
+        }
+      ],
+      "approvedRequestsList": [],
+      "organization": {
+        "key": "1",
+        "value": "ΔΟΚΙΜΑΣΤΙΚΟΣ ΦΟΡΕΑΣ"
+      },
+      "procedureType": {
+        "key": "6",
+        "value": "Απευθείας ανάθεση"
+      },
+      "awardProcedure": null,
+      "nutsCode": {
+        "key": "EL",
+        "value": "ΕΛΛΑΔΑ"
+      },
+      "nutsCity": "ΔΟΚΙΜΗ",
+      "nutsPostalCode": "00000",
+      "nutsCountry": {
+        "key": "GR",
+        "value": "Ελλάδα"
+      },
+      "centralizedMarkets": [
+        {
+          "centralizedMarket": {
+            "key": "8",
+            "value": "Δεν χρησιμοποιείται"
+          }
+        }
+      ],
+      "legalContext": {
+        "key": "5",
+        "value": "ν.4412/2016 - Βιβλίο Ι – κάτω των ορίων"
+      },
+      "contractType": {
+        "key": "9",
+        "value": "Υπηρεσίες"
+      },
+      "assignCriteria": {
+        "key": "2",
+        "value": "Βάσει τιμής"
+      },
+      "classificationOfPublicLawOrganization": {
+        "key": "4",
+        "value": "Εκτός Γενικής Κυβέρνησης"
+      },
+      "typeOfContractingAuthority": {
+        "key": "9",
+        "value": "ΝΠΔΔ"
+      },
+      "contractingAuthorityActivity": {
+        "key": "12",
+        "value": "Τυχόν άλλη δραστηριότητα"
+      },
+      "contractDuration": 4,
+      "contractDurationUnitOfMeasure": {
+        "key": "1",
+        "value": "Ημέρες"
+      },
+      "contractRelatedADA": {
+        "number1": null,
+        "number2": null,
+        "number3": "ΔΟΚΙΜΗ-000"
+      },
+      "fundingDetails": {
+        "publicFundingRef": null,
+        "publicFundingRefNum": null,
+        "publicFundingRefOps": null,
+        "cofundProgramRef": null,
+        "selfFundProgramRef": null,
+        "espaFundProgramRef": null,
+        "regularBudgetFundedProgramRef": "0000000000"
+      },
+      "contractingDataDetails": {
+        "unitsOperator": {
+          "key": "1",
+          "value": "ΓΡΑΜΜΑΤΕΙΑ"
+        },
+        "signers": {
+          "key": "0",
+          "value": "REDACTED"
+        },
+        "contractingMembersDataList": [
+          {
+            "country": {
+              "key": "GR",
+              "value": "Ελλάδα"
+            },
+            "vatNumber": "000000000",
+            "greekVatNumber": false,
+            "name": "ΔΟΚΙΜΑΣΤΙΚΟΣ ΑΝΑΔΟΧΟΣ",
+            "transactorDescription": null
+          }
+        ]
+      },
+      "totalCostWithVAT": 1240.0,
+      "totalCostWithoutVAT": 1000.0,
+      "objectDetailsList": [
+        {
+          "quantity": 0,
+          "type": {
+            "key": "E48",
+            "value": "Υπηρεσία"
+          },
+          "costWithoutVAT": 1000,
+          "vat": "24",
+          "currency": {
+            "key": "EUR",
+            "value": "Ευρώ"
+          },
+          "shortDescription": "ΔΟΚΙΜΑΣΤΙΚΗ ΕΡΓΑΣΙΑ",
+          "cpvs": [
+            {
+              "key": "44112400-2",
+              "value": "Οροφές"
+            }
+          ],
+          "greenContracts": {
+            "key": "1",
+            "value": "Δεν εμπίπτει στο ΕΣΔ"
+          },
+          "goodServices": null,
+          "cityOfConstruction": null,
+          "countryOfDelivery": {
+            "key": "GR",
+            "value": "Ελλάδα"
+          },
+          "addressForDelivery": null,
+          "postalCode": null,
+          "city": "ΔΟΚΙΜΗ",
+          "streetNumber": null,
+          "budgetCode": null,
+          "requestRefNo": "26AWRD000000013"
+        }
+      ],
+      "additionalContractTypes": null,
+      "mixedContract": false,
+      "requestRefNo": null,
+      "nextRefNo": null,
+      "nextExtended": null,
+      "nextModified": null,
+      "auctionRefNo": "26AWRD000000013",
+      "paymentRefNo": ["26PAY000000015", "26PAY000000016"],
+      "revoked": false,
+      "revocationStatus": null,
+      "revocationReason": null,
+      "exceptions": null
+    }
+  ]
+}

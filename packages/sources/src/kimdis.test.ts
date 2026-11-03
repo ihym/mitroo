@@ -1,0 +1,51 @@
+import { describe, expect, it, vi } from "vitest";
+import contracts from "./fixtures/kimdis-contracts.json";
+import { createKimdisClient } from "./kimdis";
+
+describe("createKimdisClient", () => {
+  it("posts the criteria and parses contracts with their contractors", async () => {
+    const fetch = vi.fn(async () => Response.json(contracts));
+    const kimdis = createKimdisClient({ fetch });
+
+    const page = await kimdis.searchContracts(
+      { dateFrom: "2026-10-01", dateTo: "2026-10-01" },
+      0,
+    );
+
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toMatch(/\/contract\?page=0$/);
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(String(init.body))).toEqual({
+      dateFrom: "2026-10-01",
+      dateTo: "2026-10-01",
+    });
+    expect(page.totalElements).toBe(1305);
+    expect(
+      page.content[0]?.contractingDataDetails?.contractingMembersDataList?.[0]
+        ?.vatNumber,
+    ).toBe("803036380");
+  });
+
+  it("treats KIMDIS's 404 for no matches as an empty page", async () => {
+    const fetch = vi.fn(async () =>
+      Response.json(
+        { message: "No contracts found for the given criteria", status: 404 },
+        { status: 404 },
+      ),
+    );
+    const kimdis = createKimdisClient({ fetch });
+
+    const page = await kimdis.searchContracts({ vatNumber: "800863970" }, 2);
+
+    expect(page).toMatchObject({ content: [], totalElements: 0, number: 2 });
+  });
+
+  it("still fails on any other 404", async () => {
+    const fetch = vi.fn(async () => new Response("Not Found", { status: 404 }));
+    const kimdis = createKimdisClient({ fetch });
+
+    await expect(
+      kimdis.searchContracts({ vatNumber: "1" }),
+    ).rejects.toMatchObject({ name: "SourceHttpError", status: 404 });
+  });
+});

@@ -1,0 +1,53 @@
+{
+  "arGemi": 143321901000,
+  "afm": "800863970",
+  "coNameEl": "ΣΚΡΟΥΤΖ ΑΝΩΝΥΜΗ ΕΤΑΙΡΕΙΑ ΥΠΗΡΕΣΙΕΣ ΔΙΑΔΙΚΤΥΟΥ",
+  "coNamesEn": ["SKROUTZ SOCIETE ANONYME INTERNET SERVICES"],
+  "coTitlesEl": ["ΣΚΡΟΥΤΖ Α.Ε"],
+  "coTitlesEn": ["SKROUTZ SA", "SKROUTZ A.E"],
+  "municipality": { "id": 1, "descr": "ΝΕΑΣ ΙΩΝΙΑΣ" },
+  "prefecture": { "id": 1, "descr": "ΒΟΡΕΙΟΥ ΤΟΜΕΑ ΑΘΗΝΩΝ" },
+  "city": "ΝΕΑ ΙΩΝΙΑ",
+  "street": "ΑΛΕΚΟΥ ΠΑΝΑΓΟΥΛΗ",
+  "streetNumber": "91",
+  "zipCode": "14234",
+  "poBox": null,
+  "url": "https://www.skroutz.gr/",
+  "email": null,
+  "isBranch": false,
+  "objective": "Παροχή υπηρεσιών διαδικτύου.",
+  "legalType": { "id": 1, "descr": "ΑΕ" },
+  "gemiOffice": { "id": 1, "descr": "ΚΕΝΤΡΙΚΗ ΥΠΗΡΕΣΙΑ ΓΕΜΗ" },
+  "incorporationDate": "2017-08-02",
+  "lastStatusChange": "2017-08-02",
+  "status": { "id": 3, "descr": "Ενεργή" },
+  "autoRegistered": true,
+  "activities": [
+    {
+      "activity": {
+        "id": "63120000",
+        "descr": "Δραστηριότητες διαδικτυακών πυλών",
+        "kadVersion": "2008"
+      },
+      "type": "Κύρια",
+      "dtFrom": "2017-08-02",
+      "dtTo": null
+    }
+  ],
+  "persons": [
+    {
+      "personName": "ΔΟΚΙΜΑΣΤΙΚΟ ΠΡΟΣΩΠΟ",
+      "businessName": null,
+      "role": "Πρόεδρος Δ.Σ.",
+      "dtFrom": "2024-06-30",
+      "dtTo": null,
+      "isRepresentativeAlone": true,
+      "isRepresentativeInCommon": false,
+      "percentage": null,
+      "category": "Μέλος Δ.Σ."
+    }
+  ],
+  "capital": [{ "capitalStock": 62820, "currency": "EUR" }],
+  "stocks": [],
+  "branch": [143321901001]
+}

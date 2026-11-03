@@ -1,0 +1,85 @@
+// Shared transport for the public-data clients: retries, timeouts, and the
+// error type callers see when a source refuses a request.
+
+export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
+
+export interface TransportOptions {
+  /** Replaces the global fetch, mainly for tests. */
+  fetch?: FetchLike;
+  /** Waits between retries; tests pass one that resolves at once. */
+  sleep?: (ms: number) => Promise<void>;
+  /** Retries after the first attempt for throttled or failing responses. */
+  retries?: number;
+  /** Timeout for each attempt. */
+  timeoutMs?: number;
+}
+
+export class SourceHttpError extends Error {
+  readonly source: string;
+  readonly status: number;
+  readonly url: string;
+  /** The start of the response body, for diagnosis. */
+  readonly body: string;
+
+  constructor(source: string, status: number, url: string, body: string) {
+    super(`${source} responded ${status} for ${url}`);
+    this.name = "SourceHttpError";
+    this.source = source;
+    this.status = status;
+    this.url = url;
+    this.body = body;
+  }
+}
+
+// GEMI answers 503 when overloaded and the public GEMI site answers 429 to
+// back-to-back requests, so both are worth waiting out.
+const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
+
+export async function send(
+  url: string,
+  init: RequestInit,
+  options: TransportOptions = {},
+): Promise<Response> {
+  const doFetch = options.fetch ?? fetch;
+  const sleep = options.sleep ?? defaultSleep;
+  const retries = options.retries ?? 4;
+  const timeoutMs = options.timeoutMs ?? 30_000;
+
+  for (let attempt = 0; ; attempt++) {
+    const response = await doFetch(url, {
+      ...init,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!RETRYABLE_STATUSES.has(response.status) || attempt >= retries) {
+      return response;
+    }
+    await response.body?.cancel();
+    await sleep(retryDelayMs(response, attempt));
+  }
+}
+
+/** Parses a successful response's JSON body, or throws SourceHttpError. */
+export async function readJson(
+  source: string,
+  url: string,
+  response: Response,
+): Promise<unknown> {
+  const text = await response.text();
+  if (!response.ok) {
+    throw new SourceHttpError(source, response.status, url, text.slice(0, 500));
+  }
+  return JSON.parse(text);
+}
+
+function retryDelayMs(response: Response, attempt: number): number {
+  // Retry-After may also be an HTTP date; that falls back to backoff.
+  const seconds = Number(response.headers.get("retry-after"));
+  if (Number.isFinite(seconds) && seconds > 0) {
+    return Math.min(seconds, 60) * 1000;
+  }
+  return Math.min(1000 * 2 ** attempt, 30_000);
+}
+
+function defaultSleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}

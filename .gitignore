@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.nitro/
+.output/
+.tanstack/
+.turbo/
+coverage/
+test-results/
+.env
+.env.local
+.env.*.local
+*.log
+*.tsbuildinfo
+*.pem
+*.key
+.DS_Store

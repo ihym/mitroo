@@ -1,0 +1,138 @@
+{
+  "decisions": [
+    {
+      "protocolNumber": "73164",
+      "adam": null,
+      "subject": "ΟΡΙΣΤΙΚΟΠΟΙΗΣΗ ΠΛΗΡΩΜΗΣ ΕΡΓΟΥ",
+      "issueDate": 1793318400000,
+      "organizationId": "99206913",
+      "signerIds": ["100059488"],
+      "unitIds": ["100059487"],
+      "decisionTypeId": "Β.2.2",
+      "thematicCategoryIds": ["20"],
+      "extraFieldValues": {
+        "org": {
+          "afm": "090071277",
+          "afmType": "EL",
+          "enterName": false,
+          "name": "ΕΙΔΙΚΟΣ ΛΟΓΑΡΙΑΣΜΟΣ ΚΟΝΔΥΛΙΩΝ ΕΡΕΥΝΑΣ ΠΑΝΕΠΙΣΤΗΜΙΟΥ ΘΕΣΣΑΛΙΑΣ"
+        },
+        "skipVatReason": null,
+        "sponsor": [
+          {
+            "sponsorAFMName": {
+              "afm": "800863970",
+              "afmType": "EL",
+              "afmCountry": "EL",
+              "enterName": true,
+              "name": "ΣΚΡΟΥΤΖ ΑΝΩΝΥΜΟΣ ΕΤΑΙΡΙΑ ΥΠΗΡΕΣΙΕΣ ΔΙΑΔΥΚΤΥΟΥ"
+            },
+            "expenseAmount": {
+              "amount": 10.5,
+              "currency": "EUR"
+            },
+            "cpv": "60161000-4",
+            "kae": ""
+          }
+        ],
+        "relatedEkgrisiDapanis": [
+          {
+            "textRelatedADA": "ΡΨ70469Β7Ξ-ΜΔΤ"
+          }
+        ],
+        "relatedDecisions": [],
+        "documentType": "ΠΡΑΞΗ",
+        "adam": null,
+        "decisionDocumentHash": null
+      },
+      "privateData": false,
+      "ada": "Ρ0Χ9469Β7Ξ-Α3Σ",
+      "publishTimestamp": 1793362981272,
+      "submissionTimestamp": 1793362981272,
+      "versionId": "a5767801-2d30-4bf6-adbc-c3ff4f2b9d87",
+      "status": "PUBLISHED",
+      "url": "https://diavgeia.gov.gr/luminapi/api/decisions/Ρ0Χ9469Β7Ξ-Α3Σ",
+      "documentUrl": "https://diavgeia.gov.gr/doc/Ρ0Χ9469Β7Ξ-Α3Σ",
+      "documentChecksum": null,
+      "attachments": [],
+      "warnings": null,
+      "correctedVersionId": null
+    },
+    {
+      "protocolNumber": "784/2026",
+      "adam": null,
+      "subject": "Εξοδα Μεταφοράς Υλικών με μεταφορικά μέσα Τρίτων",
+      "issueDate": 1793232000000,
+      "organizationId": "100029457",
+      "signerIds": ["100037427"],
+      "unitIds": ["100029544"],
+      "decisionTypeId": "Β.2.1",
+      "thematicCategoryIds": ["16"],
+      "extraFieldValues": {
+        "org": {
+          "afm": "099608422",
+          "afmType": "EL",
+          "enterName": false,
+          "name": "ΔΗΜΟΤΙΚΗ ΕΠΙΧΕΙΡΗΣΗ ΥΔΡΕΥΣΗΣ ΑΠΟΧΕΤΕΥΣΗΣ ΔΙΟΥ  ΟΛΥΜΠΟΥ"
+        },
+        "sponsor": [
+          {
+            "sponsorAFMName": {
+              "afm": "800863970",
+              "afmType": "EL",
+              "afmCountry": "EL",
+              "enterName": false,
+              "name": "ΣΚΡΟΥΤΖ ΑΝΩΝΥΜΗ ΕΤΑΙΡΕΙΑ ΥΠΗΡΕΣΙΕΣ ΔΙΑΔΙΚΤΥΟΥ"
+            },
+            "expenseAmount": {
+              "amount": 6.45,
+              "currency": "EUR"
+            },
+            "cpv": "64121200-2",
+            "kae": "04-64-00-02-00"
+          },
+          {
+            "sponsorAFMName": {
+              "afm": "800863970",
+              "afmType": "EL",
+              "afmCountry": "EL",
+              "enterName": false,
+              "name": "ΣΚΡΟΥΤΖ ΑΝΩΝΥΜΗ ΕΤΑΙΡΕΙΑ ΥΠΗΡΕΣΙΕΣ ΔΙΑΔΙΚΤΥΟΥ"
+            },
+            "expenseAmount": {
+              "amount": 1.55,
+              "currency": "EUR"
+            },
+            "cpv": "64121200-2",
+            "kae": "04-54-00-29-00"
+          }
+        ],
+        "relatedAnalipsiYpoxreosis": [],
+        "relatedDecisions": [],
+        "documentType": "ΠΡΑΞΗ",
+        "adam": null,
+        "decisionDocumentHash": null
+      },
+      "privateData": false,
+      "ada": "9ΒΨΜ46ΜΠΤΜ-ΔΡΘ",
+      "publishTimestamp": 1793292293659,
+      "submissionTimestamp": 1793292293659,
+      "versionId": "fb79da90-5ef8-49a6-916a-e95adaa11f02",
+      "status": "PUBLISHED",
+      "url": "https://diavgeia.gov.gr/luminapi/api/decisions/9ΒΨΜ46ΜΠΤΜ-ΔΡΘ",
+      "documentUrl": "https://diavgeia.gov.gr/doc/9ΒΨΜ46ΜΠΤΜ-ΔΡΘ",
+      "documentChecksum": null,
+      "attachments": [],
+      "warnings": null,
+      "correctedVersionId": null
+    }
+  ],
+  "info": {
+    "query": "receiverAFM:800863970 AND issueDate:[DT(2026-05-07T00:00:00) TO DT(2026-11-03T23:59:59)]",
+    "page": 0,
+    "size": 2,
+    "actualSize": 2,
+    "total": 90,
+    "order": "recent"
+  }
+}

@@ -1,0 +1,51 @@
+# Public data sources
+
+Typed clients for the public registers mitroo reads. Each client takes its
+own options (base URL, key, `fetch`) and holds no state, so the application
+decides how often to call it and where to store the results. Responses are
+validated with Zod; fields the sources do not document are optional.
+
+All three go through [http.ts](src/http.ts), which retries 429 and 5xx
+responses with backoff and honours `Retry-After`. Callers still pace their
+own requests: retries absorb a throttle, they do not replace a rate limit.
+
+## GEMI
+
+- The business register's OpenData API needs an `api_key` header from a
+  registered request at https://opendata.businessportal.gr/register. The
+  published test key `api-docs-key` is rejected with 401 on every endpoint
+  (checked 3 November 2026), so the fixture is written from the spec.
+- Search needs at least one filter, returns at most 200 results per page, and
+  has no "changed since" filter. Keeping a copy current therefore means
+  re-reading companies; the sync design has to account for that.
+- Tax IDs are matched as nine-digit strings, so leading zeros are restored.
+- `/companies/{arGemi}/documents` lists decisions and one-stop-shop
+  publications. Whether it includes filed financial statements is unknown
+  until a registered key works; the public GEMI site serves those from a
+  separate download endpoint.
+- Do not crawl the public site (publicity.businessportal.gr) instead: it uses
+  reCAPTCHA and answers back-to-back downloads with 429.
+
+## KIMDIS
+
+- The procurement register's API needs no key. Searches are `POST` requests
+  with a JSON body, filter contractors by `vatNumber`, and return a fixed 50
+  results per page.
+- A search with no matches answers 404 with a "No … found" message; the client
+  turns that into an empty page and still throws on any other 404.
+- Only contract search is wrapped so far. The same API also searches requests,
+  notices, awards and payment orders.
+
+## Diavgeia
+
+- The transparency portal's API needs no key. The plain `afm` search parameter
+  is silently ignored; search by a company with the advanced query
+  `receiverAFM:<tax ID>`.
+- Without an `issueDate` range, Diavgeia searches only the last six months.
+  It also silently cuts any longer range to end 180 days after its start
+  (1 January ran to 30 June, 1 July to 28 December; checked 3 November 2026).
+  The client compares the query Diavgeia echoes back and throws when it was
+  cut; read history window by window with `diavgeiaDateWindows`.
+- A decision's extra fields depend on its type. Diavgeia calls beneficiaries
+  "sponsors"; read them with `diavgeiaBeneficiaries`. Their names are spelled
+  inconsistently across bodies, so match by tax ID, never by name.
