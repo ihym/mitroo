@@ -3,7 +3,7 @@
 // and the payment orders.
 
 import type { KimdisAct, KimdisChain } from "@mitroo/sources/kimdis";
-import { describeError } from "./overview";
+import { describeError } from "./errors";
 import type { Sources } from "./sources";
 
 /** A procurement rarely has more; the rest are named but not looked up. */

@@ -2,8 +2,6 @@
 // the model reads in place of the widget's data.
 
 import { diavgeiaPayer, diavgeiaReceiverShare } from "@mitroo/sources/diavgeia";
-import type { GemiCompany } from "@mitroo/sources/gemi";
-import { SourceHttpError } from "@mitroo/sources/http";
 import {
   PAYMENT_TYPE_ID,
   type CompanyOverview,
@@ -11,11 +9,11 @@ import {
   type OverviewPeriod,
   type PaymentItem,
   type PaymentsData,
-  type RegisterCompany,
-  type RegisterSection,
   type Section,
 } from "../shared/overview";
+import { describeError } from "./errors";
 import { inQuarters, isoDate, unique, within } from "./periods";
+import { describeRegister, loadRegister } from "./register";
 import type { Sources } from "./sources";
 
 /**
@@ -112,56 +110,6 @@ export async function loadCompanyOverview(
     register,
     contracts: contracts.section,
     payments: payments.section,
-  };
-}
-
-async function loadRegister(
-  sources: Sources,
-  afm: string,
-): Promise<RegisterSection> {
-  if (!sources.gemi) return { status: "no-key" };
-  try {
-    const { searchResults } = await sources.gemi.searchCompanies({
-      afm,
-      size: 10,
-    });
-    const company =
-      searchResults.find((result) => !result.isBranch) ?? searchResults[0];
-    return company
-      ? { status: "found", company: registerCompany(company) }
-      : { status: "not-found" };
-  } catch (error) {
-    return { status: "error", message: describeError(error) };
-  }
-}
-
-function registerCompany(company: GemiCompany): RegisterCompany {
-  const street = [company.street, company.streetNumber].filter(Boolean);
-  const town = [company.zipCode, company.city].filter(Boolean);
-  const address = [street.join(" "), town.join(" ")].filter(Boolean);
-  return {
-    arGemi: company.arGemi,
-    name: company.coNameEl,
-    legalType: company.legalType?.descr ?? null,
-    status: company.status?.descr ?? null,
-    incorporationDate: company.incorporationDate ?? null,
-    address: address.length ? address.join(", ") : null,
-    objective: company.objective ?? null,
-    activities: (company.activities ?? [])
-      .filter((entry) => !entry.dtTo)
-      .map((entry) => ({
-        code: entry.activity.id,
-        description: entry.activity.descr,
-        type: entry.type ?? null,
-      })),
-    people: (company.persons ?? [])
-      .filter((person) => !person.dtTo)
-      .flatMap((person) => {
-        const name = person.personName ?? person.businessName;
-        return name
-          ? [{ name, role: person.role ?? null, since: person.dtFrom ?? null }]
-          : [];
-      }),
   };
 }
 
@@ -326,14 +274,6 @@ async function settle<T>(
   }
 }
 
-/** A short reason for the widget and the model; never includes the GEMI key. */
-export function describeError(error: unknown): string {
-  if (error instanceof SourceHttpError) {
-    return `${error.source} answered HTTP ${error.status}`;
-  }
-  return error instanceof Error ? error.message : String(error);
-}
-
 export function summarizeOverview(overview: CompanyOverview): string {
   const { period, register, contracts, payments } = overview;
   const lines = [
@@ -343,35 +283,7 @@ export function summarizeOverview(overview: CompanyOverview): string {
     `Data as of ${athensTime(overview.asOf)} (Athens time); call again with refresh: true for the latest.`,
   ];
 
-  if (register.status === "found") {
-    const { company } = register;
-    lines.push(
-      `GEMI: number ${company.arGemi}, ${[company.legalType, company.status]
-        .filter(Boolean)
-        .join(", ")}${
-        company.incorporationDate
-          ? `, incorporated ${company.incorporationDate}`
-          : ""
-      }.`,
-    );
-    if (company.address) lines.push(`Address: ${company.address}.`);
-    if (company.people.length) {
-      lines.push(
-        `Current people: ${company.people
-          .slice(0, 10)
-          .map((person) =>
-            person.role ? `${person.name} (${person.role})` : person.name,
-          )
-          .join("; ")}.`,
-      );
-    }
-  } else if (register.status === "no-key") {
-    lines.push("GEMI: not checked, because no GEMI API key is configured.");
-  } else if (register.status === "not-found") {
-    lines.push("GEMI: no company with this tax ID.");
-  } else {
-    lines.push(`GEMI: lookup failed (${register.message}).`);
-  }
+  lines.push(...describeRegister(register));
 
   if (contracts.status === "error") {
     lines.push(`KIMDIS contracts: lookup failed (${contracts.message}).`);

@@ -31,6 +31,8 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 const env = z
   .object({
     GEMI_API_KEY: z.string().min(1).optional(),
+    // Points GEMI elsewhere, such as `pnpm fake-gemi` for previews.
+    GEMI_BASE_URL: z.url().optional(),
     PORT: z.coerce.number().int().default(3001),
   })
   .parse(process.env);
@@ -62,6 +64,7 @@ function start() {
   const responses = dir ? createResponseCache({ dir }) : null;
   const sources = createSources({
     gemiApiKey: env.GEMI_API_KEY,
+    gemiBaseUrl: env.GEMI_BASE_URL,
     fetch: responses?.wrap((url, init) => fetch(url, init)),
   });
   const overviews = createOverviewCache();

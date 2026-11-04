@@ -34,14 +34,64 @@ export type RegisterSection =
 export interface RegisterCompany {
   arGemi: number;
   name: string;
+  /** English names and distinctive titles, Greek and English. */
+  otherNames: string[];
   legalType: string | null;
   status: string | null;
+  /** When the status last changed, YYYY-MM-DD. */
+  statusSince: string | null;
   incorporationDate: string | null;
+  gemiOffice: string | null;
   address: string | null;
+  municipality: string | null;
+  prefecture: string | null;
+  website: string | null;
+  email: string | null;
   objective: string | null;
   /** Current activity codes (ΚΑΔ); `type` is GEMI's own label, such as main or secondary. */
   activities: { code: string; description: string; type: string | null }[];
-  people: { name: string; role: string | null; since: string | null }[];
+  /** Current and former roles, current first. */
+  people: RegisterPerson[];
+  /** Share capital and shares as GEMI states them, already formatted. */
+  capital: { label: string; value: string }[];
+  /** GEMI numbers of the company's branches; the widget loads them on demand. */
+  branches: number[];
+  /** Assembly decisions and founding documents, newest first. */
+  filings: Filing[];
+}
+
+export interface RegisterPerson {
+  /** A person's or a company's name, as GEMI records it. */
+  name: string;
+  role: string | null;
+  since: string | null;
+  /** Null while the role is current. */
+  until: string | null;
+  /** Whether they can sign for the company alone or only jointly. */
+  representation: "alone" | "jointly" | null;
+  /** A shareholding, as GEMI states it. */
+  share: string | null;
+}
+
+export interface Filing {
+  date: string | null;
+  subject: string | null;
+  summary: string | null;
+  /** The body that decided, such as the general assembly. */
+  decidedBy: string | null;
+  /** GEMI's registration number (ΚΑΚ). */
+  kak: string | null;
+  status: string | null;
+  url: string | null;
+}
+
+/** A branch, as the app-only company_branches tool returns it. */
+export interface Branch {
+  arGemi: number;
+  name: string | null;
+  address: string | null;
+  municipality: string | null;
+  status: string | null;
 }
 
 export interface ContractsData {
@@ -111,4 +161,10 @@ export function diavgeiaDecisionUrl(ada: string): string {
 
 export function kimdisContractUrl(referenceNumber: string): string {
   return `https://cerpp.eprocurement.gov.gr/khmdhs-opendata/contract/attachment/${encodeURIComponent(referenceNumber)}`;
+}
+
+/** An OpenStreetMap search for an address, for map links. */
+export function mapUrl(...parts: (string | null)[]): string {
+  const query = parts.filter(Boolean).join(", ");
+  return `https://www.openstreetmap.org/search?query=${encodeURIComponent(query)}`;
 }

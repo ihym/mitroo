@@ -15,7 +15,8 @@
     "preview": "vite --open /preview.html",
     "readme": "tsx scripts/update-readme.ts",
     "cache:path": "tsx src/server/main.ts cache path",
-    "cache:clear": "tsx src/server/main.ts cache clear"
+    "cache:clear": "tsx src/server/main.ts cache clear",
+    "fake-gemi": "tsx scripts/fake-gemi.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

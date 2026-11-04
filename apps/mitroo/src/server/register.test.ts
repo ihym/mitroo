@@ -1,0 +1,149 @@
+import { Client } from "@modelcontextprotocol/client";
+import {
+  EXTENSION_ID,
+  RESOURCE_MIME_TYPE,
+} from "@modelcontextprotocol/ext-apps/server";
+import { InMemoryTransport } from "@modelcontextprotocol/server";
+import { describe, expect, it } from "vitest";
+import type { Branch, CompanyOverview } from "../shared/overview";
+import { FAKE_GEMI_AFM, fakeGemi } from "./fake-gemi";
+import { createMitrooServer } from "./server";
+import { createSources } from "./sources";
+
+/** GEMI from the fake; KIMDIS and Diavgeia with nothing to report. */
+async function connect() {
+  const server = createMitrooServer({
+    sources: createSources({
+      gemiApiKey: "test",
+      fetch: async (url, init) => {
+        const { hostname, searchParams } = new URL(url);
+        if (hostname === "opendata-api.businessportal.gr") {
+          return fakeGemi(url, init);
+        }
+        if (hostname === "cerpp.eprocurement.gov.gr") {
+          return Response.json(
+            { message: "No contracts found", status: 404 },
+            { status: 404 },
+          );
+        }
+        if (url.includes("/types.json"))
+          return Response.json({ decisionTypes: [] });
+        return Response.json({
+          info: {
+            query: searchParams.get("q"),
+            page: 0,
+            size: 100,
+            actualSize: 0,
+            total: 0,
+          },
+          decisions: [],
+        });
+      },
+    }),
+    widgetHtml: async () => "",
+    today: () => new Date("2026-11-04T12:00:00Z"),
+  });
+  const [clientTransport, serverTransport] =
+    InMemoryTransport.createLinkedPair();
+  await server.connect(serverTransport);
+  const client = new Client(
+    { name: "test", version: "0.0.0" },
+    {
+      capabilities: {
+        extensions: { [EXTENSION_ID]: { mimeTypes: [RESOURCE_MIME_TYPE] } },
+      },
+    },
+  );
+  await client.connect(clientTransport);
+  return client;
+}
+
+function text(result: { content?: unknown }): string {
+  const [first] = (result.content ?? []) as { text?: string }[];
+  return first?.text ?? "";
+}
+
+describe("the GEMI register in a company overview", () => {
+  it("carries names, capital, people, branches and filings", async () => {
+    const client = await connect();
+
+    const result = await client.callTool({
+      name: "company_overview",
+      arguments: { afm: FAKE_GEMI_AFM },
+    });
+
+    const overview = result.structuredContent as unknown as CompanyOverview;
+    expect(overview.register.status).toBe("found");
+    if (overview.register.status !== "found") return;
+    const { company } = overview.register;
+    expect(company).toMatchObject({
+      arGemi: 143321901000,
+      otherNames: [
+        "SKROUTZ SOCIETE ANONYME INTERNET SERVICES",
+        "ΣΚΡΟΥΤΖ Α.Ε",
+        "SKROUTZ SA",
+      ],
+      statusSince: "2017-08-02",
+      municipality: "ΝΕΑΣ ΙΩΝΙΑΣ",
+      branches: [143321901001],
+      capital: [
+        // Intl puts a no-break space before the euro sign.
+        { label: "Capital stock", value: "62.820,00\u00a0€" },
+        { label: "Shares: Number of stocks", value: "62.820" },
+        { label: "Shares: Nominal value", value: "1,00\u00a0€" },
+      ],
+    });
+    // Current roles first, then former ones.
+    expect(
+      company.people.map((person) => [person.representation, person.until]),
+    ).toEqual([
+      ["alone", null],
+      ["jointly", null],
+      [null, "2024-06-30"],
+    ]);
+    // Newest filing first, founding documents last.
+    expect(company.filings.map((filing) => filing.date)).toEqual([
+      "2025-07-02",
+      "2024-06-30",
+      null,
+    ]);
+    expect(text(result)).toContain("Also known as: SKROUTZ SOCIETE");
+    expect(text(result)).toContain("Branches: 1.");
+    expect(text(result)).toContain("Latest GEMI filings: 2025-07-02");
+  });
+
+  it("loads branches for the widget only", async () => {
+    const client = await connect();
+
+    const { tools } = await client.listTools();
+    const tool = tools.find((entry) => entry.name === "company_branches");
+    expect(tool?._meta).toMatchObject({ ui: { visibility: ["app"] } });
+
+    const result = await client.callTool({
+      name: "company_branches",
+      arguments: { arGemi: [143321901001] },
+    });
+    const { branches } = result.structuredContent as { branches: Branch[] };
+    expect(branches).toEqual([
+      {
+        arGemi: 143321901001,
+        name: "ΣΚΡΟΥΤΖ Α.Ε. - ΥΠΟΚΑΤΑΣΤΗΜΑ ΘΕΣΣΑΛΟΝΙΚΗΣ",
+        address: "ΤΣΙΜΙΣΚΗ 1, 54624 ΘΕΣΣΑΛΟΝΙΚΗ",
+        municipality: "ΘΕΣΣΑΛΟΝΙΚΗΣ",
+        status: "Ενεργή",
+      },
+    ]);
+  });
+
+  it("searches GEMI by name once a key is set", async () => {
+    const client = await connect();
+
+    const result = await client.callTool({
+      name: "find_company",
+      arguments: { name: "σκρουτζ" },
+    });
+
+    expect(text(result)).toContain("Matches from the GEMI register");
+    expect(text(result)).toContain(`ΑΦΜ ${FAKE_GEMI_AFM}`);
+  });
+});

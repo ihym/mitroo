@@ -71,6 +71,14 @@ Find Greek companies by name and return their tax IDs (ΑΦΜ), to pass to compa
 
 Read-only.
 
+#### `company_branches`
+
+The branches of a company in the GEMI register, by the GEMI numbers its overview lists.
+
+- `arGemi` (array, required): GEMI numbers of the branches, from the company overview.
+
+Read-only. Called by the widget only; hosts hide it from the model.
+
 #### `compare_companies`
 
 Set 2 to 4 Greek companies side by side by tax ID (ΑΦΜ): GEMI registration, public contracts and their largest authority, finalised public payments and their largest payer. Covers the last 12 months unless a year is given. Use find_company first if you only have names.
@@ -163,5 +171,6 @@ within a week of last use.
 [AGENTS.md](AGENTS.md) for the rules, [apps/mitroo/context.md](apps/mitroo/context.md)
 for the server and widget, and
 [packages/sources/context.md](packages/sources/context.md) for the registers.
-`pnpm --filter mitroo preview` opens a local test host, and
-`pnpm --filter mitroo readme` regenerates the reference above.
+`pnpm --filter mitroo preview` opens a local test host,
+`pnpm --filter mitroo fake-gemi` stands in for GEMI while you have no key,
+and `pnpm --filter mitroo readme` regenerates the reference above.

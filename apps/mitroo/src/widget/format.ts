@@ -34,3 +34,9 @@ export function formatDateTime(iso: string): string {
   const value = new Date(iso);
   return Number.isNaN(value.getTime()) ? iso : dateTimes.format(value);
 }
+
+/** GEMI's statuses are Greek: Ενεργή is active, anything else is not. */
+export function isActive(status: string): boolean {
+  const folded = status.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  return folded.startsWith("ενεργ");
+}

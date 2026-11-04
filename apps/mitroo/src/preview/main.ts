@@ -192,7 +192,16 @@ function fillExample() {
 void connect()
   .then((mcp) => mcp.listTools())
   .then(({ tools }) => {
-    toolSelect.append(...tools.map((tool) => new Option(tool.name, tool.name)));
+    // Like a real host, offer only the tools the model may call.
+    const forModel = tools.filter((tool) => {
+      const visibility = (
+        tool._meta?.ui as { visibility?: string[] } | undefined
+      )?.visibility;
+      return !visibility || visibility.includes("model");
+    });
+    toolSelect.append(
+      ...forModel.map((tool) => new Option(tool.name, tool.name)),
+    );
     fillExample();
   })
   .catch((error: unknown) => {

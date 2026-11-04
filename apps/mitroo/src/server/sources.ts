@@ -30,6 +30,8 @@ export interface Sources {
 
 export function createSources(options: {
   gemiApiKey?: string;
+  /** Another GEMI API, such as a local fake for previews; GEMI's own otherwise. */
+  gemiBaseUrl?: string;
   fetch?: FetchLike;
   /** Waits between retries; tests pass one that resolves at once. */
   sleep?: (ms: number) => Promise<void>;
@@ -82,7 +84,11 @@ export function createSources(options: {
     };
     return {
       gemi: options.gemiApiKey
-        ? createGemiClient({ apiKey: options.gemiApiKey, ...transport })
+        ? createGemiClient({
+            apiKey: options.gemiApiKey,
+            baseUrl: options.gemiBaseUrl,
+            ...transport,
+          })
         : null,
       kimdis: createKimdisClient(transport),
       diavgeia: createDiavgeiaClient(transport),

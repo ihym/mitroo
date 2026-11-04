@@ -136,6 +136,30 @@ beyond 250 MB are evicted least recently used, and the file is `0600` in a
 emptied. Never log cached URLs or bodies. `cacheHints` separately tell
 2026-07-28 clients they may keep tool and prompt lists for an hour.
 
+## The company view
+
+- A header with the name, other names, tax ID, GEMI number, municipality
+  and a map link; status and legal form badges; then four key figures
+  (registered, public contracts, payments received, largest payer). Tabs:
+  Payments, Contracts and Register always; People, History and Branches
+  once GEMI answers for the company. Six tabs can be wider than the chat,
+  so the row scrolls sideways.
+- Register data comes from one GEMI search plus one documents request
+  (`register.ts`). Capital and stock records have no documented fields, so
+  they are shown under GEMI's own names, with amounts in their currency.
+  People keep their former roles, shown on request. Filings are assembly
+  decisions, newest first, then the one-stop-shop founding documents.
+- Branches are a GEMI request each, so they load only when the Branches tab
+  opens, through `company_branches`: an app-only tool
+  (`visibility: ["app"]`) that hosts hide from the model.
+- Map links are OpenStreetMap searches (`mapUrl`), opened through the host.
+- Until a key arrives none of this has met the real API: it follows the
+  published spec. `pnpm fake-gemi` serves a fake GEMI from
+  `src/server/fake-gemi.ts` (one company under Skroutz's tax ID, one
+  branch, placeholder people), and `GEMI_API_KEY=fake
+GEMI_BASE_URL=http://127.0.0.1:4010/api/opendata/v1 pnpm start` points
+  the server at it. The tests use the same fake.
+
 ## Compare companies
 
 - `compare_companies` loads 2 to 4 overviews through the same loader and

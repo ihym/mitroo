@@ -69,12 +69,19 @@ function renderTool(tool: Tool): string {
         schema.required?.includes(name) ? "required" : "optional",
         property.minLength && `at least ${property.minLength} characters`,
       ].filter(Boolean);
-      return `- \`${name}\` (${facts.join(", ")}): ${property.description ?? ""}`;
+      const description = property.description
+        ? `: ${property.description}`
+        : "";
+      return `- \`${name}\` (${facts.join(", ")})${description}`;
     },
   );
+  const ui = tool._meta?.ui as { visibility?: string[] } | undefined;
+  const widgetOnly = ui?.visibility && !ui.visibility.includes("model");
   const traits = [
     tool.annotations?.readOnlyHint && "Read-only.",
-    tool._meta?.ui && "Shows the mitroo widget in hosts that support MCP Apps.",
+    widgetOnly
+      ? "Called by the widget only; hosts hide it from the model."
+      : ui && "Shows the mitroo widget in hosts that support MCP Apps.",
   ].filter(Boolean);
   return [
     `#### \`${tool.name}\``,
@@ -89,7 +96,7 @@ function renderTool(tool: Tool): string {
 function renderPrompt(prompt: Prompt): string {
   const parameters = (prompt.arguments ?? []).map(
     (argument) =>
-      `- \`${argument.name}\` (${argument.required ? "required" : "optional"}): ${argument.description ?? ""}`,
+      `- \`${argument.name}\` (${argument.required ? "required" : "optional"})${argument.description ? `: ${argument.description}` : ""}`,
   );
   return [
     `#### \`${prompt.name}\``,

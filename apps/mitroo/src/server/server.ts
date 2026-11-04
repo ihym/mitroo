@@ -18,13 +18,16 @@ import { isKimdisReference } from "@mitroo/sources/kimdis";
 import { z } from "zod";
 import type { BodyOverview, PublicBody } from "../shared/body";
 import type { CompanyComparison } from "../shared/compare";
-import type { CompanyOverview, OverviewPeriod } from "../shared/overview";
+import type {
+  Branch,
+  CompanyOverview,
+  OverviewPeriod,
+} from "../shared/overview";
 import type { CompanySearch } from "../shared/search";
 import type { TenderSearch } from "../shared/tenders";
 import { WIDGET_URI } from "../shared/widget";
 import {
   createOverviewCache,
-  describeError,
   FIRST_YEAR,
   loadCompanyOverview,
   overviewPeriod,
@@ -37,6 +40,8 @@ import { describeChain } from "./chain";
 import { forHost, pickOne, progress, type Waiting } from "./client";
 import { comparedCompany, describeComparison, MAX_COMPARED } from "./compare";
 import { readDocument } from "./documents";
+import { describeError } from "./errors";
+import { branchOf, MAX_BRANCHES } from "./register";
 import { describeSearch, findCompanies } from "./search";
 import { describeTenders, findOpenTenders, MAX_CLOSING_DAYS } from "./tenders";
 import type { Sources } from "./sources";
@@ -210,6 +215,49 @@ export function createMitrooServer(options: ServerOptions): McpServer {
         },
       ],
     }),
+  );
+
+  // Only the widget calls this, when someone opens the Branches tab: a
+  // branch's record is one more GEMI request, so it waits until wanted.
+  registerAppTool(
+    server,
+    "company_branches",
+    {
+      title: "Company branches",
+      description:
+        "The branches of a company in the GEMI register, by the GEMI numbers its overview lists.",
+      inputSchema: z.object({
+        arGemi: z
+          .array(z.number().int().positive())
+          .min(1)
+          .max(MAX_BRANCHES)
+          .describe("GEMI numbers of the branches, from the company overview."),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: true },
+      _meta: { ui: { resourceUri: WIDGET_URI, visibility: ["app"] } },
+    },
+    async ({ arGemi }, ctx): Promise<CallToolResult> => {
+      const gemi = sources.withSignal(ctx.mcpReq.signal).gemi;
+      if (!gemi) return failure("GEMI is not connected.");
+      const branches: Branch[] = await Promise.all(
+        arGemi.map(async (number) => {
+          const record = await gemi.getCompany(number).catch(() => null);
+          return record
+            ? branchOf(record)
+            : {
+                arGemi: number,
+                name: null,
+                address: null,
+                municipality: null,
+                status: null,
+              };
+        }),
+      );
+      return {
+        content: [{ type: "text", text: `${branches.length} branches.` }],
+        structuredContent: { branches },
+      };
+    },
   );
 
   registerAppTool(
