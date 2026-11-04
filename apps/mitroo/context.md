@@ -17,12 +17,17 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
 
 ## Tools and the widget
 
-- Every tool points at the one `ui://mitroo/widget.html` resource. The widget
-  picks its view from `structuredContent.view`: `company` for
-  `company_overview`, `search` for `find_company` (whose results open an
-  overview in place with a way back), `compare` for `compare_companies`
-  (whose columns open an overview the same way), and `tenders` for
-  `open_tenders`.
+- A tool gets a widget only when the person will browse its result: more
+  rows than the model should restate, something to switch or page, or a
+  row to open. Tools whose result the model works with (`find_company`, and
+  reading documents or following a procurement chain) stay text only, so a
+  multi-step answer does not stack widgets in the chat.
+- Tools with a widget point at the one `ui://mitroo/widget.html` resource,
+  which picks its view from `structuredContent.view`: `company` for
+  `company_overview`, `search` when its name matched several companies and
+  nobody could pick (each match opens an overview with a way back),
+  `compare` for `compare_companies` (columns open an overview the same
+  way), and `tenders` for `open_tenders`.
   Shared pieces (empty states, paging, the data-age line) live in
   `src/widget/parts.tsx`.
 - `structuredContent` is for the widget only; hosts keep it out of the

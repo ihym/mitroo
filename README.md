@@ -65,11 +65,11 @@ Read-only. Shows the mitroo widget in hosts that support MCP Apps.
 
 #### `find_company`
 
-Find Greek companies by name and return their tax IDs (ΑΦΜ), to pass to company_overview. Searches the GEMI register when a key is configured, otherwise the contractors named in public contracts.
+Find Greek companies by name and return their tax IDs (ΑΦΜ), to pass to company_overview or compare_companies. Searches the GEMI register when a key is configured, otherwise the contractors named in public contracts.
 
 - `name` (string, required, at least 3 characters): Part of the company's name.
 
-Read-only. Shows the mitroo widget in hosts that support MCP Apps.
+Read-only.
 
 #### `compare_companies`
 

@@ -191,27 +191,29 @@ export function createMitrooServer(options: ServerOptions): McpServer {
     },
   );
 
-  registerAppTool(
-    server,
+  // A lookup step for the model, so text only: a widget here would sit in
+  // the chat right above the overview the model calls next.
+  server.registerTool(
     "find_company",
     {
       title: "Find a company",
       description:
-        "Find Greek companies by name and return their tax IDs (ΑΦΜ), to pass to company_overview. Searches the GEMI register when a key is configured, otherwise the contractors named in public contracts.",
+        "Find Greek companies by name and return their tax IDs (ΑΦΜ), to pass to company_overview or compare_companies. Searches the GEMI register when a key is configured, otherwise the contractors named in public contracts.",
       inputSchema: z.object({
         name: z.string().min(3).describe("Part of the company's name."),
       }),
       annotations: { readOnlyHint: true, openWorldHint: true },
-      _meta: { ui: { resourceUri: WIDGET_URI } },
     },
-    async ({ name }, ctx): Promise<CallToolResult> =>
-      forHost(
-        server,
-        ctx,
-        searchResult(
-          await findCompanies(sources.withSignal(ctx.mcpReq.signal), name),
-        ),
-      ),
+    async ({ name }, ctx): Promise<CallToolResult> => ({
+      content: [
+        {
+          type: "text",
+          text: describeSearch(
+            await findCompanies(sources.withSignal(ctx.mcpReq.signal), name),
+          ),
+        },
+      ],
+    }),
   );
 
   registerAppTool(

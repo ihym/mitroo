@@ -213,14 +213,15 @@ function text(result: { content?: unknown }): string {
 }
 
 describe("mitroo MCP server", () => {
-  it("links both tools to the widget and serves it", async () => {
+  it("links browsable tools to the widget and serves it", async () => {
     const client = await connect();
 
     const { tools } = await client.listTools();
     const overview = tools.find((tool) => tool.name === "company_overview");
     expect(overview?._meta).toMatchObject({ ui: { resourceUri: WIDGET_URI } });
+    // A lookup step for the model gets no widget.
     const search = tools.find((tool) => tool.name === "find_company");
-    expect(search?._meta).toMatchObject({ ui: { resourceUri: WIDGET_URI } });
+    expect(search?._meta?.ui).toBeUndefined();
 
     const { contents } = await client.readResource({ uri: WIDGET_URI });
     expect(contents[0]).toMatchObject({
@@ -376,11 +377,7 @@ describe("mitroo MCP server", () => {
 
     expect(text(result)).toContain(`ΑΦΜ ${AFM}`);
     expect(text(result)).not.toContain(OTHER.afm);
-    expect(result.structuredContent).toMatchObject({
-      view: "search",
-      source: "kimdis",
-      matches: [{ afm: AFM, name: COMPANY.name }],
-    });
+    expect(result.structuredContent).toBeUndefined();
   });
 
   describe.each<Era>(["2025", "2026-07-28"])(
