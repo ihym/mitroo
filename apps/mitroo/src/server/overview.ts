@@ -68,15 +68,30 @@ export function overviewPeriod(
   return { from: `${year}-01-01`, to: end < to ? end : to, year };
 }
 
+/** The registers an overview reads, in the order progress names them. */
+export const OVERVIEW_REGISTERS = ["GEMI", "KIMDIS", "Diavgeia"] as const;
+
 export async function loadCompanyOverview(
   sources: Sources,
   afm: string,
   period: OverviewPeriod,
+  /** Called as each register finishes, for progress notifications. */
+  onRead?: (register: (typeof OVERVIEW_REGISTERS)[number]) => void,
 ): Promise<CompanyOverview> {
+  const read = <T>(
+    register: (typeof OVERVIEW_REGISTERS)[number],
+    pending: Promise<T>,
+  ) => pending.finally(() => onRead?.(register));
   const [register, contracts, payments] = await Promise.all([
-    loadRegister(sources, afm),
-    settle(() => loadContracts(sources, afm, period)),
-    settle(() => loadPayments(sources, afm, period)),
+    read("GEMI", loadRegister(sources, afm)),
+    read(
+      "KIMDIS",
+      settle(() => loadContracts(sources, afm, period)),
+    ),
+    read(
+      "Diavgeia",
+      settle(() => loadPayments(sources, afm, period)),
+    ),
   ]);
   const name =
     (register.status === "found" ? register.company.name : null) ??

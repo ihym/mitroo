@@ -12,7 +12,8 @@
     "start:stdio": "tsx src/server/main.ts --stdio",
     "test": "vitest run",
     "typecheck": "tsc6 -p tsconfig.json --noEmit",
-    "preview": "vite --open /preview.html"
+    "preview": "vite --open /preview.html",
+    "readme": "tsx scripts/update-readme.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

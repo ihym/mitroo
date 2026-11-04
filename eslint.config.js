@@ -40,6 +40,7 @@ export default tseslint.config(
       "*.config.js",
       "apps/*/*.config.ts",
       "apps/*/src/server/**/*.ts",
+      "apps/*/scripts/**/*.ts",
       "packages/*/src/**/*.ts",
     ],
     languageOptions: {

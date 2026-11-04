@@ -26,6 +26,7 @@ import {
   createOverviewCache,
   FIRST_YEAR,
   loadCompanyOverview,
+  OVERVIEW_REGISTERS,
   overviewPeriod,
   summarizeOverview,
   type OverviewCache,
@@ -121,7 +122,12 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       const key = `${afm}:${period.from}:${period.to}`;
       let overview = cache.get(key);
       if (!overview) {
-        overview = await loadCompanyOverview(scoped, afm, period);
+        overview = await loadCompanyOverview(
+          scoped,
+          afm,
+          period,
+          progress(ctx, OVERVIEW_REGISTERS.length),
+        );
         if (isComplete(overview)) cache.set(key, overview);
       }
       return forHost(server, ctx, {
@@ -295,6 +301,33 @@ function forHost(
   const capabilities = clientCapabilities(server, ctx);
   if (!capabilities || getUiCapability(capabilities)) return result;
   return { content: result.content, isError: result.isError };
+}
+
+/**
+ * Reports one step of `total` per call when the client asked for progress,
+ * so it can show the lookup advancing instead of a silent wait.
+ */
+function progress(
+  ctx: ServerContext,
+  total: number,
+): ((step: string) => void) | undefined {
+  const progressToken = ctx.mcpReq._meta?.progressToken;
+  if (progressToken === undefined) return undefined;
+  let done = 0;
+  return (step) => {
+    done++;
+    void ctx.mcpReq
+      .notify({
+        method: "notifications/progress",
+        params: {
+          progressToken,
+          progress: done,
+          total,
+          message: `${step} read`,
+        },
+      })
+      .catch(() => {});
+  };
 }
 
 /** Only answers from every register are worth reusing. */

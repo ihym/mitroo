@@ -88,3 +88,7 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
   it to check widget changes without a tunnel; `?server=` points it at
   another port.
 - `src/server/main.test.ts` starts the real stdio entry point on both eras.
+- The README's reference of tools and prompts is generated from what the
+  server lists (`src/server/docs.ts`). After changing a tool's name,
+  description or parameters, run `pnpm readme`; `docs.test.ts` fails until
+  the README matches.

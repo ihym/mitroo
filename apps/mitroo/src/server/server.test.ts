@@ -242,6 +242,18 @@ describe("mitroo MCP server", () => {
     expect(text(result)).toContain("ΟΡΙΣΤΙΚΟΠΟΙΗΣΗ ΠΛΗΡΩΜΗΣ (Β.2.2): 1");
   });
 
+  it("reports progress as each register finishes", async () => {
+    const client = await connect();
+    const steps: string[] = [];
+
+    await client.callTool(
+      { name: "company_overview", arguments: { afm: OTHER.afm } },
+      { onprogress: (update) => steps.push(update.message ?? "") },
+    );
+
+    expect(steps.sort()).toEqual(["Diavgeia read", "GEMI read", "KIMDIS read"]);
+  });
+
   it("serves a repeat lookup from the cache", async () => {
     const client = await connect();
     const lookup = () =>
