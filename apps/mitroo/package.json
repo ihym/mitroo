@@ -1,6 +1,6 @@
 {
   "name": "mitroo",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Greek company data from public registers (GEMI, KIMDIS, Diavgeia) as an MCP server, with widgets for MCP Apps hosts.",
   "keywords": [
