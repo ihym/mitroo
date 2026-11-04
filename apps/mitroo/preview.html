@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>mitroo preview host</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 16px;
+        font:
+          14px/1.4 system-ui,
+          sans-serif;
+        background: #f4f4f5;
+        color: #18181b;
+      }
+      body[data-theme="dark"] {
+        background: #18181b;
+        color: #f4f4f5;
+      }
+      form {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: end;
+        margin-bottom: 16px;
+      }
+      label {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      main {
+        display: grid;
+        gap: 16px;
+        max-width: 760px;
+      }
+      iframe {
+        width: 100%;
+        height: 160px;
+        border: 1px solid #d4d4d8;
+        border-radius: 12px;
+        background: transparent;
+      }
+      pre {
+        white-space: pre-wrap;
+        font-size: 12px;
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <form>
+      <label>ΑΦΜ <input name="afm" value="800863970" required /></label>
+      <label
+        >Year <input name="year" type="number" placeholder="last 12 months"
+      /></label>
+      <label>
+        Theme
+        <select name="theme">
+          <option>light</option>
+          <option>dark</option>
+        </select>
+      </label>
+      <button>Call company_overview</button>
+    </form>
+    <main>
+      <div id="frame"></div>
+      <section>
+        <strong>What the model reads</strong>
+        <pre id="model"></pre>
+      </section>
+    </main>
+    <script type="module" src="/src/preview/main.ts"></script>
+  </body>
+</html>

@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./afm": "./src/afm.ts",
     "./gemi": "./src/gemi.ts",
     "./kimdis": "./src/kimdis.ts",
     "./diavgeia": "./src/diavgeia.ts",

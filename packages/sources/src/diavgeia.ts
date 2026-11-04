@@ -44,9 +44,22 @@ const beneficiarySchema = z.object({
   cpv: z.string().nullish(),
 });
 
+const partySchema = z.object({
+  afm: z.string().nullish(),
+  name: z.string().nullish(),
+});
+
+const decisionTypeSchema = z.object({
+  uid: z.string(),
+  label: z.string(),
+  parent: z.string().nullish(),
+});
+
 export type DiavgeiaDecision = z.infer<typeof diavgeiaDecisionSchema>;
 export type DiavgeiaSearchResult = z.infer<typeof searchResultSchema>;
 export type DiavgeiaBeneficiary = z.infer<typeof beneficiarySchema>;
+export type DiavgeiaParty = z.infer<typeof partySchema>;
+export type DiavgeiaDecisionType = z.infer<typeof decisionTypeSchema>;
 
 export interface DiavgeiaReceiverSearch {
   /** The receiving company's tax ID. */
@@ -118,6 +131,25 @@ export function diavgeiaBeneficiaries(
   });
 }
 
+/** The body that pays, which can differ from the issuing organization. */
+export function diavgeiaPayer(
+  decision: DiavgeiaDecision,
+): DiavgeiaParty | null {
+  return partySchema.safeParse(decision.extraFieldValues?.org).data ?? null;
+}
+
+export interface DiavgeiaDecisionList {
+  /** Newest window first. */
+  decisions: DiavgeiaDecision[];
+  /**
+   * How many decisions match in the windows that were reached; windows
+   * skipped after `maxPages` are not counted.
+   */
+  total: number;
+  /** False when `maxPages` stopped the read early. */
+  complete: boolean;
+}
+
 export interface DiavgeiaClientOptions extends TransportOptions {
   baseUrl?: string;
 }
@@ -125,33 +157,80 @@ export interface DiavgeiaClientOptions extends TransportOptions {
 export function createDiavgeiaClient(options: DiavgeiaClientOptions = {}) {
   const baseUrl = options.baseUrl ?? DIAVGEIA_BASE_URL;
 
+  async function getJson(path: string): Promise<unknown> {
+    const url = `${baseUrl}${path}`;
+    const response = await send(
+      url,
+      { headers: { accept: "application/json" } },
+      options,
+    );
+    return readJson(SOURCE, url, response);
+  }
+
+  async function searchByReceiver(
+    search: DiavgeiaReceiverSearch,
+  ): Promise<DiavgeiaSearchResult> {
+    const params = new URLSearchParams({
+      q: diavgeiaReceiverQuery(search),
+      page: String(search.page ?? 0),
+      size: String(search.size ?? 100),
+    });
+    const result = searchResultSchema.parse(
+      await getJson(`/search/advanced.json?${params}`),
+    );
+    // Diavgeia echoes the query it actually ran; a different end date means
+    // it cut the range and the results are incomplete.
+    const query = result.info.query;
+    if (search.to && query && !query.includes(`DT(${search.to}T23:59:59)`)) {
+      throw new Error(
+        `Diavgeia narrowed the date range to ${query}; split it with diavgeiaDateWindows`,
+      );
+    }
+    return result;
+  }
+
   return {
-    async searchByReceiver(
-      search: DiavgeiaReceiverSearch,
-    ): Promise<DiavgeiaSearchResult> {
-      const params = new URLSearchParams({
-        q: diavgeiaReceiverQuery(search),
-        page: String(search.page ?? 0),
-        size: String(search.size ?? 100),
-      });
-      const url = `${baseUrl}/search/advanced.json?${params}`;
-      const response = await send(
-        url,
-        { headers: { accept: "application/json" } },
-        options,
-      );
-      const result = searchResultSchema.parse(
-        await readJson(SOURCE, url, response),
-      );
-      // Diavgeia echoes the query it actually ran; a different end date means
-      // it cut the range and the results are incomplete.
-      const query = result.info.query;
-      if (search.to && query && !query.includes(`DT(${search.to}T23:59:59)`)) {
-        throw new Error(
-          `Diavgeia narrowed the date range to ${query}; split it with diavgeiaDateWindows`,
-        );
+    searchByReceiver,
+
+    /**
+     * Reads every decision for a receiver between two dates, window by
+     * window, up to `maxPages` requests of 100 decisions in total.
+     */
+    async listByReceiver(
+      search: { receiverAfm: string; from: string; to: string },
+      { maxPages = 10 }: { maxPages?: number } = {},
+    ): Promise<DiavgeiaDecisionList> {
+      const decisions: DiavgeiaDecision[] = [];
+      let total = 0;
+      let requests = 0;
+      let complete = true;
+      const windows = diavgeiaDateWindows(search.from, search.to).reverse();
+      for (const window of windows) {
+        for (let page = 0; ; page++) {
+          if (requests === maxPages) {
+            complete = false;
+            break;
+          }
+          requests++;
+          const result = await searchByReceiver({
+            receiverAfm: search.receiverAfm,
+            ...window,
+            page,
+          });
+          if (page === 0) total += result.info.total;
+          decisions.push(...result.decisions);
+          const read = page * result.info.size + result.info.actualSize;
+          if (result.info.actualSize === 0 || read >= result.info.total) break;
+        }
       }
-      return result;
+      return { decisions, total, complete };
+    },
+
+    /** Labels for decision type codes such as "Β.2.2". */
+    async listDecisionTypes(): Promise<DiavgeiaDecisionType[]> {
+      return z
+        .object({ decisionTypes: z.array(decisionTypeSchema) })
+        .parse(await getJson("/types.json")).decisionTypes;
     },
   };
 }

@@ -1,8 +1,9 @@
 # mitroo Engineering Rules
 
 mitroo collects Greek company data from public registers (GEMI, KIMDIS,
-Diavgeia) and serves it through a web app, an HTTP API, and an MCP server.
-The application lives in `apps/mitroo`; shared code lives in `packages/`.
+Diavgeia) and serves it through an MCP server whose tools also render widgets
+in the chat (MCP Apps). The server and its widget live in `apps/mitroo`;
+shared code lives in `packages/`.
 
 ## Context
 
@@ -12,7 +13,9 @@ The application lives in `apps/mitroo`; shared code lives in `packages/`.
   rule once, in the file nearest the code it governs, and link to it from
   elsewhere. When behaviour changes, rewrite the rule in place.
 - Read [packages/sources/context.md](packages/sources/context.md) before
-  touching anything that calls a public register.
+  touching anything that calls a public register, and
+  [apps/mitroo/context.md](apps/mitroo/context.md) before changing a tool or
+  the widget.
 
 ## Workspace
 
@@ -25,7 +28,7 @@ The application lives in `apps/mitroo`; shared code lives in `packages/`.
 
 ## Interface
 
-- The interface starts from plain shadcn/ui (Base UI, the `nova` style).
+- The widget starts from plain shadcn/ui (Base UI, the `nova` style).
   Add components with `pnpm dlx shadcn@latest add <component>` from
   `apps/mitroo`, then run `pnpm format` from the root, since the CLI writes
   its own formatting.

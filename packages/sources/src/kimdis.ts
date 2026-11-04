@@ -68,32 +68,58 @@ export interface KimdisClientOptions extends TransportOptions {
   baseUrl?: string;
 }
 
+export interface KimdisContractList {
+  contracts: KimdisContract[];
+  /** How many contracts match, including any that were not read. */
+  total: number;
+  /** False when `maxPages` stopped the read before the last page. */
+  complete: boolean;
+}
+
 export function createKimdisClient(options: KimdisClientOptions = {}) {
   const baseUrl = options.baseUrl ?? KIMDIS_BASE_URL;
 
-  return {
-    /** One page of 50 contracts; the API does not let callers change the size. */
-    async searchContracts(
-      search: KimdisContractSearch,
-      page = 0,
-    ): Promise<KimdisContractPage> {
-      const url = `${baseUrl}/contract?page=${page}`;
-      const response = await send(
-        url,
-        {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            accept: "application/json",
-          },
-          body: JSON.stringify(search),
+  /** One page of 50 contracts, newest submission first; the size is fixed. */
+  async function searchContracts(
+    search: KimdisContractSearch,
+    page = 0,
+  ): Promise<KimdisContractPage> {
+    const url = `${baseUrl}/contract?page=${page}`;
+    const response = await send(
+      url,
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json",
         },
-        options,
-      );
-      if (response.status === 404) {
-        return emptyPageOr404(url, response, page);
+        body: JSON.stringify(search),
+      },
+      options,
+    );
+    if (response.status === 404) {
+      return emptyPageOr404(url, response, page);
+    }
+    return contractPageSchema.parse(await readJson(SOURCE, url, response));
+  }
+
+  return {
+    searchContracts,
+
+    /** Reads pages one after another, up to `maxPages` of 50. */
+    async listContracts(
+      search: KimdisContractSearch,
+      { maxPages = 10 }: { maxPages?: number } = {},
+    ): Promise<KimdisContractList> {
+      const contracts: KimdisContract[] = [];
+      let total = 0;
+      for (let page = 0; page < maxPages; page++) {
+        const result = await searchContracts(search, page);
+        contracts.push(...result.content);
+        total = result.totalElements;
+        if (result.last) return { contracts, total, complete: true };
       }
-      return contractPageSchema.parse(await readJson(SOURCE, url, response));
+      return { contracts, total, complete: false };
     },
   };
 }

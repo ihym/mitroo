@@ -8,6 +8,12 @@ validated with Zod; fields the sources do not document are optional.
 All three go through [http.ts](src/http.ts), which retries 429 and 5xx
 responses with backoff and honours `Retry-After`. Callers still pace their
 own requests: retries absorb a throttle, they do not replace a rate limit.
+The `list…` helpers read pages one after another for the same reason, and
+stop at a page cap rather than reading a whole history.
+
+Tax IDs (ΑΦΜ) carry a check digit; [afm.ts](src/afm.ts) validates one and
+restores the leading zeros the registers expect, so callers can reject a typo
+before spending a request on it.
 
 ## GEMI
 
@@ -33,6 +39,8 @@ own requests: retries absorb a throttle, they do not replace a rate limit.
   results per page.
 - A search with no matches answers 404 with a "No … found" message; the client
   turns that into an empty page and still throws on any other 404.
+- Results come newest submission first, and `dateFrom`/`dateTo` filter them
+  (checked 4 November 2026). `contractorName` accepts at most 30 characters.
 - Only contract search is wrapped so far. The same API also searches requests,
   notices, awards and payment orders.
 
@@ -49,3 +57,7 @@ own requests: retries absorb a throttle, they do not replace a rate limit.
 - A decision's extra fields depend on its type. Diavgeia calls beneficiaries
   "sponsors"; read them with `diavgeiaBeneficiaries`. Their names are spelled
   inconsistently across bodies, so match by tax ID, never by name.
+- The paying body is in the `org` extra field (`diavgeiaPayer`); it can be a
+  special account or unit rather than the issuing organization.
+- Decision types are codes such as `Β.2.2`, with Greek capital letters;
+  `listDecisionTypes` returns their labels.

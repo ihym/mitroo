@@ -3,6 +3,7 @@ import {
   createDiavgeiaClient,
   diavgeiaBeneficiaries,
   diavgeiaDateWindows,
+  diavgeiaPayer,
   diavgeiaReceiverQuery,
 } from "./diavgeia";
 import receiver from "./fixtures/diavgeia-receiver.json";
@@ -35,6 +36,13 @@ describe("diavgeiaDateWindows", () => {
       { from: "2025-07-01", to: "2025-12-28" },
       { from: "2025-12-29", to: "2025-12-31" },
     ]);
+  });
+});
+
+describe("diavgeiaPayer", () => {
+  it("reads the paying body from the decision's extra fields", () => {
+    const [first] = receiver.decisions;
+    expect(first && diavgeiaPayer(first)).toMatchObject({ afm: "090071277" });
   });
 });
 
@@ -77,5 +85,44 @@ describe("createDiavgeiaClient", () => {
       sponsorAFMName: { afm: "800863970" },
       expenseAmount: { currency: "EUR" },
     });
+  });
+
+  it("reads every window and page, newest window first", async () => {
+    // Decisions per window: the last one is empty, the middle one needs
+    // two pages of 100.
+    const totals: Record<string, number> = {
+      "2025-01-01": 1,
+      "2025-07-01": 150,
+      "2025-12-29": 0,
+    };
+    const [decision] = receiver.decisions;
+    const fetch = vi.fn(async (input: string | URL | Request) => {
+      const params = new URL(String(input)).searchParams;
+      const q = params.get("q") ?? "";
+      const from = /DT\((\d{4}-\d{2}-\d{2})T00/.exec(q)?.[1] ?? "";
+      const page = Number(params.get("page"));
+      const total = totals[from] ?? 0;
+      const count = Math.max(0, Math.min(100, total - page * 100));
+      return Response.json({
+        info: { query: q, page, size: 100, actualSize: count, total },
+        decisions: Array.from({ length: count }, () => decision),
+      });
+    });
+    const diavgeia = createDiavgeiaClient({ fetch });
+    const search = {
+      receiverAfm: "800863970",
+      from: "2025-01-01",
+      to: "2025-12-31",
+    };
+
+    const all = await diavgeia.listByReceiver(search);
+    expect(all).toMatchObject({ total: 151, complete: true });
+    expect(all.decisions).toHaveLength(151);
+    const [firstUrl] = fetch.mock.calls[0] as unknown as [string];
+    expect(new URL(firstUrl).searchParams.get("q")).toContain("2025-12-29");
+
+    const capped = await diavgeia.listByReceiver(search, { maxPages: 2 });
+    expect(capped).toMatchObject({ complete: false });
+    expect(capped.decisions).toHaveLength(100);
   });
 });

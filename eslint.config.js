@@ -6,15 +6,7 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: [
-      ".turbo",
-      "**/.nitro",
-      "**/.output",
-      "**/.tanstack",
-      "**/coverage",
-      "**/dist",
-      "**/src/routeTree.gen.ts",
-    ],
+    ignores: [".turbo", "**/coverage", "**/dist"],
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
@@ -37,9 +29,8 @@ export default tseslint.config(
     },
   },
   {
-    // shadcn primitives export their variant helpers next to the component,
-    // and every TanStack route file exports its Route.
-    files: ["apps/*/src/components/ui/**/*.tsx", "apps/*/src/routes/**/*.tsx"],
+    // shadcn primitives export their variant helpers next to the component.
+    files: ["apps/*/src/components/ui/**/*.tsx"],
     rules: {
       "react-refresh/only-export-components": "off",
     },
@@ -48,7 +39,7 @@ export default tseslint.config(
     files: [
       "*.config.js",
       "apps/*/*.config.ts",
-      "apps/*/src/**/*.server.ts",
+      "apps/*/src/server/**/*.ts",
       "packages/*/src/**/*.ts",
     ],
     languageOptions: {

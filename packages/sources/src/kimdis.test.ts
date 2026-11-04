@@ -48,4 +48,28 @@ describe("createKimdisClient", () => {
       kimdis.searchContracts({ vatNumber: "1" }),
     ).rejects.toMatchObject({ name: "SourceHttpError", status: 404 });
   });
+
+  it("lists pages until the last one or the page cap", async () => {
+    const fetch = vi.fn(async (input: string | URL | Request) => {
+      const page = Number(new URL(String(input)).searchParams.get("page"));
+      return Response.json({
+        ...contracts,
+        totalElements: 60,
+        totalPages: 2,
+        number: page,
+        last: page === 1,
+      });
+    });
+    const kimdis = createKimdisClient({ fetch });
+
+    const all = await kimdis.listContracts({ vatNumber: "803036380" });
+    expect(all).toMatchObject({ total: 60, complete: true });
+    expect(all.contracts).toHaveLength(contracts.content.length * 2);
+
+    const capped = await kimdis.listContracts(
+      { vatNumber: "803036380" },
+      { maxPages: 1 },
+    );
+    expect(capped).toMatchObject({ total: 60, complete: false });
+  });
 });
