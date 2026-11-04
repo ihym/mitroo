@@ -1,7 +1,7 @@
 // Builds a company overview from the three registers, then the text summary
 // the model reads in place of the widget's data.
 
-import { diavgeiaBeneficiaries, diavgeiaPayer } from "@mitroo/sources/diavgeia";
+import { diavgeiaPayer, diavgeiaReceiverShare } from "@mitroo/sources/diavgeia";
 import type { GemiCompany } from "@mitroo/sources/gemi";
 import { SourceHttpError } from "@mitroo/sources/http";
 import {
@@ -171,21 +171,11 @@ async function loadPayments(
   const names = new Map<string, number>();
   const payers = new Map<string, PaymentsData["topPayers"][number]>();
   const items: PaymentItem[] = list.decisions.map((decision) => {
-    // A decision can pay several beneficiaries; count only this company's share.
-    const own = diavgeiaBeneficiaries(decision).filter(
-      (entry) => entry.sponsorAFMName?.afm === afm,
-    );
-    for (const entry of own) {
-      const spelling = entry.sponsorAFMName?.name?.trim();
-      if (spelling) names.set(spelling, (names.get(spelling) ?? 0) + 1);
+    // A decision can pay several receivers; count only this company's share.
+    const { names: spellings, amount } = diavgeiaReceiverShare(decision, afm);
+    for (const spelling of spellings) {
+      names.set(spelling, (names.get(spelling) ?? 0) + 1);
     }
-    const amount = own.reduce(
-      (sum, entry) =>
-        entry.expenseAmount?.currency === "EUR"
-          ? sum + entry.expenseAmount.amount
-          : sum,
-      0,
-    );
     const payer = diavgeiaPayer(decision);
     const payerName = payer?.name ?? null;
 
@@ -198,7 +188,7 @@ async function loadPayments(
         amount: 0,
       };
       entry.count++;
-      entry.amount += amount;
+      entry.amount += amount ?? 0;
       payers.set(key, entry);
     }
 
@@ -223,7 +213,7 @@ async function loadPayments(
       amount: 0,
     };
     entry.count++;
-    entry.amount += item.amount;
+    entry.amount += item.amount ?? 0;
     types.set(item.typeId, entry);
   }
 

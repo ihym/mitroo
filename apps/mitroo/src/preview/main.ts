@@ -1,6 +1,7 @@
-// A minimal MCP Apps host for local work on the widget. It calls the running
-// server the way Claude or ChatGPT would and renders the widget in a sandboxed
-// iframe, so a change can be checked without a tunnel or a chat client.
+// A minimal MCP Apps host for local work on the widget. It calls a tool on the
+// running server the way Claude or ChatGPT would and renders the widget in a
+// sandboxed iframe, so a change can be checked without a tunnel or a chat
+// client.
 // Point it at another server with ?server=http://127.0.0.1:3002/mcp.
 
 import {
@@ -37,7 +38,11 @@ function textOf(content: unknown): string {
     .join("\n");
 }
 
-async function show(args: Record<string, unknown>, theme: "light" | "dark") {
+async function show(
+  tool: string,
+  args: Record<string, unknown>,
+  theme: "light" | "dark",
+) {
   document.body.dataset.theme = theme;
   model.textContent = "";
   const mcp = await connect();
@@ -74,10 +79,7 @@ async function show(args: Record<string, unknown>, theme: "light" | "dark") {
   };
   bridge.oninitialized = async () => {
     bridge.sendToolInput({ arguments: args });
-    const result = await mcp.callTool({
-      name: "company_overview",
-      arguments: args,
-    });
+    const result = await mcp.callTool({ name: tool, arguments: args });
     model.textContent = textOf(result.content);
     await bridge.sendToolResult(result);
   };
@@ -89,11 +91,16 @@ async function show(args: Record<string, unknown>, theme: "light" | "dark") {
 form.addEventListener("submit", (event) => {
   event.preventDefault();
   const data = new FormData(form);
+  const tool = String(data.get("tool"));
+  const query = String(data.get("query"));
   const year = String(data.get("year") ?? "");
-  void show(
-    { afm: String(data.get("afm")), ...(year ? { year: Number(year) } : {}) },
-    data.get("theme") === "dark" ? "dark" : "light",
-  ).catch((error: unknown) => {
-    model.textContent = String(error);
-  });
+  const args =
+    tool === "find_company"
+      ? { name: query }
+      : { afm: query, ...(year ? { year: Number(year) } : {}) };
+  void show(tool, args, data.get("theme") === "dark" ? "dark" : "light").catch(
+    (error: unknown) => {
+      model.textContent = String(error);
+    },
+  );
 });

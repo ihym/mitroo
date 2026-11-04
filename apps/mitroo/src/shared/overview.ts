@@ -67,6 +67,10 @@ export interface PaymentsData {
   complete: boolean;
   /** Sum of finalised payments (type Β.2.2) to this company. */
   paid: number;
+  /**
+   * Counts and sums per decision type. Types repeat the same money as it
+   * moves from award to commitment to payment, so never add them together.
+   */
   byType: { typeId: string; label: string; count: number; amount: number }[];
   /** Bodies ranked by finalised payments. */
   topPayers: {
@@ -85,8 +89,11 @@ export interface PaymentItem {
   typeId: string;
   typeLabel: string;
   payer: string | null;
-  /** The part of the decision's amount that goes to this company. */
-  amount: number;
+  /**
+   * The part of the decision's amount that goes to this company; null when
+   * the decision assigns it none, or shares one total with other contractors.
+   */
+  amount: number | null;
 }
 
 /** The decision type for a finalised payment (ΟΡΙΣΤΙΚΟΠΟΙΗΣΗ ΠΛΗΡΩΜΗΣ). */

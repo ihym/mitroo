@@ -5,6 +5,8 @@ import {
   diavgeiaDateWindows,
   diavgeiaPayer,
   diavgeiaReceiverQuery,
+  diavgeiaReceiverShare,
+  type DiavgeiaDecision,
 } from "./diavgeia";
 import receiver from "./fixtures/diavgeia-receiver.json";
 
@@ -43,6 +45,66 @@ describe("diavgeiaPayer", () => {
   it("reads the paying body from the decision's extra fields", () => {
     const [first] = receiver.decisions;
     expect(first && diavgeiaPayer(first)).toMatchObject({ afm: "090071277" });
+  });
+});
+
+describe("diavgeiaReceiverShare", () => {
+  const us = { afm: "800863970", name: "ΔΟΚΙΜΑΣΤΙΚΗ Α.Ε." };
+  const them = { afm: "094019245", name: "ΑΛΛΗ Α.Ε." };
+  const decision = (
+    decisionTypeId: string,
+    extraFieldValues: Record<string, unknown>,
+  ): DiavgeiaDecision => ({
+    ada: "ΑΔΑ",
+    subject: "Δοκιμή",
+    issueDate: 0,
+    organizationId: "1",
+    decisionTypeId,
+    extraFieldValues,
+  });
+  const euros = (amount: number) => ({ amount, currency: "EUR" });
+
+  it("sums a payment's entries for the receiver only", () => {
+    const payment = decision("Β.2.2", {
+      sponsor: [
+        { sponsorAFMName: us, expenseAmount: euros(100) },
+        { sponsorAFMName: them, expenseAmount: euros(50) },
+        {
+          sponsorAFMName: { ...us, name: ` ${us.name.replace(" ", "  ")} ` },
+          expenseAmount: euros(5),
+        },
+      ],
+    });
+    expect(diavgeiaReceiverShare(payment, us.afm)).toEqual({
+      names: [us.name, us.name],
+      amount: 105,
+    });
+  });
+
+  it("reads a commitment's budget lines", () => {
+    const commitment = decision("Β.1.3", {
+      amountWithKae: [{ sponsorAFMName: us, amountWithVAT: 37200 }],
+    });
+    expect(diavgeiaReceiverShare(commitment, us.afm).amount).toBe(37200);
+  });
+
+  it("counts an award's total only for a sole contractor", () => {
+    const sole = decision("Δ.1", { person: [us], awardAmount: euros(29760) });
+    const joint = decision("Δ.1", {
+      person: [us, them],
+      awardAmount: euros(29760),
+    });
+    const contract = decision("Γ.3.4", {
+      person: [us],
+      contractAmount: euros(30000),
+    });
+
+    expect(diavgeiaReceiverShare(sole, us.afm).amount).toBe(29760);
+    expect(diavgeiaReceiverShare(joint, us.afm)).toEqual({
+      names: [us.name],
+      amount: null,
+    });
+    expect(diavgeiaReceiverShare(contract, us.afm).amount).toBe(30000);
   });
 });
 

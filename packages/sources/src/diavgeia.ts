@@ -49,6 +49,13 @@ const partySchema = z.object({
   name: z.string().nullish(),
 });
 
+const moneySchema = z.object({ amount: z.number(), currency: z.string() });
+
+const budgetLineSchema = z.object({
+  sponsorAFMName: partySchema.nullish(),
+  amountWithVAT: z.number().nullish(),
+});
+
 const decisionTypeSchema = z.object({
   uid: z.string(),
   label: z.string(),
@@ -123,12 +130,68 @@ export function diavgeiaDateWindows(
 export function diavgeiaBeneficiaries(
   decision: DiavgeiaDecision,
 ): DiavgeiaBeneficiary[] {
-  const entries = decision.extraFieldValues?.sponsor;
-  if (!Array.isArray(entries)) return [];
-  return entries.flatMap((entry) => {
-    const parsed = beneficiarySchema.safeParse(entry);
-    return parsed.success ? [parsed.data] : [];
-  });
+  return entries(beneficiarySchema, decision.extraFieldValues?.sponsor);
+}
+
+export interface DiavgeiaReceiverShare {
+  /** How the decision spells the receiver's name, once per mention. */
+  names: string[];
+  /** In euros; null when the decision assigns this receiver no amount. */
+  amount: number | null;
+}
+
+/**
+ * What a decision assigns to one receiver. Each type keeps it in its own
+ * field: payments and expense approvals list beneficiaries (`sponsor`),
+ * commitments list budget lines (`amountWithKae`), and awards and contracts
+ * name contractors (`person`) against one total (`awardAmount`,
+ * `contractAmount`). A total shared by several contractors has no split, so
+ * it counts only when the receiver is the sole contractor.
+ */
+export function diavgeiaReceiverShare(
+  decision: DiavgeiaDecision,
+  afm: string,
+): DiavgeiaReceiverShare {
+  const fields = decision.extraFieldValues ?? {};
+  const names: string[] = [];
+  const amounts: number[] = [];
+  const mention = (party?: DiavgeiaParty | null) => {
+    if (party?.afm !== afm) return false;
+    // Bodies type names by hand, stray spaces included.
+    const name = party.name?.replace(/\s+/g, " ").trim();
+    if (name) names.push(name);
+    return true;
+  };
+
+  for (const entry of diavgeiaBeneficiaries(decision)) {
+    if (
+      mention(entry.sponsorAFMName) &&
+      entry.expenseAmount?.currency === "EUR"
+    ) {
+      amounts.push(entry.expenseAmount.amount);
+    }
+  }
+  for (const line of entries(budgetLineSchema, fields.amountWithKae)) {
+    if (
+      mention(line.sponsorAFMName) &&
+      typeof line.amountWithVAT === "number"
+    ) {
+      amounts.push(line.amountWithVAT);
+    }
+  }
+  const contractors = entries(partySchema, fields.person);
+  const named = contractors.filter((party) => mention(party)).length;
+  if (named && contractors.length === 1) {
+    const total = moneySchema.safeParse(
+      fields.awardAmount ?? fields.contractAmount,
+    ).data;
+    if (total?.currency === "EUR") amounts.push(total.amount);
+  }
+
+  return {
+    names,
+    amount: amounts.length ? amounts.reduce((sum, value) => sum + value) : null,
+  };
 }
 
 /** The body that pays, which can differ from the issuing organization. */
@@ -241,4 +304,12 @@ function addDays(date: string, days: number): string {
   const value = new Date(`${date}T00:00:00Z`);
   value.setUTCDate(value.getUTCDate() + days);
   return value.toISOString().slice(0, 10);
+}
+
+function entries<T>(schema: z.ZodType<T>, value: unknown): T[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    const parsed = schema.safeParse(entry);
+    return parsed.success ? [parsed.data] : [];
+  });
 }

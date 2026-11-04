@@ -59,5 +59,9 @@ before spending a request on it.
   inconsistently across bodies, so match by tax ID, never by name.
 - The paying body is in the `org` extra field (`diavgeiaPayer`); it can be a
   special account or unit rather than the issuing organization.
+- Amounts sit in a different field per type: payments and expense approvals
+  in `sponsor[].expenseAmount`, commitments in `amountWithKae[]`, awards and
+  contracts in `awardAmount` or `contractAmount` against the contractors in
+  `person[]` (checked 4 November 2026). `diavgeiaReceiverShare` reads them.
 - Decision types are codes such as `Β.2.2`, with Greek capital letters;
   `listDecisionTypes` returns their labels.

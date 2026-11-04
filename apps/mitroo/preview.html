@@ -51,10 +51,21 @@
   </head>
   <body>
     <form>
-      <label>ΑΦΜ <input name="afm" value="800863970" required /></label>
-      <label
-        >Year <input name="year" type="number" placeholder="last 12 months"
-      /></label>
+      <label>
+        Tool
+        <select name="tool">
+          <option>company_overview</option>
+          <option>find_company</option>
+        </select>
+      </label>
+      <label>
+        ΑΦΜ or name
+        <input name="query" value="800863970" required />
+      </label>
+      <label>
+        Year
+        <input name="year" type="number" placeholder="last 12 months" />
+      </label>
       <label>
         Theme
         <select name="theme">
@@ -62,7 +73,7 @@
           <option>dark</option>
         </select>
       </label>
-      <button>Call company_overview</button>
+      <button>Call</button>
     </form>
     <main>
       <div id="frame"></div>

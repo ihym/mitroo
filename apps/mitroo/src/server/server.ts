@@ -17,6 +17,7 @@ import {
 } from "./overview";
 import type { GemiClient } from "@mitroo/sources/gemi";
 import type { KimdisClient } from "@mitroo/sources/kimdis";
+import type { CompanyMatch, CompanySearch } from "../shared/search";
 import { WIDGET_URI } from "../shared/widget";
 import type { Sources } from "./sources";
 
@@ -78,7 +79,8 @@ export function createMitrooServer(options: ServerOptions): McpServer {
     },
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "find_company",
     {
       title: "Find a company",
@@ -88,32 +90,32 @@ export function createMitrooServer(options: ServerOptions): McpServer {
         name: z.string().min(3).describe("Part of the company's name."),
       }),
       annotations: { readOnlyHint: true, openWorldHint: true },
+      _meta: { ui: { resourceUri: WIDGET_URI } },
     },
     async ({ name }): Promise<CallToolResult> => {
-      const matches = sources.gemi
-        ? await findInGemi(sources.gemi, name)
-        : await findInKimdis(sources.kimdis, name);
-      if (!matches.length) {
-        return {
-          content: [{ type: "text", text: `No company matches "${name}".` }],
-        };
-      }
+      const search: CompanySearch = {
+        view: "search",
+        query: name,
+        source: sources.gemi ? "gemi" : "kimdis",
+        matches: sources.gemi
+          ? await findInGemi(sources.gemi, name)
+          : await findInKimdis(sources.kimdis, name),
+      };
       const origin = sources.gemi
         ? "GEMI register"
         : "KIMDIS contractors (GEMI search needs an API key, so companies without public contracts are missing)";
+      const text = search.matches.length
+        ? [
+            `Matches from the ${origin}:`,
+            ...search.matches.map(
+              (match) =>
+                `- ${match.name}, ΑΦΜ ${match.afm}${match.detail ? ` (${match.detail})` : ""}`,
+            ),
+          ].join("\n")
+        : `No company matches "${name}" in the ${origin}.`;
       return {
-        content: [
-          {
-            type: "text",
-            text: [
-              `Matches from the ${origin}:`,
-              ...matches.map(
-                (match) =>
-                  `- ${match.name}, ΑΦΜ ${match.afm}${match.detail ? ` (${match.detail})` : ""}`,
-              ),
-            ].join("\n"),
-          },
-        ],
+        content: [{ type: "text", text }],
+        structuredContent: { ...search },
       };
     },
   );
@@ -137,13 +139,10 @@ export function createMitrooServer(options: ServerOptions): McpServer {
   return server;
 }
 
-interface Match {
-  name: string;
-  afm: string;
-  detail?: string;
-}
-
-async function findInGemi(gemi: GemiClient, name: string): Promise<Match[]> {
+async function findInGemi(
+  gemi: GemiClient,
+  name: string,
+): Promise<CompanyMatch[]> {
   const { searchResults } = await gemi.searchCompanies({
     name,
     size: 10,
@@ -154,9 +153,10 @@ async function findInGemi(gemi: GemiClient, name: string): Promise<Match[]> {
           {
             name: company.coNameEl,
             afm: company.afm,
-            detail: [company.status?.descr, company.municipality?.descr]
-              .filter(Boolean)
-              .join(", "),
+            detail:
+              [company.status?.descr, company.municipality?.descr]
+                .filter(Boolean)
+                .join(", ") || null,
           },
         ]
       : [],
@@ -166,20 +166,20 @@ async function findInGemi(gemi: GemiClient, name: string): Promise<Match[]> {
 async function findInKimdis(
   kimdis: KimdisClient,
   name: string,
-): Promise<Match[]> {
+): Promise<CompanyMatch[]> {
   // KIMDIS caps contractor names in searches at 30 characters.
   const page = await kimdis.searchContracts({
     contractorName: name.slice(0, 30),
   });
   const query = foldName(name);
-  const found = new Map<string, Match>();
+  const found = new Map<string, CompanyMatch>();
   for (const contract of page.content) {
     // Joint contracts list every partner, so keep only the names that match.
     for (const member of contract.contractingDataDetails
       ?.contractingMembersDataList ?? []) {
       const afm = member.vatNumber && normalizeAfm(member.vatNumber);
       if (afm && member.name && foldName(member.name).includes(query)) {
-        found.set(afm, { name: member.name, afm });
+        found.set(afm, { name: member.name, afm, detail: null });
       }
     }
   }

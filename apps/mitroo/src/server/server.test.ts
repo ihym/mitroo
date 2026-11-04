@@ -126,13 +126,14 @@ function text(result: { content?: unknown }): string {
 }
 
 describe("mitroo MCP server", () => {
-  it("links the overview tool to the widget and serves it", async () => {
+  it("links both tools to the widget and serves it", async () => {
     const client = await connect();
 
     const { tools } = await client.listTools();
     const overview = tools.find((tool) => tool.name === "company_overview");
     expect(overview?._meta).toMatchObject({ ui: { resourceUri: WIDGET_URI } });
-    expect(tools.map((tool) => tool.name)).toContain("find_company");
+    const search = tools.find((tool) => tool.name === "find_company");
+    expect(search?._meta).toMatchObject({ ui: { resourceUri: WIDGET_URI } });
 
     const { contents } = await client.readResource({ uri: WIDGET_URI });
     expect(contents[0]).toMatchObject({
@@ -189,5 +190,10 @@ describe("mitroo MCP server", () => {
 
     expect(text(result)).toContain(`ΑΦΜ ${AFM}`);
     expect(text(result)).not.toContain(OTHER.afm);
+    expect(result.structuredContent).toMatchObject({
+      view: "search",
+      source: "kimdis",
+      matches: [{ afm: AFM, name: COMPANY.name }],
+    });
   });
 });

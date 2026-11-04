@@ -1,5 +1,6 @@
 import type { App } from "@modelcontextprotocol/ext-apps";
 import type { CallToolResult } from "@modelcontextprotocol/client";
+import { ArrowLeftIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -54,9 +55,16 @@ interface CompanyViewProps {
   app: App;
   overview: CompanyOverview;
   onResult: (result: CallToolResult) => void;
+  /** Returns to the search results the company was opened from. */
+  onBack?: () => void;
 }
 
-export function CompanyView({ app, overview, onResult }: CompanyViewProps) {
+export function CompanyView({
+  app,
+  overview,
+  onResult,
+  onBack,
+}: CompanyViewProps) {
   const [pending, setPending] = useState(false);
   const { register, contracts, payments } = overview;
   const open = (url: string) => void app.openLink({ url });
@@ -84,6 +92,17 @@ export function CompanyView({ app, overview, onResult }: CompanyViewProps) {
 
   return (
     <div className="flex flex-col gap-4">
+      {onBack && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="self-start"
+          onClick={onBack}
+        >
+          <ArrowLeftIcon data-icon="inline-start" />
+          Search results
+        </Button>
+      )}
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="text-lg leading-tight font-semibold text-balance">
@@ -326,7 +345,7 @@ function PaymentsTable({
                 </div>
               </TableCell>
               <TableCell className="text-right align-top tabular-nums">
-                {item.amount ? formatEuros(item.amount) : "—"}
+                {item.amount === null ? "—" : formatEuros(item.amount)}
               </TableCell>
             </TableRow>
           ))}

@@ -17,8 +17,10 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
 
 ## Tools and the widget
 
-- Every tool that has a view points at the one `ui://mitroo/widget.html`
-  resource. The widget picks its view from `structuredContent.view`.
+- Every tool points at the one `ui://mitroo/widget.html` resource. The widget
+  picks its view from `structuredContent.view`: `company` for
+  `company_overview`, `search` for `find_company`, whose results open an
+  overview in place with a way back.
 - `structuredContent` is for the widget only; hosts keep it out of the
   model's context. Whatever the model needs to answer goes in the text
   `content`, which is also all a host without MCP Apps shows.
@@ -38,8 +40,10 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
   (Β.1.3) or an expense approval (Β.2.1) usually precedes the same payment, so
   adding them up would count the money twice; they are listed per type
   instead.
-- A Diavgeia decision can pay several beneficiaries, so amounts count only
-  the entries carrying this company's tax ID.
+- A Diavgeia decision can name several receivers, so amounts count only the
+  entries carrying this company's tax ID (`diavgeiaReceiverShare` reads the
+  field each decision type uses). An award or contract shared by several
+  contractors has one total and no split, so it shows no amount.
 - The name is GEMI's when the register is connected, else the commonest
   spelling public bodies used, since each body types it by hand.
 - Without `GEMI_API_KEY` the register section reports `no-key` and
