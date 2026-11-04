@@ -1,5 +1,6 @@
 import type { App } from "@modelcontextprotocol/ext-apps";
 import type { CallToolResult } from "@modelcontextprotocol/client";
+import { cn } from "cn";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -64,6 +65,30 @@ const ROWS: Row[] = [
   },
 ];
 
+/**
+ * Where the table starts, by number of companies: it needs about 8rem a
+ * company beside the labels. Narrower, as on a phone, each figure lists the
+ * companies under it instead, so nothing scrolls sideways.
+ */
+function layout(count: number) {
+  if (count <= 2) return { table: "hidden @md:block", list: "@md:hidden" };
+  if (count === 3) return { table: "hidden @xl:block", list: "@xl:hidden" };
+  return { table: "hidden @2xl:block", list: "@2xl:hidden" };
+}
+
+/** A row's figure for each company, with the highest number marked. */
+function figures(row: Row, companies: ComparedCompany[]) {
+  const values = companies.map((company) => row.value?.(company) ?? null);
+  const best = Math.max(...values.map((value) => value ?? -Infinity));
+  return companies.map((company, index) => ({
+    company,
+    className: cn(
+      row.value && "tabular-nums",
+      row.value && values[index] === best && best > 0 && "font-semibold",
+    ),
+  }));
+}
+
 export function CompareView({
   app,
   comparison,
@@ -77,6 +102,7 @@ export function CompareView({
 }) {
   const [pending, setPending] = useState(false);
   const { period, companies } = comparison;
+  const widths = layout(companies.length);
 
   async function refresh() {
     setPending(true);
@@ -99,7 +125,7 @@ export function CompareView({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="@container flex flex-col gap-4">
       <header className="flex flex-col gap-1">
         <h1 className="text-lg leading-tight font-semibold">
           Comparing {companies.length} companies
@@ -110,55 +136,66 @@ export function CompareView({
         </p>
       </header>
 
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-36">
-              <span className="sr-only">Figure</span>
-            </TableHead>
-            {companies.map((company) => (
-              <TableHead key={company.afm} className="align-bottom">
-                <Button
-                  variant="link"
-                  className="h-auto justify-start p-0 text-left whitespace-normal"
-                  onClick={() => onOpen(company.afm)}
-                >
-                  {company.name ?? `ΑΦΜ ${company.afm}`}
-                </Button>
+      <div className={widths.table}>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-36">
+                <span className="sr-only">Figure</span>
               </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {ROWS.map((row) => {
-            const values = companies.map(
-              (company) => row.value?.(company) ?? null,
-            );
-            const best = Math.max(...values.map((value) => value ?? -Infinity));
-            return (
+              {companies.map((company) => (
+                <TableHead key={company.afm} className="align-bottom">
+                  <CompanyLink company={company} onOpen={onOpen} />
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {ROWS.map((row) => (
               <TableRow key={row.label}>
                 <TableCell className="text-muted-foreground">
                   {row.label}
                 </TableCell>
-                {companies.map((company, index) => (
+                {figures(row, companies).map(({ company, className }) => (
                   <TableCell
                     key={company.afm}
-                    className={
-                      row.value
-                        ? values[index] === best && best > 0
-                          ? "font-semibold whitespace-normal tabular-nums"
-                          : "whitespace-normal tabular-nums"
-                        : "whitespace-normal"
-                    }
+                    className={cn("whitespace-normal", className)}
                   >
                     {row.show(company)}
                   </TableCell>
                 ))}
               </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+
+      <div className={cn("flex flex-col gap-4 text-sm", widths.list)}>
+        <ul className="flex flex-col gap-1">
+          {companies.map((company) => (
+            <li key={company.afm}>
+              <CompanyLink company={company} onOpen={onOpen} />
+            </li>
+          ))}
+        </ul>
+        {ROWS.map((row) => (
+          <section key={row.label} className="flex flex-col gap-1">
+            <h2 className="font-medium">{row.label}</h2>
+            <dl className="flex flex-col gap-1">
+              {figures(row, companies).map(({ company, className }) => (
+                <div key={company.afm} className="grid grid-cols-2 gap-3">
+                  <dt className="truncate text-muted-foreground">
+                    {company.name ?? `ΑΦΜ ${company.afm}`}
+                  </dt>
+                  <dd className={cn("text-right", className)}>
+                    {row.show(company)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))}
+      </div>
 
       <footer className="flex flex-col gap-2 text-xs text-muted-foreground">
         <DataAge
@@ -175,12 +212,30 @@ export function CompareView({
             </p>
           ))}
         <p className="text-pretty">
-          The highest figure in each row is in bold. Payments count only each
+          The highest value of each figure is in bold. Payments count only each
           company's share of finalised payments; revoked decisions and cancelled
           contracts are left out. Sources: GEMI business register (ODC-BY 1.0),
           KIMDIS and Diavgeia open data.
         </p>
       </footer>
     </div>
+  );
+}
+
+function CompanyLink({
+  company,
+  onOpen,
+}: {
+  company: ComparedCompany;
+  onOpen: (afm: string) => void;
+}) {
+  return (
+    <Button
+      variant="link"
+      className="h-auto justify-start p-0 text-left whitespace-normal"
+      onClick={() => onOpen(company.afm)}
+    >
+      {company.name ?? `ΑΦΜ ${company.afm}`}
+    </Button>
   );
 }
