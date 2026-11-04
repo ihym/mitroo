@@ -6,6 +6,7 @@ import type { GemiClient } from "@mitroo/sources/gemi";
 import type { KimdisClient } from "@mitroo/sources/kimdis";
 import type { CompanyMatch, CompanySearch } from "../shared/search";
 import type { Sources } from "./sources";
+import { fold } from "./text";
 
 /** Enough to choose from in a list or an elicitation form. */
 const MAX_MATCHES = 10;
@@ -73,22 +74,17 @@ async function findInKimdis(
   const page = await kimdis.searchContracts({
     contractorName: name.slice(0, 30),
   });
-  const query = foldName(name);
+  const query = fold(name);
   const found = new Map<string, CompanyMatch>();
   for (const contract of page.content) {
     // Joint contracts list every partner, so keep only the names that match.
     for (const member of contract.contractingDataDetails
       ?.contractingMembersDataList ?? []) {
       const afm = member.vatNumber && normalizeAfm(member.vatNumber);
-      if (afm && member.name && foldName(member.name).includes(query)) {
+      if (afm && member.name && fold(member.name).includes(query)) {
         found.set(afm, { name: member.name, afm, detail: null });
       }
     }
   }
   return [...found.values()].slice(0, MAX_MATCHES);
-}
-
-/** Upper case without accents, so "Σκρουτζ" matches "ΣΚΡΟΎΤΖ". */
-function foldName(name: string): string {
-  return name.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase();
 }

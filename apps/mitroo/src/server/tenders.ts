@@ -4,6 +4,7 @@
 import type { KimdisNotice } from "@mitroo/sources/kimdis";
 import type { TenderItem, TenderSearch } from "../shared/tenders";
 import type { Sources } from "./sources";
+import { fold } from "./text";
 
 /** KIMDIS silently cuts longer deadline ranges; see the sources context. */
 export const MAX_CLOSING_DAYS = 90;
@@ -125,10 +126,6 @@ function regionMatcher(region?: string): (notice: KimdisNotice) => boolean {
       name ? fold(name).includes(query) : false,
     );
   };
-}
-
-function fold(text: string): string {
-  return text.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase().trim();
 }
 
 /** "YYYY-MM-DD HH:mm" in Athens time, the only form KIMDIS accepts. */

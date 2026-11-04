@@ -81,6 +81,17 @@ Set 2 to 4 Greek companies side by side by tax ID (ΑΦΜ): GEMI registration, p
 
 Read-only. Shows the mitroo widget in hosts that support MCP Apps.
 
+#### `public_body`
+
+Who a Greek public body (ministry, municipality, hospital, university and so on) paid, from its finalised payments on Diavgeia, ranked by receiver. Find the body by name, abbreviation or tax ID (ΑΦΜ). Covers the last 12 months unless a year is given.
+
+- `body` (string, optional, at least 3 characters): The body's name or part of it, abbreviation, or tax ID (ΑΦΜ).
+- `uid` (string, optional): Diavgeia's id for the body, from an earlier answer, to skip the search.
+- `year` (integer, optional): A calendar year to cover instead of the last 12 months.
+- `refresh` (boolean, optional): Fetch again instead of using cached answers.
+
+Read-only. Shows the mitroo widget in hosts that support MCP Apps.
+
 #### `open_tenders`
 
 Find calls for tender from Greek public bodies (KIMDIS) that still accept offers, closing soonest first. Give a word from the title in Greek (a stem such as καθαρισμ matches the most), CPV codes, or both; optionally a region and a value range.

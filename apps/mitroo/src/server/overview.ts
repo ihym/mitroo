@@ -15,6 +15,7 @@ import {
   type RegisterSection,
   type Section,
 } from "../shared/overview";
+import { inQuarters, isoDate, unique, within } from "./periods";
 import type { Sources } from "./sources";
 
 /**
@@ -75,30 +76,6 @@ export function overviewPeriod(
 
 /** The registers an overview reads, in the order progress names them. */
 export const OVERVIEW_REGISTERS = ["GEMI", "KIMDIS", "Diavgeia"] as const;
-
-/**
- * The calendar quarters covering a period, newest first. Registers are asked
- * for whole quarters and the answers trimmed to the period here, so the same
- * requests repeat from day to day and across periods, and the response cache
- * keeps answering them. A quarter fits within Diavgeia's 181-day limit.
- */
-export function quarters(
-  from: string,
-  to: string,
-): { from: string; to: string }[] {
-  const result: { from: string; to: string }[] = [];
-  let year = Number(from.slice(0, 4));
-  let quarter = Math.floor((Number(from.slice(5, 7)) - 1) / 3);
-  for (;;) {
-    const start = `${year}-${String(quarter * 3 + 1).padStart(2, "0")}-01`;
-    if (start > to) break;
-    const end = new Date(Date.UTC(year, quarter * 3 + 3, 0));
-    result.push({ from: start, to: isoDate(end) });
-    quarter = (quarter + 1) % 4;
-    if (quarter === 0) year++;
-  }
-  return result.reverse();
-}
 
 export async function loadCompanyOverview(
   sources: Sources,
@@ -193,7 +170,7 @@ async function loadContracts(
   afm: string,
   period: OverviewPeriod,
 ): Promise<{ data: ContractsData; name: string | null }> {
-  const lists = await inQuarters(period, (quarter) =>
+  const lists = await inQuarters(period, PARALLEL_QUARTERS, (quarter) =>
     sources.kimdis.listContracts(
       { vatNumber: afm, dateFrom: quarter.from, dateTo: quarter.to },
       { maxPages: MAX_PAGES_PER_QUARTER },
@@ -248,7 +225,7 @@ async function loadPayments(
   period: OverviewPeriod,
 ): Promise<{ data: PaymentsData; name: string | null }> {
   const [lists, labels] = await Promise.all([
-    inQuarters(period, (quarter) =>
+    inQuarters(period, PARALLEL_QUARTERS, (quarter) =>
       sources.diavgeia.listByReceiver(
         { receiverAfm: afm, ...quarter },
         { maxPages: MAX_PAGES_PER_QUARTER },
@@ -335,39 +312,6 @@ async function loadPayments(
   };
 }
 
-/** Runs `load` for each quarter of the period, a few at a time, newest first. */
-async function inQuarters<T>(
-  period: OverviewPeriod,
-  load: (quarter: { from: string; to: string }) => Promise<T>,
-): Promise<T[]> {
-  const pending = quarters(period.from, period.to);
-  const results: T[] = new Array(pending.length);
-  let next = 0;
-  await Promise.all(
-    Array.from(
-      { length: Math.min(PARALLEL_QUARTERS, pending.length) },
-      async () => {
-        while (next < pending.length) {
-          const index = next++;
-          results[index] = await load(pending[index]!);
-        }
-      },
-    ),
-  );
-  return results;
-}
-
-/** Drops repeats, in case a record sits on the boundary of two quarters. */
-function unique<T>(items: T[], key: (item: T) => string): T[] {
-  const seen = new Set<string>();
-  return items.filter((item) => !seen.has(key(item)) && seen.add(key(item)));
-}
-
-function within(date: string | null | undefined, period: OverviewPeriod) {
-  const day = date?.slice(0, 10);
-  return day !== undefined && day >= period.from && day <= period.to;
-}
-
 async function settle<T>(
   load: () => Promise<{ data: T; name: string | null }>,
 ): Promise<{ section: Section<T>; name: string | null }> {
@@ -383,7 +327,7 @@ async function settle<T>(
 }
 
 /** A short reason for the widget and the model; never includes the GEMI key. */
-function describeError(error: unknown): string {
+export function describeError(error: unknown): string {
   if (error instanceof SourceHttpError) {
     return `${error.source} answered HTTP ${error.status}`;
   }
@@ -505,8 +449,4 @@ function athensTime(iso: string): string {
 
 function euros(amount: number): string {
   return euroFormat.format(amount);
-}
-
-function isoDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
 }

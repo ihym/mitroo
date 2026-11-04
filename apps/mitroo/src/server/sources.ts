@@ -1,6 +1,7 @@
 import {
   createDiavgeiaClient,
   type DiavgeiaClient,
+  type DiavgeiaOrganization,
 } from "@mitroo/sources/diavgeia";
 import { createGemiClient, type GemiClient } from "@mitroo/sources/gemi";
 import type { FetchLike } from "@mitroo/sources/http";
@@ -13,6 +14,8 @@ export interface Sources {
   diavgeia: DiavgeiaClient;
   /** Diavgeia's decision type labels, fetched once per process. */
   decisionTypeLabels(): Promise<Map<string, string>>;
+  /** Every active public body on Diavgeia, fetched once per process. */
+  organizations(): Promise<DiavgeiaOrganization[]>;
   /**
    * The same registers with every request tied to `signal`, so a tool call
    * the client cancels stops fetching. The label cache is shared.
@@ -42,6 +45,17 @@ export function createSources(options: {
     return labels;
   }
 
+  let organizations: Promise<DiavgeiaOrganization[]> | undefined;
+  function listOrganizations() {
+    organizations ??= labelClient
+      .listOrganizations()
+      .catch((error: unknown) => {
+        organizations = undefined;
+        throw error;
+      });
+    return organizations;
+  }
+
   function build(signal?: AbortSignal): Sources {
     const transport = {
       fetch: signal
@@ -62,6 +76,7 @@ export function createSources(options: {
       kimdis: createKimdisClient(transport),
       diavgeia: createDiavgeiaClient(transport),
       decisionTypeLabels,
+      organizations: listOrganizations,
       withSignal: build,
     };
   }

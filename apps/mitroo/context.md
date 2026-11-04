@@ -27,7 +27,8 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
   `company_overview`, `search` when its name matched several companies and
   nobody could pick (each match opens an overview with a way back),
   `compare` for `compare_companies` (columns open an overview the same
-  way), and `tenders` for `open_tenders`.
+  way), `body` for `public_body` (receivers open an overview), and
+  `tenders` for `open_tenders`.
   Shared pieces (empty states, paging, the data-age line) live in
   `src/widget/parts.tsx`.
 - `structuredContent` is for the widget only; hosts keep it out of the
@@ -141,6 +142,22 @@ emptied. Never log cached URLs or bodies. `cacheHints` separately tell
   memory cache as `company_overview`, two companies at a time, and keeps
   only the figures worth reading across. A register that fails for one
   company shows as "—" with the reason underneath, never as zero.
+
+## Who a public body pays
+
+- `public_body` finds the body in Diavgeia's list of active bodies (about
+  5,400 and 2.5 MB, so slow the first time and then cached for a month), by
+  tax ID, name or abbreviation. An exact name or a single match is used at
+  once; several go to the person through the same picker as companies
+  (`pickOne` in `client.ts`), and `uid` skips the search on later calls.
+- It reads the body's finalised payments (Β.2.2) by calendar quarter, up to
+  1,000 a quarter, two quarters at a time, and ranks receivers by amount.
+  Large bodies make more (a municipality: about 7,000 in a year), so the
+  text and widget say how many were read and that the totals cover those.
+- Receivers can be sole traders, which Diavgeia publishes per payment. The
+  tool ranks one body's receivers; it never follows a person across bodies.
+- Contracts by the body are not included yet: KIMDIS filters by its own
+  organization keys, which Diavgeia's ids do not map to.
 
 ## Open tenders
 

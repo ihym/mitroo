@@ -3,6 +3,7 @@ import {
   createDiavgeiaClient,
   diavgeiaBeneficiaries,
   diavgeiaDateWindows,
+  diavgeiaOrganizationMatch,
   diavgeiaPayer,
   diavgeiaReceiverQuery,
   diavgeiaReceiverShare,
@@ -27,6 +28,19 @@ describe("diavgeiaReceiverQuery", () => {
     expect(() =>
       diavgeiaReceiverQuery({ receiverAfm: "800863970", from: "2025-01-01" }),
     ).toThrow(/both/);
+  });
+});
+
+describe("diavgeiaOrganizationMatch", () => {
+  it("matches one body's decisions of one type", () => {
+    expect(diavgeiaOrganizationMatch("6135", "Β.2.2")).toBe(
+      'organizationUid:"6135" AND decisionTypeUid:"Β.2.2"',
+    );
+  });
+
+  it("refuses values that could change the query", () => {
+    expect(() => diavgeiaOrganizationMatch('6135" OR "1')).toThrow();
+    expect(() => diavgeiaOrganizationMatch("6135", 'Β" OR x:"1')).toThrow();
   });
 });
 

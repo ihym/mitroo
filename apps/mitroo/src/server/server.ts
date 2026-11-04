@@ -2,23 +2,19 @@
 // Apps, a widget that renders the same answer for the person in the chat.
 
 import {
-  getUiCapability,
   RESOURCE_MIME_TYPE,
   registerAppResource,
   registerAppTool,
 } from "@modelcontextprotocol/ext-apps/server";
 import {
-  acceptedContent,
-  CLIENT_CAPABILITIES_META_KEY,
-  inputRequired,
   McpServer,
   type CallToolResult,
-  type ClientCapabilities,
   type InputRequiredResult,
   type ServerContext,
 } from "@modelcontextprotocol/server";
 import { normalizeAfm } from "@mitroo/sources/afm";
 import { z } from "zod";
+import type { BodyOverview, PublicBody } from "../shared/body";
 import type { CompanyComparison } from "../shared/compare";
 import type { CompanyOverview, OverviewPeriod } from "../shared/overview";
 import type { CompanySearch } from "../shared/search";
@@ -26,13 +22,16 @@ import type { TenderSearch } from "../shared/tenders";
 import { WIDGET_URI } from "../shared/widget";
 import {
   createOverviewCache,
+  describeError,
   FIRST_YEAR,
   loadCompanyOverview,
   overviewPeriod,
   summarizeOverview,
   type OverviewCache,
 } from "./overview";
+import { bodyById, describeBody, findBodies, loadBodyPayments } from "./body";
 import { trackLookup } from "./cache";
+import { forHost, pickOne, progress, type Waiting } from "./client";
 import { comparedCompany, describeComparison, MAX_COMPARED } from "./compare";
 import { describeSearch, findCompanies } from "./search";
 import { describeTenders, findOpenTenders, MAX_CLOSING_DAYS } from "./tenders";
@@ -43,13 +42,6 @@ const INSTRUCTIONS = `mitroo answers questions about Greek companies from public
 - Call find_company to list candidates by name without loading an overview.
 - Payment totals count only finalised payments (Diavgeia type Β.2.2) and only this company's share. Other decision types repeat the same money as it moves from award to payment, so never add them together.
 - People named in GEMI are personal data. Answer questions about a company's management, but do not compile information about a person across companies.`;
-
-/** How long a 2025 client may take to pick a company. */
-const PICK_TIMEOUT_MS = 10 * 60_000;
-
-/** The inputRequests key for picking one company among several matches. */
-const CHOICE = "company";
-const choiceSchema = z.object({ afm: z.string() });
 
 export interface ServerOptions {
   sources: Sources;
@@ -289,6 +281,128 @@ export function createMitrooServer(options: ServerOptions): McpServer {
 
   registerAppTool(
     server,
+    "public_body",
+    {
+      title: "Who a public body pays",
+      description:
+        "Who a Greek public body (ministry, municipality, hospital, university and so on) paid, from its finalised payments on Diavgeia, ranked by receiver. Find the body by name, abbreviation or tax ID (ΑΦΜ). Covers the last 12 months unless a year is given.",
+      inputSchema: z.object({
+        body: z
+          .string()
+          .min(3)
+          .optional()
+          .describe(
+            "The body's name or part of it, abbreviation, or tax ID (ΑΦΜ).",
+          ),
+        uid: z
+          .string()
+          .regex(/^\d+$/)
+          .optional()
+          .describe(
+            "Diavgeia's id for the body, from an earlier answer, to skip the search.",
+          ),
+        year: z
+          .number()
+          .int()
+          .optional()
+          .describe("A calendar year to cover instead of the last 12 months."),
+        refresh: z
+          .boolean()
+          .optional()
+          .describe("Fetch again instead of using cached answers."),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: true },
+      _meta: { ui: { resourceUri: WIDGET_URI } },
+    },
+    async (
+      { body: query, uid, year, refresh = false },
+      ctx,
+    ): Promise<CallToolResult | InputRequiredResult> => {
+      const now = today();
+      const badYear = invalidYear(year, now);
+      if (badYear) return badYear;
+      const scoped = sources.withSignal(ctx.mcpReq.signal);
+      const report = progress(ctx);
+
+      let body: PublicBody | null = null;
+      if (uid) {
+        body = await bodyById(scoped, uid);
+        if (!body) return failure(`No public body has the Diavgeia id ${uid}.`);
+      } else if (query) {
+        // About 2.5 MB the first time, then from the cache.
+        report?.("Reading the list of public bodies");
+        const { exact, matches } = await findBodies(scoped, query);
+        if (!matches.length) {
+          return text(`No public body on Diavgeia matches "${query}".`);
+        }
+        body = exact;
+        if (!body) {
+          const picked = await pickOne(server, ctx, {
+            field: "uid",
+            label: "Public body",
+            question: `Several public bodies match "${query}". Which one do you mean?`,
+            choices: matches.map((match) => ({
+              value: match.uid,
+              title: match.supervisor
+                ? `${match.name} (${match.supervisor})`
+                : match.name,
+            })),
+            waiting: { report, heartbeatMs },
+          });
+          if ("ask" in picked) return picked.ask;
+          if (!("value" in picked)) {
+            return text(
+              [
+                "declined" in picked
+                  ? "The person did not pick a body."
+                  : "Several public bodies match. Ask the person which one they mean, then call public_body with its uid.",
+                ...matches.map(
+                  (match) =>
+                    `- ${match.name}${match.afm ? `, ΑΦΜ ${match.afm}` : ""}${
+                      match.supervisor ? `, under ${match.supervisor}` : ""
+                    }: uid ${match.uid}`,
+                ),
+              ].join("\n"),
+            );
+          }
+          body = matches.find((match) => match.uid === picked.value) ?? null;
+        }
+      } else {
+        return failure(
+          "Give the body's name or tax ID (body), or its Diavgeia id (uid).",
+        );
+      }
+      if (!body) return failure("That body is not on Diavgeia.");
+
+      const found = body;
+      const period = overviewPeriod(year, now);
+      const { result: payments, asOf } = await trackLookup(refresh, () =>
+        loadBodyPayments(scoped, found, period, () =>
+          report?.("A quarter of payments read"),
+        ).then(
+          (data) => ({ status: "ok" as const, ...data }),
+          (error: unknown) => ({
+            status: "error" as const,
+            message: describeError(error),
+          }),
+        ),
+      );
+      const overview: BodyOverview = {
+        view: "body",
+        body: found,
+        period,
+        asOf: asOf.toISOString(),
+        payments,
+      };
+      return forHost(server, ctx, {
+        content: [{ type: "text", text: describeBody(overview) }],
+        structuredContent: { ...overview },
+      });
+    },
+  );
+
+  registerAppTool(
+    server,
     "open_tenders",
     {
       title: "Open tenders",
@@ -407,16 +521,16 @@ export function createMitrooServer(options: ServerOptions): McpServer {
 }
 
 /**
- * Turns a name into one tax ID. Several matches are put to the person as an
- * elicitation when the client can ask; otherwise, or when they decline, the
- * list goes back so the model or the widget can ask instead.
+ * Turns a name into one tax ID. Several matches go to the person to pick
+ * from when the client can ask; otherwise, or when they decline, the list
+ * goes back so the model or the widget can ask instead.
  */
 async function resolveName(
   server: McpServer,
   sources: Sources,
   name: string,
   ctx: ServerContext,
-  waiting: { report?: (message: string) => void; heartbeatMs: number },
+  waiting: Waiting,
 ): Promise<
   { afm: string } | { ask: InputRequiredResult } | { result: CallToolResult }
 > {
@@ -425,143 +539,33 @@ async function resolveName(
   if (only && !others.length) return { afm: only.afm };
   if (!only) return { result: searchResult(search) };
 
-  // The answer comes from the client, so accept only one of the matches.
-  const pick = (content: unknown) => {
-    const chosen = choiceSchema.safeParse(content).data;
-    return search.matches.find(
-      (candidate) => chosen && candidate.afm === normalizeAfm(chosen.afm),
-    );
-  };
-  const declined = searchResult(search, "The person did not pick a company.");
-
-  // A 2026-07-28 client retrying with the person's answer.
-  if (ctx.mcpReq.inputResponses?.[CHOICE] !== undefined) {
-    const match = pick(
-      acceptedContent(ctx.mcpReq.inputResponses, CHOICE, choiceSchema),
-    );
-    return match ? { afm: match.afm } : { result: declined };
-  }
-  if (!canElicit(server, ctx)) {
-    return {
-      result: searchResult(
-        search,
-        "Several companies match. Ask the person which one they mean, then call company_overview with its afm.",
-      ),
-    };
-  }
-
-  const request = {
-    message: `Several companies match "${name}". Which one do you mean?`,
-    requestedSchema: {
-      type: "object" as const,
-      properties: {
-        afm: {
-          type: "string" as const,
-          title: "Company",
-          oneOf: search.matches.map((candidate) => ({
-            const: candidate.afm,
-            title: `${candidate.name} (ΑΦΜ ${candidate.afm})`,
-          })),
-        },
-      },
-      required: ["afm"],
-    },
-  };
-  // 2026-07-28 clients get the question as the result, answer it, and call
-  // again: nothing stays open while the person thinks.
-  if (ctx.mcpReq.envelope) {
-    return {
-      ask: inputRequired({
-        inputRequests: { [CHOICE]: inputRequired.elicit(request) },
-      }),
-    };
-  }
-  // Older clients keep this call open until the person answers, and may give
-  // up after their own timeout. Heartbeats keep the ones that reset it on
-  // progress waiting.
-  const answer = await whileWaiting(waiting, () =>
-    ctx.mcpReq.elicitInput(
-      { mode: "form", ...request },
-      { timeout: PICK_TIMEOUT_MS },
+  const picked = await pickOne(server, ctx, {
+    field: "afm",
+    label: "Company",
+    question: `Several companies match "${name}". Which one do you mean?`,
+    choices: search.matches.map((match) => ({
+      value: match.afm,
+      title: `${match.name} (ΑΦΜ ${match.afm})`,
+    })),
+    waiting,
+  });
+  if ("value" in picked) return { afm: picked.value };
+  if ("ask" in picked) return { ask: picked.ask };
+  return {
+    result: searchResult(
+      search,
+      "declined" in picked
+        ? "The person did not pick a company."
+        : "Several companies match. Ask the person which one they mean, then call company_overview with its afm.",
     ),
-  ).catch(() => undefined);
-  const match = answer?.action === "accept" ? pick(answer.content) : undefined;
-  return match ? { afm: match.afm } : { result: declined };
+  };
 }
 
-/** Runs `wait`, reporting progress every `heartbeatMs` until it settles. */
-async function whileWaiting<T>(
-  {
-    report,
-    heartbeatMs,
-  }: { report?: (message: string) => void; heartbeatMs: number },
-  wait: () => Promise<T>,
-): Promise<T> {
-  if (!report) return wait();
-  const timer = setInterval(
-    () => report("Waiting for the person to pick a company"),
-    heartbeatMs,
-  );
-  try {
-    return await wait();
-  } finally {
-    clearInterval(timer);
-  }
-}
-
-/**
- * What the client declared it supports: on every request for 2026-07-28
- * clients, once at the start of the connection for older ones. A stateless
- * HTTP server never sees the latter, so it can be unknown.
- */
-function clientCapabilities(
-  server: McpServer,
-  ctx: ServerContext,
-): ClientCapabilities | undefined {
-  const envelope = ctx.mcpReq.envelope as Record<string, unknown> | undefined;
-  return (
-    (envelope?.[CLIENT_CAPABILITIES_META_KEY] as
-      ClientCapabilities | undefined) ?? server.server.getClientCapabilities()
-  );
-}
-
-function canElicit(server: McpServer, ctx: ServerContext): boolean {
-  return clientCapabilities(server, ctx)?.elicitation !== undefined;
-}
-
-/**
- * Drops the widget's data for a host known not to render widgets, which may
- * otherwise hand that JSON to the model; the text carries the answer. An
- * unknown host keeps it, since most hosts that reach us statelessly render
- * widgets.
- */
-function forHost(
-  server: McpServer,
-  ctx: ServerContext,
-  result: CallToolResult,
-): CallToolResult {
-  const capabilities = clientCapabilities(server, ctx);
-  if (!capabilities || getUiCapability(capabilities)) return result;
-  return { content: result.content, isError: result.isError };
-}
-
-/**
- * Reports progress when the client asked for it: each call sends the next
- * step with a message, so the client can show the lookup advancing (and, if
- * it resets its timeout on progress, keep waiting). Steps only ever go up, as
- * the protocol requires, whichever part of the call reports them.
- */
-function progress(ctx: ServerContext): ((message: string) => void) | undefined {
-  const progressToken = ctx.mcpReq._meta?.progressToken;
-  if (progressToken === undefined) return undefined;
-  let step = 0;
-  return (message) => {
-    void ctx.mcpReq
-      .notify({
-        method: "notifications/progress",
-        params: { progressToken, progress: ++step, message },
-      })
-      .catch(() => {});
+function searchResult(search: CompanySearch, note?: string): CallToolResult {
+  const text = describeSearch(search);
+  return {
+    content: [{ type: "text", text: note ? `${note}\n${text}` : text }],
+    structuredContent: { ...search },
   };
 }
 
@@ -574,12 +578,8 @@ function isComplete(overview: CompanyOverview): boolean {
   );
 }
 
-function searchResult(search: CompanySearch, note?: string): CallToolResult {
-  const text = describeSearch(search);
-  return {
-    content: [{ type: "text", text: note ? `${note}\n${text}` : text }],
-    structuredContent: { ...search },
-  };
+function text(message: string): CallToolResult {
+  return { content: [{ type: "text", text: message }] };
 }
 
 function failure(text: string): CallToolResult {

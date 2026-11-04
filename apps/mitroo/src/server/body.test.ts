@@ -1,0 +1,178 @@
+import { Client } from "@modelcontextprotocol/client";
+import {
+  EXTENSION_ID,
+  RESOURCE_MIME_TYPE,
+} from "@modelcontextprotocol/ext-apps/server";
+import { InMemoryTransport } from "@modelcontextprotocol/server";
+import { describe, expect, it } from "vitest";
+import type { BodyOverview } from "../shared/body";
+import { createMitrooServer } from "./server";
+import { createSources } from "./sources";
+
+// Made-up bodies and receivers; no real people.
+const ORGANIZATIONS = [
+  {
+    uid: "6135",
+    label: "ΔΗΜΟΣ ΔΟΚΙΜΗΣ",
+    vatNumber: "997860940",
+    category: "MUNICIPALITY",
+  },
+  {
+    uid: "6136",
+    label: "ΔΗΜΟΤΙΚΗ ΕΠΙΧΕΙΡΗΣΗ ΥΔΡΕΥΣΗΣ ΔΗΜΟΥ ΔΟΚΙΜΗΣ",
+    vatNumber: "090071277",
+    supervisorLabel: "ΔΗΜΟΣ ΔΟΚΙΜΗΣ",
+  },
+  { uid: "7000", label: "ΝΟΣΟΚΟΜΕΙΟ ΔΟΚΙΜΗΣ", vatNumber: "090055634" },
+];
+const SUPPLIER = { afm: "800863970", name: "ΔΟΚΙΜΑΣΤΙΚΗ Α.Ε." };
+const OTHER = { afm: "094019245", name: "ΑΛΛΗ ΕΤΑΙΡΕΙΑ" };
+
+function payment(
+  ada: string,
+  issued: string,
+  shares: [typeof SUPPLIER, number][],
+  status = "PUBLISHED",
+) {
+  return {
+    ada,
+    subject: `Πληρωμή ${ada}`,
+    issueDate: Date.parse(`${issued}T00:00:00Z`),
+    organizationId: "6135",
+    decisionTypeId: "Β.2.2",
+    status,
+    extraFieldValues: {
+      sponsor: shares.map(([party, amount]) => ({
+        sponsorAFMName: party,
+        expenseAmount: { amount, currency: "EUR" },
+      })),
+    },
+  };
+}
+
+const PAYMENTS = [
+  payment("ΑΔΑ-1", "2026-10-02", [
+    [SUPPLIER, 500],
+    [OTHER, 100],
+  ]),
+  payment("ΑΔΑ-2", "2026-08-20", [[SUPPLIER, 250]]),
+  payment("ΑΔΑ-3", "2026-08-21", [[OTHER, 9_000]], "REVOKED"),
+];
+
+async function connect({ elicit }: { elicit?: string } = {}) {
+  const queries: string[] = [];
+  const server = createMitrooServer({
+    sources: createSources({
+      fetch: async (url) => {
+        const { pathname, searchParams } = new URL(url);
+        if (pathname.endsWith("/organizations.json")) {
+          return Response.json({ organizations: ORGANIZATIONS });
+        }
+        const q = searchParams.get("q") ?? "";
+        queries.push(q);
+        const [, from = "", to = ""] =
+          /DT\((\d{4}-\d{2}-\d{2})T.* TO DT\((\d{4}-\d{2}-\d{2})T/.exec(q) ??
+          [];
+        const decisions = q.includes('organizationUid:"6135"')
+          ? PAYMENTS.filter((entry) => {
+              const day = new Date(entry.issueDate).toISOString().slice(0, 10);
+              return from <= day && day <= to;
+            })
+          : [];
+        return Response.json({
+          info: {
+            query: q,
+            page: 0,
+            size: 100,
+            actualSize: decisions.length,
+            total: decisions.length,
+          },
+          decisions,
+        });
+      },
+    }),
+    widgetHtml: async () => "",
+    today: () => new Date("2026-11-04T12:00:00Z"),
+  });
+  const [clientTransport, serverTransport] =
+    InMemoryTransport.createLinkedPair();
+  await server.connect(serverTransport);
+  const client = new Client(
+    { name: "test", version: "0.0.0" },
+    {
+      capabilities: {
+        extensions: { [EXTENSION_ID]: { mimeTypes: [RESOURCE_MIME_TYPE] } },
+        ...(elicit && { elicitation: { form: {} } }),
+      },
+    },
+  );
+  if (elicit) {
+    client.setRequestHandler("elicitation/create", async () => ({
+      action: "accept",
+      content: { uid: elicit },
+    }));
+  }
+  await client.connect(clientTransport);
+  return { client, queries };
+}
+
+function text(result: { content?: unknown }): string {
+  const [first] = (result.content ?? []) as { text?: string }[];
+  return first?.text ?? "";
+}
+
+describe("public_body", () => {
+  it("ranks who a body paid, leaving revoked payments out", async () => {
+    const { client, queries } = await connect();
+
+    const result = await client.callTool({
+      name: "public_body",
+      arguments: { body: "Δήμος Δοκιμής" },
+    });
+
+    const overview = result.structuredContent as unknown as BodyOverview;
+    expect(overview.body).toMatchObject({ uid: "6135", name: "ΔΗΜΟΣ ΔΟΚΙΜΗΣ" });
+    expect(overview.payments).toMatchObject({
+      status: "ok",
+      read: 2,
+      paid: 850,
+      receivers: 2,
+      top: [
+        { afm: SUPPLIER.afm, amount: 750, count: 2 },
+        { afm: OTHER.afm, amount: 100, count: 1 },
+      ],
+    });
+    expect(queries[0]).toContain('decisionTypeUid:"Β.2.2"');
+    expect(text(result)).toContain(`${SUPPLIER.name} (ΑΦΜ ${SUPPLIER.afm})`);
+  });
+
+  it("finds a body by its tax ID", async () => {
+    const { client } = await connect();
+
+    const result = await client.callTool({
+      name: "public_body",
+      arguments: { body: "090055634" },
+    });
+
+    expect(result.structuredContent).toMatchObject({
+      body: { uid: "7000" },
+    });
+  });
+
+  it("asks which body is meant, or lists them with their ids", async () => {
+    const asking = await connect({ elicit: "6136" });
+    const picked = await asking.client.callTool({
+      name: "public_body",
+      arguments: { body: "δοκιμης" },
+    });
+    expect(picked.structuredContent).toMatchObject({ body: { uid: "6136" } });
+
+    const listing = await connect();
+    const listed = await listing.client.callTool({
+      name: "public_body",
+      arguments: { body: "δοκιμης" },
+    });
+    expect(text(listed)).toMatch(/Ask the person which one/);
+    expect(text(listed)).toContain("uid 6136");
+  });
+});

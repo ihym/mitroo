@@ -8,10 +8,12 @@ import type { CallToolResult } from "@modelcontextprotocol/client";
 import { useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { BodyOverview } from "@/shared/body";
 import type { CompanyComparison } from "@/shared/compare";
 import type { CompanyOverview } from "@/shared/overview";
 import type { CompanySearch } from "@/shared/search";
 import type { TenderSearch } from "@/shared/tenders";
+import { BodyView } from "./body-view";
 import { CompanyView } from "./company-view";
 import { CompareView } from "./compare-view";
 import { SearchView } from "./search-view";
@@ -22,6 +24,7 @@ type View =
   | { kind: "search"; search: CompanySearch }
   | { kind: "company"; overview: CompanyOverview; back?: Back }
   | { kind: "compare"; comparison: CompanyComparison }
+  | { kind: "body"; overview: BodyOverview }
   | { kind: "tenders"; search: TenderSearch }
   | { kind: "error"; message: string };
 
@@ -42,6 +45,8 @@ export function Widget() {
           setView({ kind: "waiting", label: `Looking up ΑΦΜ ${args.afm}…` });
         } else if (typeof args?.name === "string") {
           setView({ kind: "waiting", label: `Searching for “${args.name}”…` });
+        } else if (typeof args?.body === "string") {
+          setView({ kind: "waiting", label: `Looking up ${args.body}…` });
         } else if (Array.isArray(args?.afms)) {
           setView({
             kind: "waiting",
@@ -116,6 +121,19 @@ export function Widget() {
             )
           }
         />
+      ) : view.kind === "body" && app ? (
+        <BodyView
+          app={app}
+          overview={view.overview}
+          onResult={(result) => setView(viewOf(result))}
+          onOpen={(afm) =>
+            void openCompany(
+              afm,
+              { label: "Public body", view },
+              view.overview.period.year,
+            )
+          }
+        />
       ) : view.kind === "tenders" && app ? (
         <TendersView
           app={app}
@@ -146,6 +164,7 @@ function viewOf(result: CallToolResult, back?: Back): View {
     | CompanyOverview
     | CompanySearch
     | CompanyComparison
+    | BodyOverview
     | TenderSearch
     | undefined;
   if (!result.isError) {
@@ -156,6 +175,8 @@ function viewOf(result: CallToolResult, back?: Back): View {
         return { kind: "search", search: data };
       case "compare":
         return { kind: "compare", comparison: data };
+      case "body":
+        return { kind: "body", overview: data };
       case "tenders":
         return { kind: "tenders", search: data };
     }

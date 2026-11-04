@@ -70,6 +70,10 @@ before spending a request on it.
   inconsistently across bodies, so match by tax ID, never by name.
 - The paying body is in the `org` extra field (`diavgeiaPayer`); it can be a
   special account or unit rather than the issuing organization.
+- Search by body with `organizationUid:"…"` and by type with
+  `decisionTypeUid:"Β.2.2"` (`diavgeiaOrganizationMatch` checks both values
+  rather than escaping them). `/organizations.json?status=active` lists
+  every active body with its tax ID (2.5 MB, about 17 s).
 - Amounts sit in a different field per type: payments and expense approvals
   in `sponsor[].expenseAmount`, commitments in `amountWithKae[]`, awards and
   contracts in `awardAmount` or `contractAmount` against the contractors in

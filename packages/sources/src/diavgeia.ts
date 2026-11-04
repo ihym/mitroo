@@ -57,6 +57,15 @@ const budgetLineSchema = z.object({
   amountWithVAT: z.number().nullish(),
 });
 
+const organizationSchema = z.object({
+  uid: z.string(),
+  label: z.string(),
+  abbreviation: z.string().nullish(),
+  category: z.string().nullish(),
+  vatNumber: z.string().nullish(),
+  supervisorLabel: z.string().nullish(),
+});
+
 const decisionTypeSchema = z.object({
   uid: z.string(),
   label: z.string(),
@@ -68,6 +77,7 @@ export type DiavgeiaSearchResult = z.infer<typeof searchResultSchema>;
 export type DiavgeiaBeneficiary = z.infer<typeof beneficiarySchema>;
 export type DiavgeiaParty = z.infer<typeof partySchema>;
 export type DiavgeiaDecisionType = z.infer<typeof decisionTypeSchema>;
+export type DiavgeiaOrganization = z.infer<typeof organizationSchema>;
 
 export interface DiavgeiaReceiverSearch {
   /** The receiving company's tax ID. */
@@ -87,19 +97,45 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Builds the advanced-search query; the plain `afm` parameter is ignored by Diavgeia. */
 export function diavgeiaReceiverQuery(search: DiavgeiaReceiverSearch): string {
-  const parts = [`receiverAFM:${search.receiverAfm.padStart(9, "0")}`];
-  if (search.from !== undefined || search.to !== undefined) {
-    if (!search.from || !search.to) {
-      throw new Error("Diavgeia search needs both from and to, or neither");
-    }
-    if (!DATE.test(search.from) || !DATE.test(search.to)) {
-      throw new Error("Diavgeia search dates must be YYYY-MM-DD");
-    }
-    parts.push(
-      `issueDate:[DT(${search.from}T00:00:00) TO DT(${search.to}T23:59:59)]`,
-    );
+  return withDates(
+    `receiverAFM:${search.receiverAfm.padStart(9, "0")}`,
+    search.from,
+    search.to,
+  );
+}
+
+/** Adds an issue-date range to an advanced-search match, checking the dates. */
+function withDates(match: string, from?: string, to?: string): string {
+  if (from === undefined && to === undefined) return match;
+  if (!from || !to) {
+    throw new Error("Diavgeia search needs both from and to, or neither");
   }
-  return parts.join(" AND ");
+  if (!DATE.test(from) || !DATE.test(to)) {
+    throw new Error("Diavgeia search dates must be YYYY-MM-DD");
+  }
+  return `${match} AND issueDate:[DT(${from}T00:00:00) TO DT(${to}T23:59:59)]`;
+}
+
+/**
+ * Matches one organization's decisions, optionally of one type. Values are
+ * checked rather than escaped, so nothing else can slip into the query.
+ */
+export function diavgeiaOrganizationMatch(
+  organizationUid: string,
+  decisionTypeUid?: string,
+): string {
+  if (!/^\d+$/.test(organizationUid)) {
+    throw new Error(`Not a Diavgeia organization id: ${organizationUid}`);
+  }
+  if (
+    decisionTypeUid !== undefined &&
+    !/^[\p{L}\d.]+$/u.test(decisionTypeUid)
+  ) {
+    throw new Error(`Not a Diavgeia decision type: ${decisionTypeUid}`);
+  }
+  return decisionTypeUid
+    ? `organizationUid:"${organizationUid}" AND decisionTypeUid:"${decisionTypeUid}"`
+    : `organizationUid:"${organizationUid}"`;
 }
 
 /** Diavgeia cuts a longer range to end this many days after it starts. */
@@ -231,11 +267,13 @@ export function createDiavgeiaClient(options: DiavgeiaClientOptions = {}) {
     return readJson(SOURCE, url, response);
   }
 
-  async function searchByReceiver(
-    search: DiavgeiaReceiverSearch,
+  /** One page of an advanced search, failing if Diavgeia cut the dates. */
+  async function searchMatching(
+    match: string,
+    search: { from?: string; to?: string; page?: number; size?: number },
   ): Promise<DiavgeiaSearchResult> {
     const params = new URLSearchParams({
-      q: diavgeiaReceiverQuery(search),
+      q: withDates(match, search.from, search.to),
       page: String(search.page ?? 0),
       size: String(search.size ?? 100),
     });
@@ -253,41 +291,81 @@ export function createDiavgeiaClient(options: DiavgeiaClientOptions = {}) {
     return result;
   }
 
-  return {
-    searchByReceiver,
+  /**
+   * Reads every decision matching `match` between two dates, window by
+   * window, up to `maxPages` requests of 100 decisions in total.
+   */
+  async function listMatching(
+    match: string,
+    range: { from: string; to: string },
+    maxPages: number,
+  ): Promise<DiavgeiaDecisionList> {
+    const decisions: DiavgeiaDecision[] = [];
+    let total = 0;
+    let requests = 0;
+    let complete = true;
+    const windows = diavgeiaDateWindows(range.from, range.to).reverse();
+    for (const window of windows) {
+      for (let page = 0; ; page++) {
+        if (requests === maxPages) {
+          complete = false;
+          break;
+        }
+        requests++;
+        const result = await searchMatching(match, { ...window, page });
+        if (page === 0) total += result.info.total;
+        decisions.push(...result.decisions);
+        const read = page * result.info.size + result.info.actualSize;
+        if (result.info.actualSize === 0 || read >= result.info.total) break;
+      }
+    }
+    return { decisions, total, complete };
+  }
 
-    /**
-     * Reads every decision for a receiver between two dates, window by
-     * window, up to `maxPages` requests of 100 decisions in total.
-     */
-    async listByReceiver(
+  return {
+    searchByReceiver: (search: DiavgeiaReceiverSearch) =>
+      searchMatching(
+        `receiverAFM:${search.receiverAfm.padStart(9, "0")}`,
+        search,
+      ),
+
+    listByReceiver(
       search: { receiverAfm: string; from: string; to: string },
       { maxPages = 10 }: { maxPages?: number } = {},
     ): Promise<DiavgeiaDecisionList> {
-      const decisions: DiavgeiaDecision[] = [];
-      let total = 0;
-      let requests = 0;
-      let complete = true;
-      const windows = diavgeiaDateWindows(search.from, search.to).reverse();
-      for (const window of windows) {
-        for (let page = 0; ; page++) {
-          if (requests === maxPages) {
-            complete = false;
-            break;
-          }
-          requests++;
-          const result = await searchByReceiver({
-            receiverAfm: search.receiverAfm,
-            ...window,
-            page,
-          });
-          if (page === 0) total += result.info.total;
-          decisions.push(...result.decisions);
-          const read = page * result.info.size + result.info.actualSize;
-          if (result.info.actualSize === 0 || read >= result.info.total) break;
-        }
-      }
-      return { decisions, total, complete };
+      return listMatching(
+        `receiverAFM:${search.receiverAfm.padStart(9, "0")}`,
+        search,
+        maxPages,
+      );
+    },
+
+    /** One organization's decisions, optionally of one type such as "Β.2.2". */
+    listByOrganization(
+      search: {
+        organizationUid: string;
+        decisionTypeUid?: string;
+        from: string;
+        to: string;
+      },
+      { maxPages = 10 }: { maxPages?: number } = {},
+    ): Promise<DiavgeiaDecisionList> {
+      return listMatching(
+        diavgeiaOrganizationMatch(
+          search.organizationUid,
+          search.decisionTypeUid,
+        ),
+        search,
+        maxPages,
+      );
+    },
+
+    /** Every active public body, about 5,400 entries and 2.5 MB. */
+    async listOrganizations(): Promise<DiavgeiaOrganization[]> {
+      return z
+        .object({ organizations: z.array(organizationSchema) })
+        .parse(await getJson("/organizations.json?status=active"))
+        .organizations;
     },
 
     /** Labels for decision type codes such as "Β.2.2". */
