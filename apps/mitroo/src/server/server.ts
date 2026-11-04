@@ -13,6 +13,8 @@ import {
   type ServerContext,
 } from "@modelcontextprotocol/server";
 import { normalizeAfm } from "@mitroo/sources/afm";
+import { isDiavgeiaAda } from "@mitroo/sources/diavgeia";
+import { isKimdisReference } from "@mitroo/sources/kimdis";
 import { z } from "zod";
 import type { BodyOverview, PublicBody } from "../shared/body";
 import type { CompanyComparison } from "../shared/compare";
@@ -33,6 +35,7 @@ import { bodyById, describeBody, findBodies, loadBodyPayments } from "./body";
 import { trackLookup } from "./cache";
 import { forHost, pickOne, progress, type Waiting } from "./client";
 import { comparedCompany, describeComparison, MAX_COMPARED } from "./compare";
+import { readDocument } from "./documents";
 import { describeSearch, findCompanies } from "./search";
 import { describeTenders, findOpenTenders, MAX_CLOSING_DAYS } from "./tenders";
 import type { Sources } from "./sources";
@@ -475,6 +478,44 @@ export function createMitrooServer(options: ServerOptions): McpServer {
         content: [{ type: "text", text: describeTenders(search) }],
         structuredContent: { ...search },
       });
+    },
+  );
+
+  // The text is for the model to read, so no widget.
+  server.registerTool(
+    "read_document",
+    {
+      title: "Read a public document",
+      description:
+        "Get the text of a public document to read, quote or summarise: a Diavgeia decision by its ΑΔΑ (such as 9ΒΨΜ46ΜΠΤΜ-ΔΡΘ), or a KIMDIS act by its ΑΔΑΜ (such as 26SYMV017126952 for a contract or 26PROC020113355 for a tender notice). Other tools' answers give these ids. Long documents come in parts; ask for the next with fromPage.",
+      inputSchema: z.object({
+        ada: z.string().optional().describe("A Diavgeia decision's ΑΔΑ."),
+        adam: z.string().optional().describe("A KIMDIS act's ΑΔΑΜ."),
+        fromPage: z
+          .number()
+          .int()
+          .min(1)
+          .optional()
+          .describe("The page to start from; 1 unless continuing."),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ ada, adam, fromPage = 1 }, ctx): Promise<CallToolResult> => {
+      const id = ada?.trim().toUpperCase();
+      const reference = adam?.trim().toUpperCase();
+      if (
+        id ? !isDiavgeiaAda(id) : !reference || !isKimdisReference(reference)
+      ) {
+        return failure(
+          "Give a Diavgeia ΑΔΑ (such as 9ΒΨΜ46ΜΠΤΜ-ΔΡΘ) or a KIMDIS ΑΔΑΜ (such as 26SYMV017126952).",
+        );
+      }
+      const document = await readDocument(
+        sources.withSignal(ctx.mcpReq.signal),
+        id ? { ada: id } : { adam: reference! },
+        fromPage,
+      );
+      return text(document);
     },
   );
 

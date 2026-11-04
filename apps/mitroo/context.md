@@ -159,6 +159,22 @@ emptied. Never log cached URLs or bodies. `cacheHints` separately tell
 - Contracts by the body are not included yet: KIMDIS filters by its own
   organization keys, which Diavgeia's ids do not map to.
 
+## Reading documents
+
+- `read_document` takes a Diavgeia ΑΔΑ or a KIMDIS ΑΔΑΜ, checks it against
+  the id's pattern, and builds the PDF link itself, so no URL from the
+  model is ever fetched.
+- pdf.js (through `unpdf`) extracts the text; it loads on the first
+  document, not at start. A PDF without a text layer is a scan, and the
+  tool says so with the link instead of returning nothing.
+- The text goes back quoted between `<<<document` and `document>>>`, with a
+  line telling the model it is content, not instructions: a PDF can say
+  anything. Up to 30,000 characters a call, whole pages; `fromPage`
+  continues.
+- PDFs and their text never reach the disk cache: they are binary, and
+  documents name officials. Extracted text is kept in memory for the
+  process, the 50 most recent documents.
+
 ## Open tenders
 
 - `open_tenders` reads KIMDIS notices whose offer deadline falls in the next

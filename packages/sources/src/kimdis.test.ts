@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import contracts from "./fixtures/kimdis-contracts.json";
-import { createKimdisClient } from "./kimdis";
+import {
+  createKimdisClient,
+  isKimdisReference,
+  kimdisAttachmentUrl,
+} from "./kimdis";
 
 describe("createKimdisClient", () => {
   it("posts the criteria and parses contracts with their contractors", async () => {
@@ -81,5 +85,16 @@ describe("createKimdisClient", () => {
       kimdis.searchContracts({ dateFrom: "2025-01-01", dateTo: "2025-12-31" }),
     ).rejects.toThrow(/one quarter at a time/);
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("KIMDIS references", () => {
+  it("recognises act ids and links each kind to its PDF", () => {
+    expect(isKimdisReference("26SYMV017126952")).toBe(true);
+    expect(isKimdisReference("26PROC020113355")).toBe(true);
+    expect(isKimdisReference("26SYMV0171")).toBe(false);
+    expect(kimdisAttachmentUrl("26PROC020113355")).toMatch(
+      /\/notice\/attachment\/26PROC020113355$/,
+    );
   });
 });

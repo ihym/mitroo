@@ -225,6 +225,17 @@ describe("cachePolicy", () => {
       fresh: 30 * DAY,
       stale: 365 * DAY,
     });
+    expect(
+      cachePolicy(
+        "https://diavgeia.gov.gr/opendata/organizations.json?status=active",
+        "",
+        NOW,
+      ),
+    ).toEqual({ fresh: 30 * DAY, stale: 365 * DAY });
+    // PDFs are binary and name officials, so they never reach the disk cache.
+    expect(
+      cachePolicy("https://diavgeia.gov.gr/doc/9ΒΨΜ46ΜΠΤΜ-ΔΡΘ", "", NOW),
+    ).toBeNull();
     expect(cachePolicy("https://example.com/", "", NOW)).toBeNull();
   });
 });

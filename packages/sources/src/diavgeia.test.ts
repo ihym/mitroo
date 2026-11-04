@@ -4,6 +4,7 @@ import {
   diavgeiaBeneficiaries,
   diavgeiaDateWindows,
   diavgeiaOrganizationMatch,
+  isDiavgeiaAda,
   diavgeiaPayer,
   diavgeiaReceiverQuery,
   diavgeiaReceiverShare,
@@ -28,6 +29,15 @@ describe("diavgeiaReceiverQuery", () => {
     expect(() =>
       diavgeiaReceiverQuery({ receiverAfm: "800863970", from: "2025-01-01" }),
     ).toThrow(/both/);
+  });
+});
+
+describe("isDiavgeiaAda", () => {
+  it("accepts decision ids with Greek or Latin capitals", () => {
+    expect(isDiavgeiaAda("9ΒΨΜ46ΜΠΤΜ-ΔΡΘ")).toBe(true);
+    expect(isDiavgeiaAda("9BPM46MPTM-DRT")).toBe(true);
+    expect(isDiavgeiaAda("../../etc/passwd")).toBe(false);
+    expect(isDiavgeiaAda("9ΒΨΜ46ΜΠΤΜ")).toBe(false);
   });
 });
 

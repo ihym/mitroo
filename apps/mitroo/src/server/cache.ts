@@ -316,7 +316,11 @@ export function cachePolicy(
       : { fresh: HOUR, stale: DAY };
 
   if (hostname === "diavgeia.gov.gr") {
-    if (pathname.endsWith("/types.json"))
+    // Code lists: decision types, and the 2.5 MB list of public bodies.
+    if (
+      pathname.endsWith("/types.json") ||
+      pathname.endsWith("/organizations.json")
+    )
       return { fresh: 30 * DAY, stale: 365 * DAY };
     if (!pathname.endsWith("/search/advanced.json")) return null;
     return byPeriod(

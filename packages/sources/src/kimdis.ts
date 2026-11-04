@@ -262,6 +262,14 @@ export function createKimdisClient(options: KimdisClientOptions = {}) {
 
 export type KimdisClient = ReturnType<typeof createKimdisClient>;
 
+/**
+ * An act's id (ΑΔΑΜ): two digits for the year, its kind, and nine digits,
+ * such as 26SYMV017126952 for a contract or 26PROC020113355 for a notice.
+ */
+export function isKimdisReference(value: string): boolean {
+  return /^\d{2}(REQ|PROC|AWRD|SYMV|PAY)\d{9}$/.test(value);
+}
+
 /** The PDF KIMDIS keeps for a notice, contract or other act. */
 export function kimdisAttachmentUrl(referenceNumber: string): string {
   const kind = /\d{2}(REQ|PROC|AWRD|SYMV|PAY)\d+/.exec(referenceNumber)?.[1];

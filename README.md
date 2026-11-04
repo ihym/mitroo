@@ -106,6 +106,16 @@ Find calls for tender from Greek public bodies (KIMDIS) that still accept offers
 
 Read-only. Shows the mitroo widget in hosts that support MCP Apps.
 
+#### `read_document`
+
+Get the text of a public document to read, quote or summarise: a Diavgeia decision by its ΑΔΑ (such as 9ΒΨΜ46ΜΠΤΜ-ΔΡΘ), or a KIMDIS act by its ΑΔΑΜ (such as 26SYMV017126952 for a contract or 26PROC020113355 for a tender notice). Other tools' answers give these ids. Long documents come in parts; ask for the next with fromPage.
+
+- `ada` (string, optional): A Diavgeia decision's ΑΔΑ.
+- `adam` (string, optional): A KIMDIS act's ΑΔΑΜ.
+- `fromPage` (integer, optional): The page to start from; 1 unless continuing.
+
+Read-only.
+
 ### Prompts
 
 #### `due_diligence`

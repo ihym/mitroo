@@ -231,6 +231,19 @@ export function diavgeiaReceiverShare(
   };
 }
 
+/**
+ * A decision's id (ΑΔΑ): ten letters or digits, a dash, and three more, with
+ * Greek capitals, such as 9ΒΨΜ46ΜΠΤΜ-ΔΡΘ.
+ */
+export function isDiavgeiaAda(value: string): boolean {
+  return /^[0-9A-ZΑ-Ω]{10}-[0-9A-ZΑ-Ω]{3}$/u.test(value);
+}
+
+/** The signed PDF of a decision. */
+export function diavgeiaDocumentUrl(ada: string): string {
+  return `https://diavgeia.gov.gr/doc/${encodeURIComponent(ada)}`;
+}
+
 /** The body that pays, which can differ from the issuing organization. */
 export function diavgeiaPayer(
   decision: DiavgeiaDecision,
