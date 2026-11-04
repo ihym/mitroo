@@ -6,7 +6,9 @@ decides how often to call it and where to store the results. Responses are
 validated with Zod; fields the sources do not document are optional.
 
 All three go through [http.ts](src/http.ts), which retries 429 and 5xx
-responses with backoff and honours `Retry-After`. Callers still pace their
+responses with backoff and honours `Retry-After`, and also retries dropped
+connections and timeouts (KIMDIS drops some under load) but never a caller's
+cancellation. Callers still pace their
 own requests: retries absorb a throttle, they do not replace a rate limit.
 The `list…` helpers read pages one after another for the same reason, and
 stop at a page cap rather than reading a whole history.

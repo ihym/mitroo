@@ -46,6 +46,28 @@ describe("send", () => {
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
+  it("retries a dropped connection but not a cancellation", async () => {
+    const dropped = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockResolvedValueOnce(Response.json({ ok: true }));
+    const response = await send(
+      "https://example.test",
+      {},
+      { fetch: dropped, sleep: noSleep },
+    );
+    expect(response.status).toBe(200);
+    expect(dropped).toHaveBeenCalledTimes(2);
+
+    const cancelled = vi
+      .fn()
+      .mockRejectedValue(new DOMException("aborted", "AbortError"));
+    await expect(
+      send("https://example.test", {}, { fetch: cancelled, sleep: noSleep }),
+    ).rejects.toThrow("aborted");
+    expect(cancelled).toHaveBeenCalledTimes(1);
+  });
+
   it("does not retry a client error", async () => {
     const fetch = vi.fn(async () => new Response("bad", { status: 400 }));
 

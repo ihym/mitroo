@@ -46,10 +46,19 @@ export async function send(
   const timeoutMs = options.timeoutMs ?? 30_000;
 
   for (let attempt = 0; ; attempt++) {
-    const response = await doFetch(url, {
-      ...init,
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+    let response: Response;
+    try {
+      response = await doFetch(url, {
+        ...init,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (error) {
+      // A dropped connection or a timeout is worth another try; a caller's
+      // cancellation (AbortError) is not.
+      if (isAbort(error) || attempt >= retries) throw error;
+      await sleep(Math.min(1000 * 2 ** attempt, 30_000));
+      continue;
+    }
     if (!RETRYABLE_STATUSES.has(response.status) || attempt >= retries) {
       return response;
     }
@@ -69,6 +78,10 @@ export async function readJson(
     throw new SourceHttpError(source, response.status, url, text.slice(0, 500));
   }
   return JSON.parse(text);
+}
+
+function isAbort(error: unknown): boolean {
+  return error instanceof Error && error.name === "AbortError";
 }
 
 function retryDelayMs(response: Response, attempt: number): number {
