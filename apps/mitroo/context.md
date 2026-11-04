@@ -274,12 +274,13 @@ GEMI_BASE_URL=http://127.0.0.1:4010/api/opendata/v1 pnpm start` points
 - Merging it publishes to npm through trusted publishing (OIDC, no token),
   from the `npm` environment, then tags the release and creates a GitHub
   release.
-- mitroo is MIT-licensed, and `private: true` until the repository goes
-  public. Changesets still versions it but never publishes or tags it.
+- mitroo is MIT-licensed and stays `private: true` until it is decided to
+  publish. Changesets still versions it but never publishes or tags it.
 - The version pull request needs "Allow GitHub Actions to create and approve
   pull requests" in the repository's Actions settings. To start publishing:
-  make the repository public, remove `private`, publish the first version by hand
-  (npm sets up trusted publishing in an existing package's settings), then
-  add the trusted publisher on npmjs.com: repository `ihym/mitroo`, workflow
-  `release.yml`, environment `npm`. Its first publish must follow within two
-  days or npm drops it.
+  remove `private`, publish the first version by hand (npm sets up trusted
+  publishing in an existing package's settings), then add the trusted
+  publisher on npmjs.com: repository `ihym/mitroo`, workflow `release.yml`,
+  environment `npm`. Its first publish must follow within two days or npm
+  drops it. Publishing works from a private repository, but npm then adds no
+  provenance and the package page links to a repository visitors cannot open.
