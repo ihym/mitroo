@@ -244,6 +244,24 @@ GEMI_BASE_URL=http://127.0.0.1:4010/api/opendata/v1 pnpm start` points
   description or parameters, run `pnpm readme`; `docs.test.ts` fails until
   the README matches.
 
+## Storybook
+
+- `pnpm storybook` serves stories of every widget view on port 6006, for the
+  states the live registers rarely produce: no GEMI key, empty periods,
+  failing registers, long lists and names. The toolbar switches the host's
+  theme (light or dark) and width (chat column or phone).
+- Stories render `Screen` from `widget.tsx` with a stand-in host
+  (`src/widget/stories/host.tsx`) that answers tool calls from
+  `stories/fixtures.ts`, so opening a company, loading branches and
+  refreshing work, and links and model-context updates show in the Actions
+  panel. The preview host (`pnpm preview`) remains the check against the
+  running server.
+- Fixtures are invented. Tax IDs come from `fakeAfm`, which gets the check
+  digit wrong, so no ID can belong to anyone; people are placeholders.
+- `stories.test.tsx` renders every story in `pnpm test`, so a change that
+  breaks one fails CI. A new view gets a stories file there, and the test
+  finds it.
+
 ## Packaging
 
 - The npm package ships two built files and nothing else: `dist/widget.html`

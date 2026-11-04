@@ -173,6 +173,7 @@ within a week of last use.
 for the server and widget, and
 [packages/sources/context.md](packages/sources/context.md) for the registers.
 `pnpm --filter mitroo preview` opens a local test host,
+`pnpm --filter mitroo storybook` shows every widget view and state,
 `pnpm --filter mitroo fake-gemi` stands in for GEMI while you have no key,
 `pnpm --filter mitroo readme` regenerates the reference above, and
 `pnpm changeset` records a change for the next release.

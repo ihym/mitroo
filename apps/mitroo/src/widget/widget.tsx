@@ -3,6 +3,7 @@
 // company from a list, or picking another period, calls a tool from the
 // widget; an opened company keeps a way back to the list it came from.
 
+import type { App } from "@modelcontextprotocol/ext-apps";
 import { useApp, useHostStyles } from "@modelcontextprotocol/ext-apps/react";
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { useState } from "react";
@@ -19,7 +20,7 @@ import { CompareView } from "./compare-view";
 import { SearchView } from "./search-view";
 import { TendersView } from "./tenders-view";
 
-type View =
+export type View =
   | { kind: "waiting"; label?: string }
   | { kind: "search"; search: CompanySearch }
   | { kind: "company"; overview: CompanyOverview; back?: Back }
@@ -29,7 +30,7 @@ type View =
   | { kind: "error"; message: string };
 
 /** The list a company was opened from, to return to. */
-interface Back {
+export interface Back {
   label: string;
   view: View;
 }
@@ -68,6 +69,28 @@ export function Widget() {
   });
   useHostStyles(app, app?.getHostContext());
 
+  return (
+    <Screen
+      app={app}
+      view={error ? { kind: "error", message: error.message } : view}
+      onView={setView}
+    />
+  );
+}
+
+/**
+ * What the widget shows for a view, given its connection to the host. The
+ * stories render it with a stand-in host instead (`stories/host.tsx`).
+ */
+export function Screen({
+  app,
+  view,
+  onView: setView,
+}: {
+  app: App | null;
+  view: View;
+  onView: (view: View) => void;
+}) {
   async function openCompany(afm: string, back: Back, year?: number | null) {
     if (!app) return;
     setView({ kind: "waiting", label: `Looking up ΑΦΜ ${afm}…` });
@@ -97,9 +120,7 @@ export function Widget() {
         paddingLeft: insets?.left,
       }}
     >
-      {error ? (
-        <Failure message={error.message} />
-      ) : view.kind === "error" ? (
+      {view.kind === "error" ? (
         <Failure message={view.message} />
       ) : view.kind === "search" ? (
         <SearchView

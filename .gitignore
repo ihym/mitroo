@@ -16,3 +16,5 @@ test-results/
 apps/mitroo/README.md
 apps/mitroo/LICENSE
 .pack/
+# Storybook's static build.
+dist-storybook/
