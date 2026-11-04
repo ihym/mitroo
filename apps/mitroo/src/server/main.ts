@@ -1,11 +1,5 @@
-// Starts mitroo over stdio (for desktop clients that launch it themselves) or
-// over Streamable HTTP on localhost (for test hosts and tunnels), or manages
-// its response cache.
-//
-//   tsx src/server/main.ts               HTTP on http://127.0.0.1:3001/mcp
-//   tsx src/server/main.ts --stdio       stdio
-//   tsx src/server/main.ts cache path    print where the cache lives
-//   tsx src/server/main.ts cache clear   delete the cache
+// The `mitroo` command. It runs from source in the repository (through tsx)
+// and as dist/server/mitroo.js in the package; see USAGE below.
 
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -19,14 +13,40 @@ import {
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
+import packageJson from "../../package.json" with { type: "json" };
 import { cacheDir, clearCache, createResponseCache } from "./cache";
 import { createOverviewCache } from "./overview";
 import { createMitrooServer } from "./server";
 import { createSources } from "./sources";
 
-// A self-run setup keeps its GEMI key in the repository's .env file.
-const envFile = fileURLToPath(new URL("../../../../.env", import.meta.url));
-if (existsSync(envFile)) process.loadEnvFile(envFile);
+const USAGE = `Usage: mitroo [options] [command]
+
+Greek company data from public registers, as an MCP server.
+
+  mitroo --stdio        serve over stdio, for clients that start mitroo
+  mitroo                serve Streamable HTTP on http://127.0.0.1:3001/mcp
+  mitroo cache path     print where the response cache lives
+  mitroo cache clear    delete the response cache
+  mitroo --version      print the version
+
+Settings come from the environment: GEMI_API_KEY (from
+https://opendata.businessportal.gr/register), MITROO_CACHE=off,
+MITROO_CACHE_DIR and PORT.`;
+
+// From source the file sits in src/server, in the package in dist/server.
+const fromSource = import.meta.url.endsWith(".ts");
+const widgetFile = fileURLToPath(
+  new URL(
+    fromSource ? "../../dist/widget.html" : "../widget.html",
+    import.meta.url,
+  ),
+);
+// In the repository the GEMI key can live in the root .env file; installed,
+// it comes from the client's configuration.
+if (fromSource) {
+  const envFile = fileURLToPath(new URL("../../../../.env", import.meta.url));
+  if (existsSync(envFile)) process.loadEnvFile(envFile);
+}
 
 const env = z
   .object({
@@ -38,9 +58,14 @@ const env = z
   .parse(process.env);
 
 const dir = cacheDir();
+const args = process.argv.slice(2);
 
-if (process.argv[2] === "cache") {
-  runCacheCommand(process.argv[3]);
+if (args.includes("--help") || args.includes("-h")) {
+  console.log(USAGE);
+} else if (args.includes("--version") || args.includes("-v")) {
+  console.log(packageJson.version);
+} else if (args[0] === "cache") {
+  runCacheCommand(args[1]);
 } else {
   start();
 }
@@ -58,9 +83,6 @@ function runCacheCommand(action: string | undefined) {
 }
 
 function start() {
-  const widgetFile = fileURLToPath(
-    new URL("../../dist/widget.html", import.meta.url),
-  );
   const responses = dir ? createResponseCache({ dir }) : null;
   const sources = createSources({
     gemiApiKey: env.GEMI_API_KEY,
@@ -76,6 +98,7 @@ function start() {
         readFile(widgetFile, "utf8").catch(() => {
           throw new Error("The widget is not built; run pnpm build first.");
         }),
+      version: packageJson.version,
     });
 
   // Both entries serve 2025 and 2026-07-28 clients from the same factory:

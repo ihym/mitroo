@@ -24,3 +24,5 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
+      # Packs mitroo and installs it the way `npx mitroo` would.
+      - run: pnpm --filter mitroo smoke

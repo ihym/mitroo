@@ -3,15 +3,15 @@
 // requests, and a recent answer survives an outage. It sits under the source
 // clients as a `fetch`, so every tool benefits. Strategy: ../../context.md.
 //
-// Node's built-in node:sqlite means nothing compiles at install. Node 22
-// prints an ExperimentalWarning for it on stderr; Node 24.15+ does not.
+// Node's built-in node:sqlite means nothing compiles at install. It loads
+// only when the cache opens, so `mitroo --help` never touches it.
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { chmodSync, mkdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync } from "node:sqlite";
 import type { FetchLike } from "@mitroo/sources/http";
 
 const HOUR = 60 * 60_000;
@@ -275,8 +275,31 @@ export function createResponseCache({
   };
 }
 
+/**
+ * node:sqlite, loaded on first use. Node 22 calls it experimental in a
+ * warning on every start (Node 24.15+ does not); the cache works the same,
+ * so that one warning is dropped rather than shown to every user.
+ */
+function loadSqlite(): typeof import("node:sqlite") {
+  const emitWarning = process.emitWarning;
+  process.emitWarning = ((warning: string | Error, ...rest: unknown[]) => {
+    if (String(warning).includes("SQLite is an experimental feature")) return;
+    (emitWarning as (...args: unknown[]) => void).call(
+      process,
+      warning,
+      ...rest,
+    );
+  }) as typeof process.emitWarning;
+  try {
+    return process.getBuiltinModule("node:sqlite");
+  } finally {
+    process.emitWarning = emitWarning;
+  }
+}
+
 /** Opens the cache file readable by its owner only, since GEMI names people. */
 function openDatabase(dir: string): DatabaseSync {
+  const { DatabaseSync } = loadSqlite();
   if (dir === ":memory:") return new DatabaseSync(":memory:");
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const file = join(dir, CACHE_FILE);

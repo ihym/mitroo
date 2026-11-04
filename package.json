@@ -13,6 +13,7 @@
     "verify": "pnpm lint && pnpm format:check && turbo run typecheck test build"
   },
   "devDependencies": {
+    "@changesets/cli": "3.0.3",
     "@eslint/js": "9.39.4",
     "eslint": "9.39.4",
     "eslint-plugin-react-hooks": "7.0.1",

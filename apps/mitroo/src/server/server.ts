@@ -60,6 +60,8 @@ export interface ServerOptions {
   cache?: OverviewCache;
   /** How often a 2025 client waiting for the person hears progress. */
   heartbeatMs?: number;
+  /** The package version, which the server reports to clients. */
+  version?: string;
   today?: () => Date;
 }
 
@@ -97,7 +99,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
     );
   }
   const server = new McpServer(
-    { name: "mitroo", version: "0.1.0" },
+    { name: "mitroo", version: options.version ?? "0.0.0" },
     {
       instructions: INSTRUCTIONS,
       // The lists and the widget are the same for everyone and change only

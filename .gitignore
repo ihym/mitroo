@@ -11,3 +11,6 @@ test-results/
 *.pem
 *.key
 .DS_Store
+# Packing: the README is copied in for npm, and tarballs land in .pack.
+apps/mitroo/README.md
+.pack/

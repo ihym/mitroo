@@ -224,8 +224,9 @@ GEMI_BASE_URL=http://127.0.0.1:4010/api/opendata/v1 pnpm start` points
 
 ## Running it
 
-- The server loads the repository's root `.env` itself, so a client that
-  starts it from another directory still finds `GEMI_API_KEY`.
+- Run from source, the server loads the repository's root `.env` itself, so
+  a client that starts it from another directory still finds `GEMI_API_KEY`.
+  Installed, it reads only the environment its client gives it.
 - `pnpm start` serves Streamable HTTP on `127.0.0.1:3001/mcp`, stateless, with
   the SDK's localhost `Host` and `Origin` checks against DNS rebinding. It
   answers CORS only for those localhost origins, for browser test hosts.
@@ -242,3 +243,43 @@ GEMI_BASE_URL=http://127.0.0.1:4010/api/opendata/v1 pnpm start` points
   server lists (`src/server/docs.ts`). After changing a tool's name,
   description or parameters, run `pnpm readme`; `docs.test.ts` fails until
   the README matches.
+
+## Packaging
+
+- The npm package ships two built files and nothing else: `dist/widget.html`
+  and `dist/server/mitroo.js`, the `mitroo` command, which
+  `vite.server.config.ts` bundles with `@mitroo/sources` inlined.
+- `dependencies` lists only what the bundle imports at run time: the MCP SDK
+  packages, zod and unpdf. Everything Vite inlines, the widget's libraries
+  included, is a devDependency, so installing mitroo pulls no React.
+- Packing builds first and copies the root README in (`prepack`), so a
+  tarball never carries a stale build.
+- `pnpm smoke` packs the package, installs the tarball into an empty folder
+  as `npx` would, and checks the installed command: its version, its tools
+  and widget over stdio, and its cache. CI runs it on every push.
+- node:sqlite loads only when the cache opens, and Node 22's warning that it
+  is experimental is dropped, since clients show a server's stderr to people.
+
+## Releasing
+
+- Changesets versions the package. A change a user would notice comes with a
+  changeset: run `pnpm changeset` from the root, pick `mitroo`, and describe
+  the change for the people who run it. `@mitroo/sources` is left out of
+  Changesets, since mitroo bundles it; its changes ship as `mitroo` changes.
+- On every push to main, `.github/workflows/release.yml` gathers pending
+  changesets into a "chore: version packages" pull request that bumps the
+  version and writes `CHANGELOG.md`. Merge it with rebase or squash, never a
+  merge commit. GitHub runs no CI on pull requests the Actions token opens,
+  so the release job runs `pnpm smoke` again before it publishes.
+- Merging it publishes to npm through trusted publishing (OIDC, no token),
+  from the `npm` environment, then tags the release and creates a GitHub
+  release.
+- mitroo is `private: true` until its licence and visibility are settled.
+  Changesets still versions it but never publishes or tags it.
+- The version pull request needs "Allow GitHub Actions to create and approve
+  pull requests" in the repository's Actions settings. To start publishing:
+  choose a licence, remove `private`, publish the first version by hand
+  (npm sets up trusted publishing in an existing package's settings), then
+  add the trusted publisher on npmjs.com: repository `ihym/mitroo`, workflow
+  `release.yml`, environment `npm`. Its first publish must follow within two
+  days or npm drops it.

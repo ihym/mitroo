@@ -25,6 +25,9 @@ shared code lives in `packages/`.
 - A package exports TypeScript source and contracts. It never owns a database
   connection, environment configuration, or deployment resources; the
   application composes it with its own settings.
+- A change users would notice comes with a changeset (`pnpm changeset`);
+  [apps/mitroo/context.md](apps/mitroo/context.md#releasing) has the release
+  flow.
 
 ## Interface
 
