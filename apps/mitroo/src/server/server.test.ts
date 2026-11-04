@@ -1,5 +1,15 @@
-import { Client } from "@modelcontextprotocol/client";
-import { InMemoryTransport } from "@modelcontextprotocol/server";
+import {
+  Client,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
+import {
+  createMcpHandler,
+  InMemoryTransport,
+} from "@modelcontextprotocol/server";
+import {
+  EXTENSION_ID,
+  RESOURCE_MIME_TYPE,
+} from "@modelcontextprotocol/ext-apps/server";
 import { describe, expect, it } from "vitest";
 import type { CompanyOverview } from "../shared/overview";
 import { WIDGET_URI } from "../shared/widget";
@@ -60,9 +70,13 @@ const CONTRACT = {
   },
 };
 
+/** Requests the fake registers have answered, by host. */
+const requests = new Map<string, number>();
+
 /** Answers like KIMDIS and Diavgeia, with data only in October 2026. */
 async function fakeFetch(url: string, init?: RequestInit): Promise<Response> {
   const { hostname, pathname, searchParams } = new URL(url);
+  requests.set(hostname, (requests.get(hostname) ?? 0) + 1);
   if (hostname === "cerpp.eprocurement.gov.gr") {
     const criteria = JSON.parse(String(init?.body)) as Record<string, string>;
     // Any name search returns the joint contract; the server filters partners.
@@ -106,17 +120,65 @@ async function fakeFetch(url: string, init?: RequestInit): Promise<Response> {
   });
 }
 
-async function connect() {
-  const server = createMitrooServer({
+type Era = "2025" | "2026-07-28";
+type Elicit = (params: {
+  message: string;
+  requestedSchema: unknown;
+}) =>
+  { action: "accept"; content: Record<string, string> } | { action: "decline" };
+
+function buildServer() {
+  return createMitrooServer({
     sources: createSources({ fetch: fakeFetch }),
     widgetHtml: async () => "<!doctype html><title>widget</title>",
     today: () => new Date("2026-11-04T12:00:00Z"),
   });
-  const [clientTransport, serverTransport] =
-    InMemoryTransport.createLinkedPair();
-  await server.connect(serverTransport);
-  const client = new Client({ name: "test", version: "0.0.0" });
-  await client.connect(clientTransport);
+}
+
+/**
+ * Connects a client of either protocol era. A 2025 client gets a stateful
+ * in-memory connection, like stdio; `http` puts it behind the stateless HTTP
+ * handler instead. A 2026-07-28 client always goes through the HTTP handler,
+ * the SDK's only entry for that era without a socket. With `elicit` the
+ * client declares form elicitation and answers with it; `widgets` declares
+ * MCP Apps support.
+ */
+async function connect({
+  era = "2025",
+  http = era !== "2025",
+  elicit,
+  widgets = true,
+}: { era?: Era; http?: boolean; elicit?: Elicit; widgets?: boolean } = {}) {
+  const client = new Client(
+    { name: "test", version: "0.0.0" },
+    {
+      capabilities: {
+        ...(widgets && {
+          extensions: { [EXTENSION_ID]: { mimeTypes: [RESOURCE_MIME_TYPE] } },
+        }),
+        ...(elicit && { elicitation: { form: {} } }),
+      },
+      ...(era === "2025" ? {} : { versionNegotiation: { mode: { pin: era } } }),
+    },
+  );
+  if (elicit) {
+    client.setRequestHandler("elicitation/create", async (request) =>
+      elicit(request.params as Parameters<Elicit>[0]),
+    );
+  }
+  if (http) {
+    const handler = createMcpHandler(buildServer);
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL("http://test.local/mcp"), {
+        fetch: (url, init) => handler.fetch(new Request(url, init)),
+      }),
+    );
+  } else {
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
+    await buildServer().connect(serverTransport);
+    await client.connect(clientTransport);
+  }
   return client;
 }
 
@@ -168,6 +230,31 @@ describe("mitroo MCP server", () => {
     expect(text(result)).toContain("ΟΡΙΣΤΙΚΟΠΟΙΗΣΗ ΠΛΗΡΩΜΗΣ (Β.2.2): 1");
   });
 
+  it("leaves the widget's data out for hosts without widgets", async () => {
+    const client = await connect({ widgets: false });
+
+    const result = await client.callTool({
+      name: "company_overview",
+      arguments: { afm: AFM },
+    });
+
+    expect(result.structuredContent).toBeUndefined();
+    expect(text(result)).toContain("ΟΡΙΣΤΙΚΟΠΟΙΗΣΗ ΠΛΗΡΩΜΗΣ (Β.2.2): 1");
+  });
+
+  it("serves a repeat lookup from the cache", async () => {
+    const client = await connect();
+    const lookup = () =>
+      client.callTool({ name: "company_overview", arguments: { afm: AFM } });
+
+    await lookup();
+    const before = new Map(requests);
+    const again = await lookup();
+
+    expect(requests).toEqual(before);
+    expect(again.structuredContent).toMatchObject({ afm: AFM });
+  });
+
   it("rejects a tax ID with a wrong check digit", async () => {
     const client = await connect();
 
@@ -194,6 +281,128 @@ describe("mitroo MCP server", () => {
       view: "search",
       source: "kimdis",
       matches: [{ afm: AFM, name: COMPANY.name }],
+    });
+  });
+
+  describe.each<Era>(["2025", "2026-07-28"])(
+    "picking among several matches on the %s protocol",
+    (era) => {
+      it("asks the person which company they mean", async () => {
+        const asked: Parameters<Elicit>[0][] = [];
+        const client = await connect({
+          era,
+          elicit: (params) => {
+            asked.push(params);
+            return { action: "accept", content: { afm: OTHER.afm } };
+          },
+        });
+
+        const result = await client.callTool({
+          name: "company_overview",
+          arguments: { name: "εταιρεία" },
+        });
+
+        expect(asked).toHaveLength(1);
+        expect(asked[0]?.message).toMatch(/Several companies match/);
+        expect(JSON.stringify(asked[0]?.requestedSchema)).toContain(
+          `${OTHER.name} (ΑΦΜ ${OTHER.afm})`,
+        );
+        expect(result.structuredContent).toMatchObject({
+          view: "company",
+          afm: OTHER.afm,
+        });
+      });
+
+      it("hands the list back when the person declines", async () => {
+        const client = await connect({
+          era,
+          elicit: () => ({ action: "decline" }),
+        });
+
+        const result = await client.callTool({
+          name: "company_overview",
+          arguments: { name: "εταιρεία" },
+        });
+
+        expect(text(result)).toMatch(/did not pick a company/);
+        expect(result.structuredContent).toMatchObject({
+          view: "search",
+          matches: [{ afm: AFM }, { afm: OTHER.afm }],
+        });
+      });
+    },
+  );
+
+  it("refuses a picked tax ID that was not among the matches", async () => {
+    const client = await connect({
+      elicit: () => ({ action: "accept", content: { afm: PAYER.afm } }),
+    });
+
+    const result = await client.callTool({
+      name: "company_overview",
+      arguments: { name: "εταιρεία" },
+    });
+
+    expect(result.structuredContent).toMatchObject({ view: "search" });
+  });
+
+  it("hands the list back on stateless 2025 HTTP, which cannot ask", async () => {
+    // Without a session the server has no way to send the form request.
+    const client = await connect({
+      http: true,
+      elicit: () => {
+        throw new Error("should not ask");
+      },
+    });
+
+    const result = await client.callTool({
+      name: "company_overview",
+      arguments: { name: "εταιρεία" },
+    });
+
+    expect(text(result)).toMatch(/Ask the person which one they mean/);
+  });
+
+  it("asks the model to ask when the client cannot show a form", async () => {
+    const client = await connect();
+
+    const result = await client.callTool({
+      name: "company_overview",
+      arguments: { name: "εταιρεία" },
+    });
+
+    expect(text(result)).toMatch(/Ask the person which one they mean/);
+    expect(result.structuredContent).toMatchObject({ view: "search" });
+  });
+
+  it("goes straight to the overview when one company matches", async () => {
+    const client = await connect({
+      elicit: () => {
+        throw new Error("should not ask");
+      },
+    });
+
+    const result = await client.callTool({
+      name: "company_overview",
+      arguments: { name: "δοκιμαστική" },
+    });
+
+    expect(result.structuredContent).toMatchObject({
+      view: "company",
+      afm: AFM,
+    });
+  });
+
+  it("tells clients how to use the tools and offers a due diligence prompt", async () => {
+    const client = await connect();
+
+    expect(client.getInstructions()).toMatch(/only this company's share/);
+    const prompt = await client.getPrompt({
+      name: "due_diligence",
+      arguments: { company: AFM },
+    });
+    expect(prompt.messages[0]?.content).toMatchObject({
+      text: expect.stringContaining(`Greek company "${AFM}"`),
     });
   });
 });

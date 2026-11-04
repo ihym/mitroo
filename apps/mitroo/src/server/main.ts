@@ -11,10 +11,12 @@ import { fileURLToPath } from "node:url";
 import {
   localhostHostValidation,
   localhostOriginValidation,
-  NodeStreamableHTTPServerTransport,
+  toNodeHandler,
 } from "@modelcontextprotocol/node";
-import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
+import { createMcpHandler } from "@modelcontextprotocol/server";
+import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
+import { createOverviewCache } from "./overview";
 import { createMitrooServer } from "./server";
 import { createSources } from "./sources";
 
@@ -33,20 +35,27 @@ const widgetFile = fileURLToPath(
   new URL("../../dist/widget.html", import.meta.url),
 );
 const sources = createSources({ gemiApiKey: env.GEMI_API_KEY });
+const cache = createOverviewCache();
 const mcpServer = () =>
   createMitrooServer({
     sources,
+    cache,
     widgetHtml: () =>
       readFile(widgetFile, "utf8").catch(() => {
         throw new Error("The widget is not built; run pnpm build first.");
       }),
   });
 
+// Both entries serve 2025 and 2026-07-28 clients from the same factory: stdio
+// builds one server per connection, HTTP one per request.
 if (process.argv.includes("--stdio")) {
-  await mcpServer().connect(new StdioServerTransport());
+  serveStdio(mcpServer);
 } else {
   const validateHost = localhostHostValidation();
   const validateOrigin = localhostOriginValidation();
+  const handle = toNodeHandler(createMcpHandler(mcpServer), {
+    onerror: (error) => console.error(error),
+  });
 
   createServer(async (req, res) => {
     if (!validateHost(req, res) || !validateOrigin(req, res)) return;
@@ -65,23 +74,7 @@ if (process.argv.includes("--stdio")) {
       res.writeHead(204).end();
       return;
     }
-
-    // Stateless: one server and transport per request.
-    const server = mcpServer();
-    const transport = new NodeStreamableHTTPServerTransport({
-      sessionIdGenerator: undefined,
-    });
-    res.on("close", () => {
-      void transport.close();
-      void server.close();
-    });
-    try {
-      await server.connect(transport);
-      await transport.handleRequest(req, res);
-    } catch (error) {
-      console.error(error);
-      if (!res.headersSent) res.writeHead(500).end();
-    }
+    await handle(req, res);
   }).listen(env.PORT, "127.0.0.1", () => {
     console.error(`mitroo MCP server on http://127.0.0.1:${env.PORT}/mcp`);
   });

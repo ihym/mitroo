@@ -42,6 +42,19 @@
         border-radius: 12px;
         background: transparent;
       }
+      dialog form {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-width: 320px;
+      }
+      menu {
+        display: flex;
+        justify-content: end;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+      }
       pre {
         white-space: pre-wrap;
         font-size: 12px;
@@ -82,6 +95,16 @@
         <pre id="model"></pre>
       </section>
     </main>
+    <dialog id="elicit">
+      <form method="dialog">
+        <p id="elicit-message"></p>
+        <div id="elicit-fields"></div>
+        <menu>
+          <button value="decline">Decline</button>
+          <button value="accept">Accept</button>
+        </menu>
+      </form>
+    </dialog>
     <script type="module" src="/src/preview/main.ts"></script>
   </body>
 </html>

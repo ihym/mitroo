@@ -1,16 +1,20 @@
 // A minimal MCP Apps host for local work on the widget. It calls a tool on the
 // running server the way Claude or ChatGPT would and renders the widget in a
 // sandboxed iframe, so a change can be checked without a tunnel or a chat
-// client.
+// client. It answers form elicitations with a dialog, as a chat client would,
+// and negotiates the newest protocol the server offers.
 // Point it at another server with ?server=http://127.0.0.1:3002/mcp.
 
 import {
   Client,
   StreamableHTTPClientTransport,
+  type ElicitRequestFormParams,
+  type ElicitResult,
 } from "@modelcontextprotocol/client";
 import {
   AppBridge,
   PostMessageTransport,
+  RESOURCE_MIME_TYPE,
 } from "@modelcontextprotocol/ext-apps/app-bridge";
 import { WIDGET_URI } from "@/shared/widget";
 
@@ -23,13 +27,92 @@ const frame = document.querySelector<HTMLDivElement>("#frame")!;
 const model = document.querySelector<HTMLPreElement>("#model")!;
 let client: Promise<Client> | undefined;
 
+const dialog = document.querySelector<HTMLDialogElement>("#elicit")!;
+
 function connect(): Promise<Client> {
   client ??= (async () => {
-    const mcp = new Client({ name: "mitroo preview", version: "0.0.0" });
+    const mcp = new Client(
+      { name: "mitroo preview", version: "0.0.0" },
+      {
+        capabilities: {
+          elicitation: { form: {} },
+          // The MCP Apps extension, so the server sends widget data.
+          extensions: {
+            "io.modelcontextprotocol/ui": { mimeTypes: [RESOURCE_MIME_TYPE] },
+          },
+        },
+        versionNegotiation: { mode: "auto" },
+      },
+    );
+    mcp.setRequestHandler("elicitation/create", (request) =>
+      elicit(request.params as ElicitRequestFormParams),
+    );
     await mcp.connect(new StreamableHTTPClientTransport(serverUrl));
     return mcp;
   })();
   return client;
+}
+
+interface FieldSchema {
+  type?: string;
+  title?: string;
+  oneOf?: { const: string; title?: string }[];
+  enum?: string[];
+}
+
+/** Shows a form elicitation as a dialog; closing it without a choice cancels. */
+function elicit(params: ElicitRequestFormParams): Promise<ElicitResult> {
+  const properties = (params.requestedSchema.properties ?? {}) as Record<
+    string,
+    FieldSchema
+  >;
+  const fields = Object.entries(properties).map(([key, schema]) => {
+    const label = document.createElement("label");
+    label.append(schema.title ?? key);
+    const options =
+      schema.oneOf?.map((option) => [
+        option.const,
+        option.title ?? option.const,
+      ]) ?? schema.enum?.map((value) => [value, value]);
+    let control: HTMLInputElement | HTMLSelectElement;
+    if (options) {
+      control = document.createElement("select");
+      control.append(
+        ...options.map(([value, text]) => new Option(text, value)),
+      );
+    } else {
+      control = document.createElement("input");
+    }
+    control.name = key;
+    label.append(control);
+    return label;
+  });
+  dialog.querySelector("#elicit-message")!.textContent = params.message;
+  dialog.querySelector("#elicit-fields")!.replaceChildren(...fields);
+  dialog.returnValue = "";
+  dialog.showModal();
+
+  return new Promise((resolve) => {
+    dialog.addEventListener(
+      "close",
+      () => {
+        if (dialog.returnValue !== "accept") {
+          resolve({
+            action: dialog.returnValue === "decline" ? "decline" : "cancel",
+          });
+          return;
+        }
+        const data = new FormData(dialog.querySelector("form")!);
+        resolve({
+          action: "accept",
+          content: Object.fromEntries(
+            [...data.entries()].map(([key, value]) => [key, String(value)]),
+          ),
+        });
+      },
+      { once: true },
+    );
+  });
 }
 
 function textOf(content: unknown): string {
@@ -94,10 +177,12 @@ form.addEventListener("submit", (event) => {
   const tool = String(data.get("tool"));
   const query = String(data.get("query"));
   const year = String(data.get("year") ?? "");
+  // A tax ID goes in as afm; anything else is a name to resolve.
+  const company = /^\d+$/.test(query) ? { afm: query } : { name: query };
   const args =
     tool === "find_company"
       ? { name: query }
-      : { afm: query, ...(year ? { year: Number(year) } : {}) };
+      : { ...company, ...(year ? { year: Number(year) } : {}) };
   void show(tool, args, data.get("theme") === "dark" ? "dark" : "light").catch(
     (error: unknown) => {
       model.textContent = String(error);

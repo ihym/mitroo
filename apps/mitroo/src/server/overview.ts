@@ -23,6 +23,37 @@ const MAX_PAGES = 10;
 /** Diavgeia and KIMDIS publish nothing earlier than this. */
 export const FIRST_YEAR = 2010;
 
+export interface OverviewCache {
+  get(key: string): CompanyOverview | undefined;
+  set(key: string, overview: CompanyOverview): void;
+}
+
+/** Remembers overviews for a while, evicting the oldest past `maxEntries`. */
+export function createOverviewCache({
+  ttlMs = 10 * 60_000,
+  maxEntries = 200,
+}: { ttlMs?: number; maxEntries?: number } = {}): OverviewCache {
+  const entries = new Map<
+    string,
+    { overview: CompanyOverview; expires: number }
+  >();
+  return {
+    get(key) {
+      const entry = entries.get(key);
+      if (entry && entry.expires > Date.now()) return entry.overview;
+      entries.delete(key);
+      return undefined;
+    },
+    set(key, overview) {
+      entries.delete(key);
+      entries.set(key, { overview, expires: Date.now() + ttlMs });
+      const oldest = entries.keys().next();
+      if (entries.size > maxEntries && !oldest.done)
+        entries.delete(oldest.value);
+    },
+  };
+}
+
 export function overviewPeriod(
   year: number | undefined,
   today: Date,
@@ -128,7 +159,8 @@ async function loadContracts(
       contract.contractingDataDetails?.contractingMembersDataList?.find(
         (entry) => entry.vatNumber === afm,
       );
-    name ??= member?.name ?? null;
+    // Authorities type names by hand, stray spaces included.
+    name ??= member?.name?.replace(/\s+/g, " ").trim() || null;
     return {
       referenceNumber: contract.referenceNumber,
       title: contract.title ?? null,

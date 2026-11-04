@@ -23,13 +23,35 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
   overview in place with a way back.
 - `structuredContent` is for the widget only; hosts keep it out of the
   model's context. Whatever the model needs to answer goes in the text
-  `content`, which is also all a host without MCP Apps shows.
+  `content`, which is also all a host without MCP Apps shows. A host known to
+  lack the MCP Apps extension gets no `structuredContent` at all, since it
+  might pass that JSON to the model (`forHost` in `server.ts`).
 - The widget calls tools itself (switching the period calls
   `company_overview` again), then passes the new text to
   `updateModelContext` so the model knows what the person is looking at.
 - Widget code follows the host: shadcn's tokens in `src/styles.css` read the
   host's style variables (`--color-background-primary` and the rest) and fall
   back to shadcn's values, and dark mode follows `data-theme` on `<html>`.
+
+## Protocol
+
+- The server speaks both protocol eras from one factory: 2025 clients over
+  `initialize`, and 2026-07-28 clients, which send their capabilities with
+  every request. `serveStdio` and `createMcpHandler` pick the era per
+  connection or request; `InMemoryTransport` only speaks 2025, so tests reach
+  2026-07-28 through the HTTP handler's `fetch`.
+- Ask the person with `inputRequired(...)`, never `elicitInput`: 2026-07-28
+  clients answer and retry statelessly, and the SDK's shim turns it into a
+  real request for 2025 clients on stdio. Stateless 2025 HTTP has no way to
+  ask, so `canElicit` is false there and the tool hands the choice back as
+  text and a widget list instead.
+- Elicitation answers are untrusted: a picked tax ID must be one of the
+  matches offered. Never ask for secrets, such as the GEMI key, in a form.
+- Each tool call's abort signal reaches every register request
+  (`Sources.withSignal`), so a cancelled call stops fetching.
+- The server sends `instructions` on how to use the tools and offers a
+  `due_diligence` prompt. Keep the payment-counting and personal-data rules
+  in those instructions in step with this file.
 
 ## Company overview
 
@@ -60,6 +82,9 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
 - `pnpm start:stdio` is for desktop clients that launch the server. Nothing
   but MCP messages may reach stdout there; log with `console.error`.
 - `pnpm preview` opens `preview.html`, a minimal host built on the SDK's
-  `AppBridge`: it calls `company_overview` on the running server, renders the
-  widget, and shows the text the model would read. Use it to check widget
-  changes without a tunnel; `?server=` points it at another port.
+  `AppBridge`: it calls a tool on the running server, renders the widget,
+  answers elicitations with a dialog, and shows the text the model would read.
+  It negotiates the newest protocol, so it exercises the stateless flow. Use
+  it to check widget changes without a tunnel; `?server=` points it at
+  another port.
+- `src/server/main.test.ts` starts the real stdio entry point on both eras.
