@@ -232,6 +232,13 @@ describe("cachePolicy", () => {
         NOW,
       ),
     ).toEqual({ fresh: 30 * DAY, stale: 365 * DAY });
+    expect(
+      cachePolicy(
+        "https://cerpp.eprocurement.gov.gr/khmdhs-opendata/adamChain/25SYMV017116175",
+        "",
+        NOW,
+      ),
+    ).toEqual({ fresh: DAY, stale: 7 * DAY });
     // PDFs are binary and name officials, so they never reach the disk cache.
     expect(
       cachePolicy("https://diavgeia.gov.gr/doc/9ΒΨΜ46ΜΠΤΜ-ΔΡΘ", "", NOW),

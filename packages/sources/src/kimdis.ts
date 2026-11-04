@@ -68,6 +68,33 @@ export const kimdisNoticeSchema = z.object({
     .nullish(),
 });
 
+/** Any act by its ΑΔΑΜ: the fields every kind shares. */
+export const kimdisActSchema = z.object({
+  referenceNumber: z.string(),
+  title: z.string().nullish(),
+  submissionDate: z.string().nullish(),
+  totalCostWithoutVAT: z.number().nullish(),
+  organization: codeSchema.nullish(),
+  cancelled: z.boolean().nullish(),
+  revoked: z.boolean().nullish(),
+  contractingDataDetails: z
+    .object({ contractingMembersDataList: z.array(contractorSchema).nullish() })
+    .nullish(),
+});
+
+/**
+ * The acts linked to one procurement, by kind. A trailing "*" marks an act
+ * that amends another, such as a contract modification.
+ */
+const chainSchema = z.object({
+  requests: z.array(z.string()).nullish(),
+  approvedRequests: z.array(z.string()).nullish(),
+  notices: z.array(z.string()).nullish(),
+  auctions: z.array(z.string()).nullish(),
+  contracts: z.array(z.string()).nullish(),
+  payments: z.array(z.string()).nullish(),
+});
+
 function pageSchema<T extends z.ZodType>(item: T) {
   return z.object({
     content: z.array(item),
@@ -81,12 +108,17 @@ function pageSchema<T extends z.ZodType>(item: T) {
 }
 
 const contractPageSchema = pageSchema(kimdisContractSchema);
+const actPageSchema = pageSchema(kimdisActSchema);
 const noticePageSchema = pageSchema(kimdisNoticeSchema);
 
 export type KimdisContract = z.infer<typeof kimdisContractSchema>;
 export type KimdisContractPage = z.infer<typeof contractPageSchema>;
 export type KimdisNotice = z.infer<typeof kimdisNoticeSchema>;
 export type KimdisNoticePage = z.infer<typeof noticePageSchema>;
+export type KimdisAct = z.infer<typeof kimdisActSchema>;
+export type KimdisChain = z.infer<typeof chainSchema>;
+export type KimdisActKind =
+  "request" | "notice" | "auction" | "contract" | "payment";
 
 /** A subset of the API's ContractSearchCriteria. Dates are YYYY-MM-DD. */
 export interface KimdisContractSearch {
@@ -236,6 +268,39 @@ export function createKimdisClient(options: KimdisClientOptions = {}) {
     searchContracts,
     searchNotices,
 
+    /** Every act linked to the procurement an act belongs to; null if unknown. */
+    async getChain(referenceNumber: string): Promise<KimdisChain | null> {
+      if (!isKimdisReference(referenceNumber)) {
+        throw new Error(`Not a KIMDIS reference: ${referenceNumber}`);
+      }
+      const url = `${baseUrl}/adamChain/${referenceNumber}`;
+      // KIMDIS answers 500 every time for some acts, often amendments, so
+      // one retry is enough to ride out a blip.
+      const response = await send(
+        url,
+        { headers: { accept: "application/json" } },
+        { ...options, retries: Math.min(options.retries ?? 4, 1) },
+      );
+      if (response.status === 404) {
+        await response.body?.cancel();
+        return null;
+      }
+      return chainSchema.parse(await readJson(SOURCE, url, response));
+    },
+
+    /** One act by its ΑΔΑΜ, whatever its kind; null if KIMDIS has none. */
+    async getAct(referenceNumber: string): Promise<KimdisAct | null> {
+      const kind = kimdisActKind(referenceNumber);
+      if (!kind) throw new Error(`Not a KIMDIS reference: ${referenceNumber}`);
+      const page = await searchPage(
+        kind,
+        { referenceNumber },
+        0,
+        actPageSchema,
+      );
+      return page.content[0] ?? null;
+    },
+
     async listContracts(
       search: KimdisContractSearch,
       { maxPages = 10 }: { maxPages?: number } = {},
@@ -270,16 +335,25 @@ export function isKimdisReference(value: string): boolean {
   return /^\d{2}(REQ|PROC|AWRD|SYMV|PAY)\d{9}$/.test(value);
 }
 
+const KINDS = {
+  REQ: "request",
+  PROC: "notice",
+  AWRD: "auction",
+  SYMV: "contract",
+  PAY: "payment",
+} as const;
+
+/** The kind of act an ΑΔΑΜ names, which is also its API path. */
+export function kimdisActKind(referenceNumber: string): KimdisActKind | null {
+  const code = /^\d{2}(REQ|PROC|AWRD|SYMV|PAY)\d{9}$/.exec(
+    referenceNumber,
+  )?.[1];
+  return code ? KINDS[code as keyof typeof KINDS] : null;
+}
+
 /** The PDF KIMDIS keeps for a notice, contract or other act. */
 export function kimdisAttachmentUrl(referenceNumber: string): string {
-  const kind = /\d{2}(REQ|PROC|AWRD|SYMV|PAY)\d+/.exec(referenceNumber)?.[1];
-  const path = {
-    REQ: "request",
-    PROC: "notice",
-    AWRD: "auction",
-    SYMV: "contract",
-    PAY: "payment",
-  }[kind ?? "SYMV"];
+  const path = kimdisActKind(referenceNumber) ?? "contract";
   return `${KIMDIS_BASE_URL}/${path}/attachment/${encodeURIComponent(referenceNumber)}`;
 }
 

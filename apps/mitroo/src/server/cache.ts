@@ -328,10 +328,16 @@ export function cachePolicy(
     );
   }
   if (hostname === "cerpp.eprocurement.gov.gr") {
+    const criteria = parseJson(body);
+    // One act, or the acts linked to it: they change rarely, though a chain
+    // gains payment orders and amendments over time.
+    if (pathname.includes("/adamChain/") || criteria?.referenceNumber) {
+      return { fresh: DAY, stale: 7 * DAY };
+    }
     // Open tenders are about the days ahead, so always recent.
     if (pathname.endsWith("/notice")) return { fresh: HOUR, stale: DAY };
     if (!pathname.endsWith("/contract")) return null;
-    return byPeriod(parseJson(body)?.dateTo);
+    return byPeriod(criteria?.dateTo);
   }
   if (hostname === "opendata-api.businessportal.gr") {
     // Code lists rarely change. Company records can change any day, and name

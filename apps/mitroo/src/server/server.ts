@@ -33,6 +33,7 @@ import {
 } from "./overview";
 import { bodyById, describeBody, findBodies, loadBodyPayments } from "./body";
 import { trackLookup } from "./cache";
+import { describeChain } from "./chain";
 import { forHost, pickOne, progress, type Waiting } from "./client";
 import { comparedCompany, describeComparison, MAX_COMPARED } from "./compare";
 import { readDocument } from "./documents";
@@ -516,6 +517,35 @@ export function createMitrooServer(options: ServerOptions): McpServer {
         fromPage,
       );
       return text(document);
+    },
+  );
+
+  // A short sequence the model can narrate, so no widget.
+  server.registerTool(
+    "contract_chain",
+    {
+      title: "Follow a procurement",
+      description:
+        "Follow one public procurement from start to end through KIMDIS, from any of its acts' ΑΔΑΜ: the request for funds, the tender notice, the award, the contract and its amendments, and the payment orders, in date order with amounts and contractors. Other tools' answers give these ids.",
+      inputSchema: z.object({
+        adam: z
+          .string()
+          .describe(
+            "The ΑΔΑΜ of any act in the procurement, such as 25SYMV017116175 for a contract.",
+          ),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ adam }, ctx): Promise<CallToolResult> => {
+      const reference = adam.trim().toUpperCase();
+      if (!isKimdisReference(reference)) {
+        return failure(
+          "Give a KIMDIS ΑΔΑΜ, such as 25SYMV017116175 for a contract or 24PROC014454683 for a notice.",
+        );
+      }
+      return text(
+        await describeChain(sources.withSignal(ctx.mcpReq.signal), reference),
+      );
     },
   );
 

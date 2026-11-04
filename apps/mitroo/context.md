@@ -175,6 +175,16 @@ emptied. Never log cached URLs or bodies. `cacheHints` separately tell
   documents name officials. Extracted text is kept in memory for the
   process, the 50 most recent documents.
 
+## Following a procurement
+
+- `contract_chain` takes any act's ΑΔΑΜ, asks KIMDIS's `adamChain` for the
+  acts linked to it (request, approved request, notice, award, contracts,
+  payment orders; a trailing `*` marks an amendment), looks up each one (20
+  at most) and lists them by submission date. Text only.
+- KIMDIS answers 500 every time for some acts, often amendments, so the
+  chain gets one retry, not four, and the tool suggests the contract or
+  notice instead.
+
 ## Open tenders
 
 - `open_tenders` reads KIMDIS notices whose offer deadline falls in the next

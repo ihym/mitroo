@@ -116,6 +116,14 @@ Get the text of a public document to read, quote or summarise: a Diavgeia decisi
 
 Read-only.
 
+#### `contract_chain`
+
+Follow one public procurement from start to end through KIMDIS, from any of its acts' ΑΔΑΜ: the request for funds, the tender notice, the award, the contract and its amendments, and the payment orders, in date order with amounts and contractors. Other tools' answers give these ids.
+
+- `adam` (string, required): The ΑΔΑΜ of any act in the procurement, such as 25SYMV017116175 for a contract.
+
+Read-only.
+
 ### Prompts
 
 #### `due_diligence`

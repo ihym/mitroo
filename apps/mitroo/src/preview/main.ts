@@ -178,6 +178,7 @@ const EXAMPLES: Record<string, Record<string, unknown>> = {
   compare_companies: { afms: ["803036380", "802118429", "801382949"] },
   public_body: { body: "Δήμος Καρδίτσας" },
   read_document: { ada: "Ρ0Χ9469Β7Ξ-Α3Σ" },
+  contract_chain: { adam: "25SYMV017116175" },
   open_tenders: { keywords: "καθαρισμ", region: "Κρήτη" },
 };
 

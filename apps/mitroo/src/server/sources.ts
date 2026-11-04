@@ -31,11 +31,16 @@ export interface Sources {
 export function createSources(options: {
   gemiApiKey?: string;
   fetch?: FetchLike;
+  /** Waits between retries; tests pass one that resolves at once. */
+  sleep?: (ms: number) => Promise<void>;
 }): Sources {
   const baseFetch = limitPerHost(
     options.fetch ?? ((url, init) => fetch(url, init)),
   );
-  const labelClient = createDiavgeiaClient({ fetch: baseFetch });
+  const labelClient = createDiavgeiaClient({
+    fetch: baseFetch,
+    sleep: options.sleep,
+  });
   let labels: Promise<Map<string, string>> | undefined;
 
   function decisionTypeLabels() {
@@ -73,6 +78,7 @@ export function createSources(options: {
                 : signal,
             })
         : baseFetch,
+      sleep: options.sleep,
     };
     return {
       gemi: options.gemiApiKey
