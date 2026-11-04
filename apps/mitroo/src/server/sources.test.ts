@@ -21,4 +21,26 @@ describe("createSources", () => {
     expect(signals).toHaveLength(1);
     expect(signals[0]?.aborted).toBe(true);
   });
+
+  it("keeps at most four requests in flight to one register", async () => {
+    let active = 0;
+    let peak = 0;
+    const sources = createSources({
+      fetch: async () => {
+        peak = Math.max(peak, ++active);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        active--;
+        return Response.json(
+          { message: "No contracts found" },
+          { status: 404 },
+        );
+      },
+    });
+
+    await Promise.all(
+      Array.from({ length: 10 }, () => sources.kimdis.searchContracts({})),
+    );
+
+    expect(peak).toBe(4);
+  });
 });

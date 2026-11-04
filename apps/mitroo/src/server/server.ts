@@ -19,7 +19,8 @@ import {
 } from "@modelcontextprotocol/server";
 import { normalizeAfm } from "@mitroo/sources/afm";
 import { z } from "zod";
-import type { CompanyOverview } from "../shared/overview";
+import type { CompanyComparison } from "../shared/compare";
+import type { CompanyOverview, OverviewPeriod } from "../shared/overview";
 import type { CompanySearch } from "../shared/search";
 import type { TenderSearch } from "../shared/tenders";
 import { WIDGET_URI } from "../shared/widget";
@@ -32,6 +33,7 @@ import {
   type OverviewCache,
 } from "./overview";
 import { trackLookup } from "./cache";
+import { comparedCompany, describeComparison, MAX_COMPARED } from "./compare";
 import { describeSearch, findCompanies } from "./search";
 import { describeTenders, findOpenTenders, MAX_CLOSING_DAYS } from "./tenders";
 import type { Sources } from "./sources";
@@ -65,6 +67,34 @@ export function createMitrooServer(options: ServerOptions): McpServer {
   const today = options.today ?? (() => new Date());
   const cache = options.cache ?? createOverviewCache();
   const heartbeatMs = options.heartbeatMs ?? 5_000;
+
+  /** One company's overview, from the memory cache unless refreshing. */
+  async function overviewFor(
+    scoped: Sources,
+    afm: string,
+    period: OverviewPeriod,
+    refresh: boolean,
+    onRead?: Parameters<typeof loadCompanyOverview>[3],
+  ): Promise<CompanyOverview> {
+    const key = `${afm}:${period.from}:${period.to}`;
+    const cached = refresh ? undefined : cache.get(key);
+    if (cached) return cached;
+    const { result, asOf } = await trackLookup(refresh, () =>
+      loadCompanyOverview(scoped, afm, period, onRead),
+    );
+    const overview = { ...result, asOf: asOf.toISOString() };
+    if (isComplete(overview)) cache.set(key, overview);
+    return overview;
+  }
+
+  /** A failure for a year outside what the registers cover, or null. */
+  function invalidYear(year: number | undefined, now: Date) {
+    if (year === undefined) return null;
+    if (year >= FIRST_YEAR && year <= now.getUTCFullYear()) return null;
+    return failure(
+      `The year must be between ${FIRST_YEAR} and ${now.getUTCFullYear()}.`,
+    );
+  }
   const server = new McpServer(
     { name: "mitroo", version: "0.1.0" },
     {
@@ -124,14 +154,8 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       ctx,
     ): Promise<CallToolResult | InputRequiredResult> => {
       const now = today();
-      if (
-        year !== undefined &&
-        (year < FIRST_YEAR || year > now.getUTCFullYear())
-      ) {
-        return failure(
-          `The year must be between ${FIRST_YEAR} and ${now.getUTCFullYear()}.`,
-        );
-      }
+      const badYear = invalidYear(year, now);
+      if (badYear) return badYear;
       const scoped = sources.withSignal(ctx.mcpReq.signal);
       const report = progress(ctx);
 
@@ -153,21 +177,13 @@ export function createMitrooServer(options: ServerOptions): McpServer {
         return failure("Give the company's tax ID (afm) or its name.");
       }
 
-      const period = overviewPeriod(year, now);
-      const key = `${afm}:${period.from}:${period.to}`;
-      let overview = refresh ? undefined : cache.get(key);
-      if (!overview) {
-        const { result, asOf } = await trackLookup(refresh, () =>
-          loadCompanyOverview(
-            scoped,
-            afm,
-            period,
-            report && ((register) => report(`${register} read`)),
-          ),
-        );
-        overview = { ...result, asOf: asOf.toISOString() };
-        if (isComplete(overview)) cache.set(key, overview);
-      }
+      const overview = await overviewFor(
+        scoped,
+        afm,
+        overviewPeriod(year, now),
+        refresh,
+        report && ((register) => report(`${register} read`)),
+      );
       return forHost(server, ctx, {
         content: [{ type: "text", text: summarizeOverview(overview) }],
         structuredContent: { ...overview },
@@ -196,6 +212,77 @@ export function createMitrooServer(options: ServerOptions): McpServer {
           await findCompanies(sources.withSignal(ctx.mcpReq.signal), name),
         ),
       ),
+  );
+
+  registerAppTool(
+    server,
+    "compare_companies",
+    {
+      title: "Compare companies",
+      description:
+        "Set 2 to 4 Greek companies side by side by tax ID (ΑΦΜ): GEMI registration, public contracts and their largest authority, finalised public payments and their largest payer. Covers the last 12 months unless a year is given. Use find_company first if you only have names.",
+      inputSchema: z.object({
+        afms: z
+          .array(z.string())
+          .min(2)
+          .max(MAX_COMPARED)
+          .describe("The companies' nine-digit Greek tax IDs (ΑΦΜ)."),
+        year: z
+          .number()
+          .int()
+          .optional()
+          .describe("A calendar year to cover instead of the last 12 months."),
+        refresh: z
+          .boolean()
+          .optional()
+          .describe("Fetch everything again instead of using cached answers."),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: true },
+      _meta: { ui: { resourceUri: WIDGET_URI } },
+    },
+    async (
+      { afms: inputs, year, refresh = false },
+      ctx,
+    ): Promise<CallToolResult> => {
+      const now = today();
+      const badYear = invalidYear(year, now);
+      if (badYear) return badYear;
+      const invalid = inputs.filter((input) => !normalizeAfm(input));
+      if (invalid.length) {
+        return failure(
+          `Not valid Greek tax IDs (ΑΦΜ): ${invalid.map((input) => `"${input}"`).join(", ")}.`,
+        );
+      }
+      const afms = [...new Set(inputs.map((input) => normalizeAfm(input)!))];
+      if (afms.length < 2)
+        return failure("Give at least two different companies.");
+
+      const scoped = sources.withSignal(ctx.mcpReq.signal);
+      const period = overviewPeriod(year, now);
+      const report = progress(ctx);
+      // Two at a time, to spare the registers.
+      const overviews: CompanyOverview[] = [];
+      for (let index = 0; index < afms.length; index += 2) {
+        overviews.push(
+          ...(await Promise.all(
+            afms
+              .slice(index, index + 2)
+              .map((afm) => overviewFor(scoped, afm, period, refresh)),
+          )),
+        );
+        report?.(`${overviews.length} of ${afms.length} companies read`);
+      }
+      const comparison: CompanyComparison = {
+        view: "compare",
+        period,
+        asOf: overviews.map((overview) => overview.asOf).sort()[0]!,
+        companies: overviews.map(comparedCompany),
+      };
+      return forHost(server, ctx, {
+        content: [{ type: "text", text: describeComparison(comparison) }],
+        structuredContent: { ...comparison },
+      });
+    },
   );
 
   registerAppTool(

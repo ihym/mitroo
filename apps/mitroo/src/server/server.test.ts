@@ -318,6 +318,42 @@ describe("mitroo MCP server", () => {
     expect(again.structuredContent).toMatchObject({ afm: AFM });
   });
 
+  it("compares companies side by side", async () => {
+    const client = await connect();
+
+    const result = await client.callTool({
+      name: "compare_companies",
+      arguments: { afms: [AFM, OTHER.afm] },
+    });
+
+    expect(result.structuredContent).toMatchObject({
+      view: "compare",
+      companies: [
+        {
+          afm: AFM,
+          name: COMPANY.name,
+          contracts: {
+            count: 1,
+            valueWithoutVat: 1200,
+            topAuthority: { name: "ΔΟΚΙΜΑΣΤΙΚΟΣ ΦΟΡΕΑΣ", value: 1200 },
+          },
+          payments: { paid: 100, count: 1, revoked: 1 },
+        },
+        { afm: OTHER.afm, contracts: { count: 0 } },
+      ],
+    });
+    expect(text(result)).toContain(`(ΑΦΜ ${OTHER.afm})`);
+  });
+
+  it("needs two different valid tax IDs to compare", async () => {
+    const client = await connect();
+    const compare = (afms: string[]) =>
+      client.callTool({ name: "compare_companies", arguments: { afms } });
+
+    expect(text(await compare([AFM, "800863971"]))).toMatch(/Not valid/);
+    expect(text(await compare([AFM, AFM]))).toMatch(/two different/);
+  });
+
   it("rejects a tax ID with a wrong check digit", async () => {
     const client = await connect();
 

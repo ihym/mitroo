@@ -175,6 +175,7 @@ async function show(
 const EXAMPLES: Record<string, Record<string, unknown>> = {
   company_overview: { afm: "800863970" },
   find_company: { name: "ΕΣΩΤΕΡΙΚΟΙ ΕΛΕΓΚΤΕΣ" },
+  compare_companies: { afms: ["803036380", "802118429", "801382949"] },
   open_tenders: { keywords: "καθαρισμ", region: "Κρήτη" },
 };
 

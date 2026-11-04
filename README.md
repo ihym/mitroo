@@ -71,6 +71,16 @@ Find Greek companies by name and return their tax IDs (ΑΦΜ), to pass to compa
 
 Read-only. Shows the mitroo widget in hosts that support MCP Apps.
 
+#### `compare_companies`
+
+Set 2 to 4 Greek companies side by side by tax ID (ΑΦΜ): GEMI registration, public contracts and their largest authority, finalised public payments and their largest payer. Covers the last 12 months unless a year is given. Use find_company first if you only have names.
+
+- `afms` (array, required): The companies' nine-digit Greek tax IDs (ΑΦΜ).
+- `year` (integer, optional): A calendar year to cover instead of the last 12 months.
+- `refresh` (boolean, optional): Fetch everything again instead of using cached answers.
+
+Read-only. Shows the mitroo widget in hosts that support MCP Apps.
+
 #### `open_tenders`
 
 Find calls for tender from Greek public bodies (KIMDIS) that still accept offers, closing soonest first. Give a word from the title in Greek (a stem such as καθαρισμ matches the most), CPV codes, or both; optionally a region and a value range.

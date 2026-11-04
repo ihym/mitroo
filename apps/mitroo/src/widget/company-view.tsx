@@ -49,15 +49,15 @@ interface CompanyViewProps {
   app: App;
   overview: CompanyOverview;
   onResult: (result: CallToolResult) => void;
-  /** Returns to the search results the company was opened from. */
-  onBack?: () => void;
+  /** Returns to the list the company was opened from. */
+  back?: { label: string; onBack: () => void };
 }
 
 export function CompanyView({
   app,
   overview,
   onResult,
-  onBack,
+  back,
 }: CompanyViewProps) {
   const [pending, setPending] = useState(false);
   const { register, contracts, payments } = overview;
@@ -97,15 +97,15 @@ export function CompanyView({
 
   return (
     <div className="flex flex-col gap-4">
-      {onBack && (
+      {back && (
         <Button
           variant="ghost"
           size="sm"
           className="self-start"
-          onClick={onBack}
+          onClick={back.onBack}
         >
           <ArrowLeftIcon data-icon="inline-start" />
-          Search results
+          {back.label}
         </Button>
       )}
       <header className="flex flex-wrap items-start justify-between gap-3">

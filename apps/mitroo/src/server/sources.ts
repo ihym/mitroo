@@ -24,8 +24,9 @@ export function createSources(options: {
   gemiApiKey?: string;
   fetch?: FetchLike;
 }): Sources {
-  const baseFetch: FetchLike =
-    options.fetch ?? ((url, init) => fetch(url, init));
+  const baseFetch = limitPerHost(
+    options.fetch ?? ((url, init) => fetch(url, init)),
+  );
   const labelClient = createDiavgeiaClient({ fetch: baseFetch });
   let labels: Promise<Map<string, string>> | undefined;
 
@@ -66,4 +67,33 @@ export function createSources(options: {
   }
 
   return build();
+}
+
+/** Requests in flight to one register at a time, across every running tool. */
+const MAX_IN_FLIGHT = 4;
+
+/**
+ * Queues requests beyond `MAX_IN_FLIGHT` per host, so a comparison of four
+ * companies does not fire dozens at a register at once and get refused.
+ */
+function limitPerHost(fetch: FetchLike): FetchLike {
+  const hosts = new Map<string, { active: number; waiting: (() => void)[] }>();
+  return async (url, init) => {
+    const host = new URL(url).hostname;
+    let slots = hosts.get(host);
+    if (!slots) {
+      slots = { active: 0, waiting: [] };
+      hosts.set(host, slots);
+    }
+    if (slots.active >= MAX_IN_FLIGHT) {
+      await new Promise<void>((resolve) => slots.waiting.push(resolve));
+    }
+    slots.active++;
+    try {
+      return await fetch(url, init);
+    } finally {
+      slots.active--;
+      slots.waiting.shift()?.();
+    }
+  };
 }

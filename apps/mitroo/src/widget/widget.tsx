@@ -1,26 +1,35 @@
 // The widget hosts render beside every mitroo tool call. It waits for the
-// tool result the host pushes and shows the view the result names; opening a
-// search result or picking another period calls a tool from the widget.
+// tool result the host pushes and shows the view the result names. Opening a
+// company from a list, or picking another period, calls a tool from the
+// widget; an opened company keeps a way back to the list it came from.
 
 import { useApp, useHostStyles } from "@modelcontextprotocol/ext-apps/react";
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { CompanyComparison } from "@/shared/compare";
 import type { CompanyOverview } from "@/shared/overview";
 import type { CompanySearch } from "@/shared/search";
 import type { TenderSearch } from "@/shared/tenders";
 import { CompanyView } from "./company-view";
+import { CompareView } from "./compare-view";
 import { SearchView } from "./search-view";
 import { TendersView } from "./tenders-view";
 
 type View =
   | { kind: "waiting"; label?: string }
   | { kind: "search"; search: CompanySearch }
-  /** `back` is the search the company was opened from. */
-  | { kind: "company"; overview: CompanyOverview; back?: CompanySearch }
+  | { kind: "company"; overview: CompanyOverview; back?: Back }
+  | { kind: "compare"; comparison: CompanyComparison }
   | { kind: "tenders"; search: TenderSearch }
   | { kind: "error"; message: string };
+
+/** The list a company was opened from, to return to. */
+interface Back {
+  label: string;
+  view: View;
+}
 
 export function Widget() {
   const [view, setView] = useState<View>({ kind: "waiting" });
@@ -33,6 +42,11 @@ export function Widget() {
           setView({ kind: "waiting", label: `Looking up ΑΦΜ ${args.afm}…` });
         } else if (typeof args?.name === "string") {
           setView({ kind: "waiting", label: `Searching for “${args.name}”…` });
+        } else if (Array.isArray(args?.afms)) {
+          setView({
+            kind: "waiting",
+            label: `Comparing ${args.afms.length} companies…`,
+          });
         } else if (typeof args?.keywords === "string") {
           setView({
             kind: "waiting",
@@ -49,13 +63,13 @@ export function Widget() {
   });
   useHostStyles(app, app?.getHostContext());
 
-  async function openCompany(afm: string, back: CompanySearch) {
+  async function openCompany(afm: string, back: Back, year?: number | null) {
     if (!app) return;
     setView({ kind: "waiting", label: `Looking up ΑΦΜ ${afm}…` });
     try {
       const result = await app.callServerTool({
         name: "company_overview",
-        arguments: { afm },
+        arguments: { afm, ...(year ? { year } : {}) },
       });
       setView(viewOf(result, back));
       // Tell the model which company the person opened.
@@ -85,7 +99,22 @@ export function Widget() {
       ) : view.kind === "search" ? (
         <SearchView
           search={view.search}
-          onOpen={(afm) => void openCompany(afm, view.search)}
+          onOpen={(afm) =>
+            void openCompany(afm, { label: "Search results", view })
+          }
+        />
+      ) : view.kind === "compare" && app ? (
+        <CompareView
+          app={app}
+          comparison={view.comparison}
+          onResult={(result) => setView(viewOf(result))}
+          onOpen={(afm) =>
+            void openCompany(
+              afm,
+              { label: "Comparison", view },
+              view.comparison.period.year,
+            )
+          }
         />
       ) : view.kind === "tenders" && app ? (
         <TendersView
@@ -98,9 +127,11 @@ export function Widget() {
           app={app}
           overview={view.overview}
           onResult={(result) => setView(viewOf(result, view.back))}
-          onBack={
-            view.back &&
-            (() => view.back && setView({ kind: "search", search: view.back }))
+          back={
+            view.back && {
+              label: view.back.label,
+              onBack: () => view.back && setView(view.back.view),
+            }
           }
         />
       ) : (
@@ -110,17 +141,24 @@ export function Widget() {
   );
 }
 
-function viewOf(result: CallToolResult, back?: CompanySearch): View {
+function viewOf(result: CallToolResult, back?: Back): View {
   const data = result.structuredContent as
-    CompanyOverview | CompanySearch | TenderSearch | undefined;
-  if (!result.isError && data?.view === "company") {
-    return { kind: "company", overview: data, back };
-  }
-  if (!result.isError && data?.view === "search") {
-    return { kind: "search", search: data };
-  }
-  if (!result.isError && data?.view === "tenders") {
-    return { kind: "tenders", search: data };
+    | CompanyOverview
+    | CompanySearch
+    | CompanyComparison
+    | TenderSearch
+    | undefined;
+  if (!result.isError) {
+    switch (data?.view) {
+      case "company":
+        return { kind: "company", overview: data, back };
+      case "search":
+        return { kind: "search", search: data };
+      case "compare":
+        return { kind: "compare", comparison: data };
+      case "tenders":
+        return { kind: "tenders", search: data };
+    }
   }
   const text = result.content?.find((block) => block.type === "text");
   return {

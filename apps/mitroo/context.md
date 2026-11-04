@@ -20,7 +20,9 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
 - Every tool points at the one `ui://mitroo/widget.html` resource. The widget
   picks its view from `structuredContent.view`: `company` for
   `company_overview`, `search` for `find_company` (whose results open an
-  overview in place with a way back), and `tenders` for `open_tenders`.
+  overview in place with a way back), `compare` for `compare_companies`
+  (whose columns open an overview the same way), and `tenders` for
+  `open_tenders`.
   Shared pieces (empty states, paging, the data-age line) live in
   `src/widget/parts.tsx`.
 - `structuredContent` is for the widget only; hosts keep it out of the
@@ -62,6 +64,9 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
   matches offered. Never ask for secrets, such as the GEMI key, in a form.
 - Each tool call's abort signal reaches every register request
   (`Sources.withSignal`), so a cancelled call stops fetching.
+- At most 4 requests are in flight to one register at a time, across every
+  running tool (`limitPerHost` in `sources.ts`); comparing four companies
+  otherwise fires dozens at KIMDIS at once, and some came back refused.
 - The server sends `instructions` on how to use the tools and offers a
   `due_diligence` prompt. Keep the payment-counting and personal-data rules
   in those instructions in step with this file.
@@ -124,6 +129,13 @@ beyond 250 MB are evicted least recently used, and the file is `0600` in a
 `0700` folder. Bump `SCHEMA_VERSION` when the table changes; an older file is
 emptied. Never log cached URLs or bodies. `cacheHints` separately tell
 2026-07-28 clients they may keep tool and prompt lists for an hour.
+
+## Compare companies
+
+- `compare_companies` loads 2 to 4 overviews through the same loader and
+  memory cache as `company_overview`, two companies at a time, and keeps
+  only the figures worth reading across. A register that fails for one
+  company shows as "—" with the reason underneath, never as zero.
 
 ## Open tenders
 
