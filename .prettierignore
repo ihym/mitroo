@@ -1,6 +1,7 @@
 .turbo
 coverage
 dist
+dist-storybook
 node_modules
 pnpm-lock.yaml
 *.tsbuildinfo
