@@ -26,7 +26,6 @@ import {
   createOverviewCache,
   FIRST_YEAR,
   loadCompanyOverview,
-  OVERVIEW_REGISTERS,
   overviewPeriod,
   summarizeOverview,
   type OverviewCache,
@@ -41,6 +40,9 @@ const INSTRUCTIONS = `mitroo answers questions about Greek companies from public
 - Payment totals count only finalised payments (Diavgeia type Β.2.2) and only this company's share. Other decision types repeat the same money as it moves from award to payment, so never add them together.
 - People named in GEMI are personal data. Answer questions about a company's management, but do not compile information about a person across companies.`;
 
+/** How long a 2025 client may take to pick a company. */
+const PICK_TIMEOUT_MS = 10 * 60_000;
+
 /** The inputRequests key for picking one company among several matches. */
 const CHOICE = "company";
 const choiceSchema = z.object({ afm: z.string() });
@@ -51,6 +53,8 @@ export interface ServerOptions {
   widgetHtml: () => Promise<string>;
   /** Shared across requests so repeat lookups spare the registers. */
   cache?: OverviewCache;
+  /** How often a 2025 client waiting for the person hears progress. */
+  heartbeatMs?: number;
   today?: () => Date;
 }
 
@@ -58,6 +62,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
   const { sources, widgetHtml } = options;
   const today = options.today ?? (() => new Date());
   const cache = options.cache ?? createOverviewCache();
+  const heartbeatMs = options.heartbeatMs ?? 5_000;
   const server = new McpServer(
     { name: "mitroo", version: "0.1.0" },
     {
@@ -126,6 +131,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
         );
       }
       const scoped = sources.withSignal(ctx.mcpReq.signal);
+      const report = progress(ctx);
 
       let afm: string | null;
       if (afmInput !== undefined) {
@@ -134,7 +140,10 @@ export function createMitrooServer(options: ServerOptions): McpServer {
           return failure(`"${afmInput}" is not a valid Greek tax ID (ΑΦΜ).`);
         }
       } else if (name !== undefined) {
-        const resolved = await resolveName(server, scoped, name, ctx);
+        const resolved = await resolveName(server, scoped, name, ctx, {
+          report,
+          heartbeatMs,
+        });
         if ("ask" in resolved) return resolved.ask;
         if ("result" in resolved) return forHost(server, ctx, resolved.result);
         afm = resolved.afm;
@@ -151,7 +160,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
             scoped,
             afm,
             period,
-            progress(ctx, OVERVIEW_REGISTERS.length),
+            report && ((register) => report(`${register} read`)),
           ),
         );
         overview = { ...result, asOf: asOf.toISOString() };
@@ -239,6 +248,7 @@ async function resolveName(
   sources: Sources,
   name: string,
   ctx: ServerContext,
+  waiting: { report?: (message: string) => void; heartbeatMs: number },
 ): Promise<
   { afm: string } | { ask: InputRequiredResult } | { result: CallToolResult }
 > {
@@ -248,50 +258,87 @@ async function resolveName(
   if (!only) return { result: searchResult(search) };
 
   // The answer comes from the client, so accept only one of the matches.
-  const picked = acceptedContent(
-    ctx.mcpReq.inputResponses,
-    CHOICE,
-    choiceSchema,
-  );
-  const match = search.matches.find(
-    (candidate) => picked && candidate.afm === normalizeAfm(picked.afm),
-  );
-  if (match) return { afm: match.afm };
+  const pick = (content: unknown) => {
+    const chosen = choiceSchema.safeParse(content).data;
+    return search.matches.find(
+      (candidate) => chosen && candidate.afm === normalizeAfm(chosen.afm),
+    );
+  };
+  const declined = searchResult(search, "The person did not pick a company.");
 
-  const answered = ctx.mcpReq.inputResponses?.[CHOICE] !== undefined;
-  if (!answered && canElicit(server, ctx)) {
+  // A 2026-07-28 client retrying with the person's answer.
+  if (ctx.mcpReq.inputResponses?.[CHOICE] !== undefined) {
+    const match = pick(
+      acceptedContent(ctx.mcpReq.inputResponses, CHOICE, choiceSchema),
+    );
+    return match ? { afm: match.afm } : { result: declined };
+  }
+  if (!canElicit(server, ctx)) {
+    return {
+      result: searchResult(
+        search,
+        "Several companies match. Ask the person which one they mean, then call company_overview with its afm.",
+      ),
+    };
+  }
+
+  const request = {
+    message: `Several companies match "${name}". Which one do you mean?`,
+    requestedSchema: {
+      type: "object" as const,
+      properties: {
+        afm: {
+          type: "string" as const,
+          title: "Company",
+          oneOf: search.matches.map((candidate) => ({
+            const: candidate.afm,
+            title: `${candidate.name} (ΑΦΜ ${candidate.afm})`,
+          })),
+        },
+      },
+      required: ["afm"],
+    },
+  };
+  // 2026-07-28 clients get the question as the result, answer it, and call
+  // again: nothing stays open while the person thinks.
+  if (ctx.mcpReq.envelope) {
     return {
       ask: inputRequired({
-        inputRequests: {
-          [CHOICE]: inputRequired.elicit({
-            message: `Several companies match "${name}". Which one do you mean?`,
-            requestedSchema: {
-              type: "object",
-              properties: {
-                afm: {
-                  type: "string",
-                  title: "Company",
-                  oneOf: search.matches.map((candidate) => ({
-                    const: candidate.afm,
-                    title: `${candidate.name} (ΑΦΜ ${candidate.afm})`,
-                  })),
-                },
-              },
-              required: ["afm"],
-            },
-          }),
-        },
+        inputRequests: { [CHOICE]: inputRequired.elicit(request) },
       }),
     };
   }
-  return {
-    result: searchResult(
-      search,
-      answered
-        ? "The person did not pick a company."
-        : "Several companies match. Ask the person which one they mean, then call company_overview with its afm.",
+  // Older clients keep this call open until the person answers, and may give
+  // up after their own timeout. Heartbeats keep the ones that reset it on
+  // progress waiting.
+  const answer = await whileWaiting(waiting, () =>
+    ctx.mcpReq.elicitInput(
+      { mode: "form", ...request },
+      { timeout: PICK_TIMEOUT_MS },
     ),
-  };
+  ).catch(() => undefined);
+  const match = answer?.action === "accept" ? pick(answer.content) : undefined;
+  return match ? { afm: match.afm } : { result: declined };
+}
+
+/** Runs `wait`, reporting progress every `heartbeatMs` until it settles. */
+async function whileWaiting<T>(
+  {
+    report,
+    heartbeatMs,
+  }: { report?: (message: string) => void; heartbeatMs: number },
+  wait: () => Promise<T>,
+): Promise<T> {
+  if (!report) return wait();
+  const timer = setInterval(
+    () => report("Waiting for the person to pick a company"),
+    heartbeatMs,
+  );
+  try {
+    return await wait();
+  } finally {
+    clearInterval(timer);
+  }
 }
 
 /**
@@ -331,27 +378,20 @@ function forHost(
 }
 
 /**
- * Reports one step of `total` per call when the client asked for progress,
- * so it can show the lookup advancing instead of a silent wait.
+ * Reports progress when the client asked for it: each call sends the next
+ * step with a message, so the client can show the lookup advancing (and, if
+ * it resets its timeout on progress, keep waiting). Steps only ever go up, as
+ * the protocol requires, whichever part of the call reports them.
  */
-function progress(
-  ctx: ServerContext,
-  total: number,
-): ((step: string) => void) | undefined {
+function progress(ctx: ServerContext): ((message: string) => void) | undefined {
   const progressToken = ctx.mcpReq._meta?.progressToken;
   if (progressToken === undefined) return undefined;
-  let done = 0;
-  return (step) => {
-    done++;
+  let step = 0;
+  return (message) => {
     void ctx.mcpReq
       .notify({
         method: "notifications/progress",
-        params: {
-          progressToken,
-          progress: done,
-          total,
-          message: `${step} read`,
-        },
+        params: { progressToken, progress: ++step, message },
       })
       .catch(() => {});
   };

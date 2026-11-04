@@ -40,11 +40,22 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
   every request. `serveStdio` and `createMcpHandler` pick the era per
   connection or request; `InMemoryTransport` only speaks 2025, so tests reach
   2026-07-28 through the HTTP handler's `fetch`.
-- Ask the person with `inputRequired(...)`, never `elicitInput`: 2026-07-28
-  clients answer and retry statelessly, and the SDK's shim turns it into a
-  real request for 2025 clients on stdio. Stateless 2025 HTTP has no way to
-  ask, so `canElicit` is false there and the tool hands the choice back as
-  text and a widget list instead.
+- Asking the person differs by era (`resolveName` in `server.ts`):
+  - 2026-07-28 clients get `inputRequired(...)` as the result, answer, and
+    call again, so nothing stays open while the person thinks.
+  - 2025 clients on stdio get a real `elicitInput` request while the tool
+    call stays open. Clients give up on a silent call after their own
+    timeout (a 200 ms test timeout failed a 600 ms answer), so the server
+    sends a progress heartbeat every 5 s while waiting. That only helps
+    clients that asked for progress and reset their timeout on it; the rest
+    still depend on their timeout being longer than the person's answer.
+    The SDK's own shim for `inputRequired` cannot send heartbeats, which is
+    why this path calls `elicitInput` itself.
+  - Stateless 2025 HTTP cannot ask at all, so `canElicit` is false there and
+    the tool hands the choice back as text and a widget list.
+  - Declined, cancelled, timed out or unanswerable (a headless client)
+    always ends in the same list, never a hung call or an error. Claude Code
+    in `-p` mode declines and the model asks instead (checked 4 November 2026).
 - Elicitation answers are untrusted: a picked tax ID must be one of the
   matches offered. Never ask for secrets, such as the GEMI key, in a form.
 - Each tool call's abort signal reaches every register request

@@ -139,14 +139,17 @@ type Era = "2025" | "2026-07-28";
 type Elicit = (params: {
   message: string;
   requestedSchema: unknown;
-}) =>
-  { action: "accept"; content: Record<string, string> } | { action: "decline" };
+}) => MaybePromise<
+  { action: "accept"; content: Record<string, string> } | { action: "decline" }
+>;
+type MaybePromise<T> = T | Promise<T>;
 
-function buildServer() {
+function buildServer(heartbeatMs?: number) {
   return createMitrooServer({
     sources: createSources({ fetch: fakeFetch }),
     widgetHtml: async () => "<!doctype html><title>widget</title>",
     today: () => new Date("2026-11-04T12:00:00Z"),
+    heartbeatMs,
   });
 }
 
@@ -163,7 +166,14 @@ async function connect({
   http = era !== "2025",
   elicit,
   widgets = true,
-}: { era?: Era; http?: boolean; elicit?: Elicit; widgets?: boolean } = {}) {
+  heartbeatMs,
+}: {
+  era?: Era;
+  http?: boolean;
+  elicit?: Elicit;
+  widgets?: boolean;
+  heartbeatMs?: number;
+} = {}) {
   const client = new Client(
     { name: "test", version: "0.0.0" },
     {
@@ -182,7 +192,7 @@ async function connect({
     );
   }
   if (http) {
-    const handler = createMcpHandler(buildServer);
+    const handler = createMcpHandler(() => buildServer(heartbeatMs));
     await client.connect(
       new StreamableHTTPClientTransport(new URL("http://test.local/mcp"), {
         fetch: (url, init) => handler.fetch(new Request(url, init)),
@@ -191,7 +201,7 @@ async function connect({
   } else {
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair();
-    await buildServer().connect(serverTransport);
+    await buildServer(heartbeatMs).connect(serverTransport);
     await client.connect(clientTransport);
   }
   return client;
@@ -385,6 +395,34 @@ describe("mitroo MCP server", () => {
       });
     },
   );
+
+  it("keeps a 2025 call alive while the person takes their time", async () => {
+    // The person answers after 600 ms; the client gives up after 200 ms of
+    // silence unless it hears progress, as many clients do after a minute.
+    const client = await connect({
+      heartbeatMs: 50,
+      elicit: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        return { action: "accept", content: { afm: OTHER.afm } };
+      },
+    });
+    const heard: string[] = [];
+
+    const result = await client.callTool(
+      { name: "company_overview", arguments: { name: "εταιρεία" } },
+      {
+        timeout: 200,
+        resetTimeoutOnProgress: true,
+        onprogress: (update) => heard.push(update.message ?? ""),
+      },
+    );
+
+    expect(result.structuredContent).toMatchObject({
+      view: "company",
+      afm: OTHER.afm,
+    });
+    expect(heard).toContain("Waiting for the person to pick a company");
+  });
 
   it("refuses a picked tax ID that was not among the matches", async () => {
     const client = await connect({
