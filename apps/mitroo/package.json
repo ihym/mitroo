@@ -13,7 +13,7 @@
     "diavgeia",
     "public-procurement"
   ],
-  "license": "UNLICENSED",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ihym/mitroo.git",
@@ -43,7 +43,7 @@
     "cache:path": "tsx src/server/main.ts cache path",
     "cache:clear": "tsx src/server/main.ts cache clear",
     "fake-gemi": "tsx scripts/fake-gemi.ts",
-    "prepack": "pnpm build && node -e \"require('node:fs').copyFileSync('../../README.md', 'README.md')\"",
+    "prepack": "pnpm build && node -e \"for (const file of ['README.md', 'LICENSE']) require('node:fs').copyFileSync('../../' + file, file)\"",
     "smoke": "pnpm pack --pack-destination .pack && tsx scripts/smoke-package.ts .pack"
   },
   "dependencies": {

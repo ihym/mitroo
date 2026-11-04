@@ -53,8 +53,9 @@ try {
   const bin = join(folder, "node_modules", ".bin", "mitroo");
   check(
     existsSync(join(installed, "README.md")) &&
+      existsSync(join(installed, "LICENSE")) &&
       !existsSync(join(installed, "src")),
-    "the package holds the README and the build, not the sources",
+    "the package holds the README, the licence and the build, not the sources",
   );
 
   const env = {

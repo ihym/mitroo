@@ -158,6 +158,7 @@ within a week of last use.
 
 ## Data and licences
 
+- mitroo's code is under the [MIT licence](LICENSE).
 - GEMI data is published under the Open Data Commons Attribution licence
   (ODC-BY 1.0); mitroo names its sources in every answer.
 - KIMDIS and Diavgeia are open government data.

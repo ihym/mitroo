@@ -11,6 +11,8 @@ test-results/
 *.pem
 *.key
 .DS_Store
-# Packing: the README is copied in for npm, and tarballs land in .pack.
+# Packing: the README and licence are copied in for npm, and tarballs land
+# in .pack.
 apps/mitroo/README.md
+apps/mitroo/LICENSE
 .pack/
