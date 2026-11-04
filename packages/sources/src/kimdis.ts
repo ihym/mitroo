@@ -20,10 +20,13 @@ const contractorSchema = z.object({
 export const kimdisContractSchema = z.object({
   referenceNumber: z.string(),
   title: z.string().nullish(),
+  /** When the contract was entered in KIMDIS; searches filter and sort by it. */
+  submissionDate: z.string().nullish(),
   contractSignedDate: z.string().nullish(),
   startDate: z.string().nullish(),
   endDate: z.string().nullish(),
   cancelled: z.boolean().nullish(),
+  revoked: z.boolean().nullish(),
   organization: codeSchema.nullish(),
   organizationVatNumber: z.string().nullish(),
   procedureType: codeSchema.nullish(),
@@ -64,6 +67,17 @@ export interface KimdisContractSearch {
   referenceNumber?: string;
 }
 
+/**
+ * The longest date range searched in one go. KIMDIS answers longer ranges with
+ * only their most recent part and no warning, so callers ask by quarter.
+ */
+export const KIMDIS_MAX_RANGE_DAYS = 92;
+
+function spanDays(from?: string, to?: string): number {
+  if (!from || !to) return 0;
+  return (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
+}
+
 export interface KimdisClientOptions extends TransportOptions {
   baseUrl?: string;
 }
@@ -84,6 +98,11 @@ export function createKimdisClient(options: KimdisClientOptions = {}) {
     search: KimdisContractSearch,
     page = 0,
   ): Promise<KimdisContractPage> {
+    if (spanDays(search.dateFrom, search.dateTo) > KIMDIS_MAX_RANGE_DAYS) {
+      throw new RangeError(
+        "KIMDIS silently cuts long date ranges; search one quarter at a time",
+      );
+    }
     const url = `${baseUrl}/contract?page=${page}`;
     const response = await send(
       url,

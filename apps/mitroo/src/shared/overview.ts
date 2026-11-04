@@ -5,6 +5,8 @@
 export interface CompanyOverview {
   view: "company";
   afm: string;
+  /** When the oldest register answer used was fetched, as an ISO timestamp. */
+  asOf: string;
   /** GEMI's name, else the name a contract or payment used. */
   name: string | null;
   period: OverviewPeriod;
@@ -58,6 +60,7 @@ export interface ContractItem {
   authority: string | null;
   procedure: string | null;
   amountWithoutVat: number | null;
+  /** Cancelled or revoked; listed but left out of the totals. */
   cancelled: boolean;
 }
 
@@ -67,6 +70,8 @@ export interface PaymentsData {
   complete: boolean;
   /** Sum of finalised payments (type Β.2.2) to this company. */
   paid: number;
+  /** Decisions their body withdrew; listed but left out of every total. */
+  revoked: number;
   /**
    * Counts and sums per decision type. Types repeat the same money as it
    * moves from award to commitment to payment, so never add them together.
@@ -89,6 +94,7 @@ export interface PaymentItem {
   typeId: string;
   typeLabel: string;
   payer: string | null;
+  revoked: boolean;
   /**
    * The part of the decision's amount that goes to this company; null when
    * the decision assigns it none, or shares one total with other contractors.

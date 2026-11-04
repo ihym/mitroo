@@ -1,6 +1,6 @@
 import type { App } from "@modelcontextprotocol/ext-apps";
 import type { CallToolResult } from "@modelcontextprotocol/client";
-import { ArrowLeftIcon } from "lucide-react";
+import { ArrowLeftIcon, RefreshCwIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -46,7 +46,7 @@ import {
   type RegisterSection,
   type Section,
 } from "@/shared/overview";
-import { formatDate, formatEuros } from "./format";
+import { formatDate, formatDateTime, formatEuros } from "./format";
 
 const PAGE = 10;
 const RECENT = "recent";
@@ -69,15 +69,22 @@ export function CompanyView({
   const { register, contracts, payments } = overview;
   const open = (url: string) => void app.openLink({ url });
 
-  async function changePeriod(value: string | null) {
-    if (!value) return;
+  /** Calls the tool again for another period, or for the latest data. */
+  async function reload({
+    year,
+    refresh = false,
+  }: {
+    year: number | null;
+    refresh?: boolean;
+  }) {
     setPending(true);
     try {
       const result = await app.callServerTool({
         name: "company_overview",
         arguments: {
           afm: overview.afm,
-          ...(value === RECENT ? {} : { year: Number(value) }),
+          ...(year === null ? {} : { year }),
+          ...(refresh ? { refresh } : {}),
         },
       });
       onResult(result);
@@ -88,6 +95,10 @@ export function CompanyView({
     } finally {
       setPending(false);
     }
+  }
+
+  function changePeriod(value: string | null) {
+    if (value) void reload({ year: value === RECENT ? null : Number(value) });
   }
 
   return (
@@ -172,10 +183,30 @@ export function CompanyView({
         </TabsContent>
       </Tabs>
 
-      <footer className="text-xs text-muted-foreground">
-        {formatDate(overview.period.from)} to {formatDate(overview.period.to)}.
-        Sources: GEMI business register (ODC-BY 1.0), KIMDIS and Diavgeia open
-        data. Payment amounts count only this company's share of each decision.
+      <footer className="flex flex-col gap-2 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="tabular-nums">
+            Data as of {formatDateTime(overview.asOf)}
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={pending}
+            onClick={() =>
+              void reload({ year: overview.period.year, refresh: true })
+            }
+          >
+            <RefreshCwIcon data-icon="inline-start" />
+            Refresh
+          </Button>
+        </div>
+        <p className="text-pretty">
+          {formatDate(overview.period.from)} to {formatDate(overview.period.to)}
+          . Sources: GEMI business register (ODC-BY 1.0), KIMDIS and Diavgeia
+          open data. Payment amounts count only this company's share of each
+          decision; revoked decisions and cancelled contracts are listed but not
+          counted.
+        </p>
       </footer>
     </div>
   );
@@ -342,6 +373,7 @@ function PaymentsTable({
                   <span className="text-xs text-muted-foreground">
                     {[item.payer, item.typeLabel].filter(Boolean).join(" · ")}
                   </span>
+                  {item.revoked && <Badge variant="destructive">Revoked</Badge>}
                 </div>
               </TableCell>
               <TableCell className="text-right align-top tabular-nums">

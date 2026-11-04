@@ -31,6 +31,7 @@ import {
   summarizeOverview,
   type OverviewCache,
 } from "./overview";
+import { trackLookup } from "./cache";
 import { describeSearch, findCompanies } from "./search";
 import type { Sources } from "./sources";
 
@@ -59,7 +60,24 @@ export function createMitrooServer(options: ServerOptions): McpServer {
   const cache = options.cache ?? createOverviewCache();
   const server = new McpServer(
     { name: "mitroo", version: "0.1.0" },
-    { instructions: INSTRUCTIONS },
+    {
+      instructions: INSTRUCTIONS,
+      // The lists and the widget are the same for everyone and change only
+      // with a new release, so 2026-07-28 clients may keep them for an hour.
+      cacheHints: Object.fromEntries(
+        (
+          [
+            "tools/list",
+            "prompts/list",
+            "resources/list",
+            "resources/read",
+          ] as const
+        ).map((method) => [
+          method,
+          { ttlMs: 60 * 60_000, cacheScope: "public" },
+        ]),
+      ),
+    },
   );
 
   registerAppTool(
@@ -84,12 +102,18 @@ export function createMitrooServer(options: ServerOptions): McpServer {
           .int()
           .optional()
           .describe("A calendar year to cover instead of the last 12 months."),
+        refresh: z
+          .boolean()
+          .optional()
+          .describe(
+            "Fetch everything again instead of using cached answers, when the person wants the very latest.",
+          ),
       }),
       annotations: { readOnlyHint: true, openWorldHint: true },
       _meta: { ui: { resourceUri: WIDGET_URI } },
     },
     async (
-      { afm: afmInput, name, year },
+      { afm: afmInput, name, year, refresh = false },
       ctx,
     ): Promise<CallToolResult | InputRequiredResult> => {
       const now = today();
@@ -120,14 +144,17 @@ export function createMitrooServer(options: ServerOptions): McpServer {
 
       const period = overviewPeriod(year, now);
       const key = `${afm}:${period.from}:${period.to}`;
-      let overview = cache.get(key);
+      let overview = refresh ? undefined : cache.get(key);
       if (!overview) {
-        overview = await loadCompanyOverview(
-          scoped,
-          afm,
-          period,
-          progress(ctx, OVERVIEW_REGISTERS.length),
+        const { result, asOf } = await trackLookup(refresh, () =>
+          loadCompanyOverview(
+            scoped,
+            afm,
+            period,
+            progress(ctx, OVERVIEW_REGISTERS.length),
+          ),
         );
+        overview = { ...result, asOf: asOf.toISOString() };
         if (isComplete(overview)) cache.set(key, overview);
       }
       return forHost(server, ctx, {

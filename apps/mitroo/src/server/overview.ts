@@ -17,8 +17,13 @@ import {
 } from "../shared/overview";
 import type { Sources } from "./sources";
 
-/** Requests per register for one overview: up to 500 contracts and 1,000 decisions. */
-const MAX_PAGES = 10;
+/**
+ * Pages read per calendar quarter and register: up to 200 contracts and 400
+ * decisions a quarter.
+ */
+const MAX_PAGES_PER_QUARTER = 4;
+/** Quarters read at the same time from one register. */
+const PARALLEL_QUARTERS = 3;
 
 /** Diavgeia and KIMDIS publish nothing earlier than this. */
 export const FIRST_YEAR = 2010;
@@ -71,13 +76,37 @@ export function overviewPeriod(
 /** The registers an overview reads, in the order progress names them. */
 export const OVERVIEW_REGISTERS = ["GEMI", "KIMDIS", "Diavgeia"] as const;
 
+/**
+ * The calendar quarters covering a period, newest first. Registers are asked
+ * for whole quarters and the answers trimmed to the period here, so the same
+ * requests repeat from day to day and across periods, and the response cache
+ * keeps answering them. A quarter fits within Diavgeia's 181-day limit.
+ */
+export function quarters(
+  from: string,
+  to: string,
+): { from: string; to: string }[] {
+  const result: { from: string; to: string }[] = [];
+  let year = Number(from.slice(0, 4));
+  let quarter = Math.floor((Number(from.slice(5, 7)) - 1) / 3);
+  for (;;) {
+    const start = `${year}-${String(quarter * 3 + 1).padStart(2, "0")}-01`;
+    if (start > to) break;
+    const end = new Date(Date.UTC(year, quarter * 3 + 3, 0));
+    result.push({ from: start, to: isoDate(end) });
+    quarter = (quarter + 1) % 4;
+    if (quarter === 0) year++;
+  }
+  return result.reverse();
+}
+
 export async function loadCompanyOverview(
   sources: Sources,
   afm: string,
   period: OverviewPeriod,
   /** Called as each register finishes, for progress notifications. */
   onRead?: (register: (typeof OVERVIEW_REGISTERS)[number]) => void,
-): Promise<CompanyOverview> {
+): Promise<Omit<CompanyOverview, "asOf">> {
   const read = <T>(
     register: (typeof OVERVIEW_REGISTERS)[number],
     pending: Promise<T>,
@@ -164,12 +193,21 @@ async function loadContracts(
   afm: string,
   period: OverviewPeriod,
 ): Promise<{ data: ContractsData; name: string | null }> {
-  const list = await sources.kimdis.listContracts(
-    { vatNumber: afm, dateFrom: period.from, dateTo: period.to },
-    { maxPages: MAX_PAGES },
+  const lists = await inQuarters(period, (quarter) =>
+    sources.kimdis.listContracts(
+      { vatNumber: afm, dateFrom: quarter.from, dateTo: quarter.to },
+      { maxPages: MAX_PAGES_PER_QUARTER },
+    ),
   );
+  const contracts = unique(
+    lists.flatMap((list) => list.contracts),
+    (contract) => contract.referenceNumber,
+  ).filter((contract) =>
+    within(contract.submissionDate ?? contract.contractSignedDate, period),
+  );
+
   let name: string | null = null;
-  const items = list.contracts.map((contract) => {
+  const items = contracts.map((contract) => {
     const member =
       contract.contractingDataDetails?.contractingMembersDataList?.find(
         (entry) => entry.vatNumber === afm,
@@ -183,16 +221,20 @@ async function loadContracts(
       authority: contract.organization?.value ?? null,
       procedure: contract.procedureType?.value ?? null,
       amountWithoutVat: contract.totalCostWithoutVAT ?? null,
-      cancelled: contract.cancelled ?? false,
+      cancelled: Boolean(contract.cancelled || contract.revoked),
     };
   });
+  const complete = lists.every((list) => list.complete);
   const valueWithoutVat = items
     .filter((item) => !item.cancelled)
     .reduce((sum, item) => sum + (item.amountWithoutVat ?? 0), 0);
   return {
     data: {
-      total: list.total,
-      complete: list.complete,
+      // A cut-short quarter is only known by its count, partial quarters included.
+      total: complete
+        ? items.length
+        : lists.reduce((sum, list) => sum + list.total, 0),
+      complete,
       valueWithoutVat,
       items,
     },
@@ -205,19 +247,26 @@ async function loadPayments(
   afm: string,
   period: OverviewPeriod,
 ): Promise<{ data: PaymentsData; name: string | null }> {
-  const [list, labels] = await Promise.all([
-    sources.diavgeia.listByReceiver(
-      { receiverAfm: afm, from: period.from, to: period.to },
-      { maxPages: MAX_PAGES },
+  const [lists, labels] = await Promise.all([
+    inQuarters(period, (quarter) =>
+      sources.diavgeia.listByReceiver(
+        { receiverAfm: afm, ...quarter },
+        { maxPages: MAX_PAGES_PER_QUARTER },
+      ),
     ),
     // Without labels the widget shows the type codes, which is still usable.
     sources.decisionTypeLabels().catch(() => new Map<string, string>()),
   ]);
+  const decisions = unique(
+    lists.flatMap((list) => list.decisions),
+    (decision) => decision.ada,
+  ).filter((decision) => within(isoDate(new Date(decision.issueDate)), period));
+  const complete = lists.every((list) => list.complete);
 
   // Each body types the receiver's name itself, so keep the commonest spelling.
   const names = new Map<string, number>();
   const payers = new Map<string, PaymentsData["topPayers"][number]>();
-  const items: PaymentItem[] = list.decisions.map((decision) => {
+  const items: PaymentItem[] = decisions.map((decision) => {
     // A decision can pay several receivers; count only this company's share.
     const { names: spellings, amount } = diavgeiaReceiverShare(decision, afm);
     for (const spelling of spellings) {
@@ -225,8 +274,10 @@ async function loadPayments(
     }
     const payer = diavgeiaPayer(decision);
     const payerName = payer?.name ?? null;
+    const revoked =
+      decision.status === "REVOKED" || decision.status === "PENDING_REVOCATION";
 
-    if (decision.decisionTypeId === PAYMENT_TYPE_ID) {
+    if (decision.decisionTypeId === PAYMENT_TYPE_ID && !revoked) {
       const key = payer?.afm ?? payerName ?? decision.organizationId;
       const entry = payers.get(key) ?? {
         afm: payer?.afm ?? null,
@@ -246,6 +297,7 @@ async function loadPayments(
       typeId: decision.decisionTypeId,
       typeLabel: labels.get(decision.decisionTypeId) ?? decision.decisionTypeId,
       payer: payerName,
+      revoked,
       amount,
     };
   });
@@ -253,6 +305,7 @@ async function loadPayments(
 
   const types = new Map<string, PaymentsData["byType"][number]>();
   for (const item of items) {
+    if (item.revoked) continue;
     const entry = types.get(item.typeId) ?? {
       typeId: item.typeId,
       label: item.typeLabel,
@@ -266,9 +319,12 @@ async function loadPayments(
 
   return {
     data: {
-      total: list.total,
-      complete: list.complete,
+      total: complete
+        ? items.length
+        : lists.reduce((sum, list) => sum + list.total, 0),
+      complete,
       paid: types.get(PAYMENT_TYPE_ID)?.amount ?? 0,
+      revoked: items.filter((item) => item.revoked).length,
       byType: [...types.values()].sort((a, b) => b.count - a.count),
       topPayers: [...payers.values()]
         .sort((a, b) => b.amount - a.amount)
@@ -277,6 +333,39 @@ async function loadPayments(
     },
     name: [...names.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null,
   };
+}
+
+/** Runs `load` for each quarter of the period, a few at a time, newest first. */
+async function inQuarters<T>(
+  period: OverviewPeriod,
+  load: (quarter: { from: string; to: string }) => Promise<T>,
+): Promise<T[]> {
+  const pending = quarters(period.from, period.to);
+  const results: T[] = new Array(pending.length);
+  let next = 0;
+  await Promise.all(
+    Array.from(
+      { length: Math.min(PARALLEL_QUARTERS, pending.length) },
+      async () => {
+        while (next < pending.length) {
+          const index = next++;
+          results[index] = await load(pending[index]!);
+        }
+      },
+    ),
+  );
+  return results;
+}
+
+/** Drops repeats, in case a record sits on the boundary of two quarters. */
+function unique<T>(items: T[], key: (item: T) => string): T[] {
+  const seen = new Set<string>();
+  return items.filter((item) => !seen.has(key(item)) && seen.add(key(item)));
+}
+
+function within(date: string | null | undefined, period: OverviewPeriod) {
+  const day = date?.slice(0, 10);
+  return day !== undefined && day >= period.from && day <= period.to;
 }
 
 async function settle<T>(
@@ -307,6 +396,7 @@ export function summarizeOverview(overview: CompanyOverview): string {
     `${overview.name ?? "Unknown name"} (ΑΦΜ ${overview.afm}), ${
       period.year === null ? "last 12 months" : period.year
     }: ${period.from} to ${period.to}.`,
+    `Data as of ${athensTime(overview.asOf)} (Athens time); call again with refresh: true for the latest.`,
   ];
 
   if (register.status === "found") {
@@ -369,7 +459,11 @@ export function summarizeOverview(overview: CompanyOverview): string {
     lines.push(
       `Diavgeia decisions naming it as receiver: ${payments.total}${
         payments.complete ? "" : ` (only ${payments.items.length} read)`
-      }. Amounts count only this company's share of each decision.`,
+      }. Amounts count only this company's share of each decision${
+        payments.revoked
+          ? `; ${payments.revoked} revoked decisions are left out`
+          : ""
+      }.`,
       ...payments.byType.map(
         (type) =>
           // Awards and similar decisions carry no beneficiary amount.
@@ -398,6 +492,16 @@ const euroFormat = new Intl.NumberFormat("el-GR", {
   style: "currency",
   currency: "EUR",
 });
+
+const athensFormat = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Europe/Athens",
+});
+
+function athensTime(iso: string): string {
+  return athensFormat.format(new Date(iso));
+}
 
 function euros(amount: number): string {
   return euroFormat.format(amount);

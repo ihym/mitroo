@@ -18,3 +18,19 @@ export function formatDate(date: string): string {
   const value = new Date(`${date.slice(0, 10)}T00:00:00Z`);
   return Number.isNaN(value.getTime()) ? date : dates.format(value);
 }
+
+const dateTimes = new Intl.DateTimeFormat("el-GR", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "Europe/Athens",
+});
+
+/** Formats an ISO timestamp in Athens time, 04/11/2026, 15:05. */
+export function formatDateTime(iso: string): string {
+  const value = new Date(iso);
+  return Number.isNaN(value.getTime()) ? iso : dateTimes.format(value);
+}

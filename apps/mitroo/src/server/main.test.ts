@@ -26,6 +26,8 @@ describe.each([
         new StdioClientTransport({
           command: process.execPath,
           args: [tsx, main, "--stdio"],
+          // Keeps the test out of the person's real cache folder.
+          env: { PATH: process.env.PATH ?? "", MITROO_CACHE: "off" },
           stderr: "ignore",
         }),
       );

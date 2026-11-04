@@ -72,4 +72,14 @@ describe("createKimdisClient", () => {
     );
     expect(capped).toMatchObject({ total: 60, complete: false });
   });
+
+  it("refuses date ranges KIMDIS would silently cut", async () => {
+    const fetch = vi.fn(async () => Response.json(contracts));
+    const kimdis = createKimdisClient({ fetch });
+
+    await expect(
+      kimdis.searchContracts({ dateFrom: "2025-01-01", dateTo: "2025-12-31" }),
+    ).rejects.toThrow(/one quarter at a time/);
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });

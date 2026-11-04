@@ -1,8 +1,11 @@
 // Starts mitroo over stdio (for desktop clients that launch it themselves) or
-// over Streamable HTTP on localhost (for test hosts and tunnels).
+// over Streamable HTTP on localhost (for test hosts and tunnels), or manages
+// its response cache.
 //
-//   tsx src/server/main.ts           HTTP on http://127.0.0.1:3001/mcp
-//   tsx src/server/main.ts --stdio   stdio
+//   tsx src/server/main.ts               HTTP on http://127.0.0.1:3001/mcp
+//   tsx src/server/main.ts --stdio       stdio
+//   tsx src/server/main.ts cache path    print where the cache lives
+//   tsx src/server/main.ts cache clear   delete the cache
 
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -16,6 +19,7 @@ import {
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
+import { cacheDir, clearCache, createResponseCache } from "./cache";
 import { createOverviewCache } from "./overview";
 import { createMitrooServer } from "./server";
 import { createSources } from "./sources";
@@ -31,26 +35,53 @@ const env = z
   })
   .parse(process.env);
 
-const widgetFile = fileURLToPath(
-  new URL("../../dist/widget.html", import.meta.url),
-);
-const sources = createSources({ gemiApiKey: env.GEMI_API_KEY });
-const cache = createOverviewCache();
-const mcpServer = () =>
-  createMitrooServer({
-    sources,
-    cache,
-    widgetHtml: () =>
-      readFile(widgetFile, "utf8").catch(() => {
-        throw new Error("The widget is not built; run pnpm build first.");
-      }),
-  });
+const dir = cacheDir();
 
-// Both entries serve 2025 and 2026-07-28 clients from the same factory: stdio
-// builds one server per connection, HTTP one per request.
-if (process.argv.includes("--stdio")) {
-  serveStdio(mcpServer);
+if (process.argv[2] === "cache") {
+  runCacheCommand(process.argv[3]);
 } else {
+  start();
+}
+
+function runCacheCommand(action: string | undefined) {
+  if (action === "path") {
+    console.log(dir ?? "The cache is off (MITROO_CACHE=off).");
+  } else if (action === "clear") {
+    if (dir) clearCache(dir);
+    console.log(dir ? `Cleared the cache in ${dir}.` : "The cache is off.");
+  } else {
+    console.error("Usage: cache path | cache clear");
+    process.exitCode = 1;
+  }
+}
+
+function start() {
+  const widgetFile = fileURLToPath(
+    new URL("../../dist/widget.html", import.meta.url),
+  );
+  const responses = dir ? createResponseCache({ dir }) : null;
+  const sources = createSources({
+    gemiApiKey: env.GEMI_API_KEY,
+    fetch: responses?.wrap((url, init) => fetch(url, init)),
+  });
+  const overviews = createOverviewCache();
+  const mcpServer = () =>
+    createMitrooServer({
+      sources,
+      cache: overviews,
+      widgetHtml: () =>
+        readFile(widgetFile, "utf8").catch(() => {
+          throw new Error("The widget is not built; run pnpm build first.");
+        }),
+    });
+
+  // Both entries serve 2025 and 2026-07-28 clients from the same factory:
+  // stdio builds one server per connection, HTTP one per request.
+  if (process.argv.includes("--stdio")) {
+    serveStdio(mcpServer);
+    return;
+  }
+
   const validateHost = localhostHostValidation();
   const validateOrigin = localhostOriginValidation();
   const handle = toNodeHandler(createMcpHandler(mcpServer), {

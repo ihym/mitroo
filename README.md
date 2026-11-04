@@ -59,6 +59,7 @@ Look up a Greek company by tax ID (ΑΦΜ) or name: its GEMI registration, the p
 - `afm` (string, optional): The company's nine-digit Greek tax ID (ΑΦΜ), if known.
 - `name` (string, optional, at least 3 characters): Part of the company's name, when the tax ID is unknown.
 - `year` (integer, optional): A calendar year to cover instead of the last 12 months.
+- `refresh` (boolean, optional): Fetch everything again instead of using cached answers, when the person wants the very latest.
 
 Read-only. Shows the mitroo widget in hosts that support MCP Apps.
 
@@ -79,6 +80,20 @@ A short note on a Greek company's registration, public contracts and public paym
 - `company` (required): The company's tax ID (ΑΦΜ) or name.
 
 <!-- reference:end -->
+
+## Cache
+
+mitroo keeps the registers' answers in a local SQLite file, so repeat lookups
+are instant and the registers see fewer requests. Answers about recent weeks
+are checked hourly and older periods daily; every reply says how current its
+data is, and asking for the latest (`refresh`) skips the cache. Nothing leaves
+your machine, the file is readable only by you, and GEMI records are deleted
+within a week of last use.
+
+- It lives in `~/Library/Caches/mitroo` on macOS, `~/.cache/mitroo` on Linux
+  and `%LOCALAPPDATA%\mitroo\Cache` on Windows; `MITROO_CACHE_DIR` moves it.
+- `MITROO_CACHE=off` turns it off, `pnpm --filter mitroo cache:clear`
+  empties it, and `pnpm --filter mitroo cache:path` prints where it is.
 
 ## Data and licences
 

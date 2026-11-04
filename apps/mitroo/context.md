@@ -55,9 +55,12 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
 
 ## Company overview
 
-- The period is the 12 months up to today, or one calendar year. Each
-  register is read up to 10 pages (500 KIMDIS contracts, 1,000 Diavgeia
-  decisions); `complete: false` and the text say when that cut a list short.
+- The period is the 12 months up to today, or one calendar year, read as
+  calendar quarters (see Caching). Each quarter is read up to 4 pages per
+  register (200 contracts, 400 decisions), three quarters at a time;
+  `complete: false` and the text say when that cut a list short.
+- Revoked Diavgeia decisions and cancelled or revoked KIMDIS contracts are
+  listed with a badge but left out of every total.
 - "Paid" counts only finalised payments (Diavgeia type Β.2.2). A commitment
   (Β.1.3) or an expense approval (Β.2.1) usually precedes the same payment, so
   adding them up would count the money twice; they are listed per type
@@ -70,7 +73,44 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
   spelling public bodies used, since each body types it by hand.
 - Without `GEMI_API_KEY` the register section reports `no-key` and
   `find_company` searches KIMDIS contractors instead, which misses companies
-  that never signed a public contract.
+  without a public contract in roughly the last six months (KIMDIS cuts
+  undated searches; see the sources context).
+
+## Caching
+
+Two layers, both safe to lose:
+
+- **Register responses, in SQLite** (`cache.ts`), on by default because a
+  stdio server restarts with every client session. It wraps `fetch` under
+  the source clients, keyed by method, URL and body, never headers, which
+  carry the GEMI key. Only 200s and 404s ("none found") are stored.
+- **Assembled overviews, in memory** for 10 minutes, skipped on `refresh`.
+
+The strategy, in order of how much it saves:
+
+1. **Stable requests.** Overviews ask each register for whole calendar
+   quarters and trim to the period locally (`quarters` in `overview.ts`), so
+   the same requests recur from day to day and across periods. Never build a
+   request from today's date when an aligned one would do.
+2. **Freshness by age** (`cachePolicy`). A quarter that ended over 30 days ago
+   is settled: fresh for a day, then servable for 30 days. Anything recent is
+   fresh for an hour and servable for a day. GEMI records: a day and a week.
+   Code lists: 30 days and a year. Old records do change (a 2025 Diavgeia
+   decision revoked, 2024 KIMDIS contracts amended in 2026, checked 4
+   November 2026), so settled data is still checked daily.
+3. **Stale while revalidate.** Past "fresh" but within "servable", the cached
+   answer goes back at once and one background request per key refreshes it
+   for next time, without the caller's abort signal.
+4. **Stale if error.** On `refresh`, a 429, a 5xx or a network failure falls
+   back to the servable copy; a cancelled call stays cancelled.
+5. **Visible age.** `trackLookup` records when the oldest answer a lookup used
+   was fetched; overviews carry it as `asOf` and say it in the text.
+
+Upkeep: rows past "servable" are deleted at startup (at most daily), bodies
+beyond 250 MB are evicted least recently used, and the file is `0600` in a
+`0700` folder. Bump `SCHEMA_VERSION` when the table changes; an older file is
+emptied. Never log cached URLs or bodies. `cacheHints` separately tell
+2026-07-28 clients they may keep tool and prompt lists for an hour.
 
 ## Running it
 

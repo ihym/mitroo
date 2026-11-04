@@ -40,7 +40,13 @@ before spending a request on it.
 - A search with no matches answers 404 with a "No … found" message; the client
   turns that into an empty page and still throws on any other 404.
 - Results come newest submission first, and `dateFrom`/`dateTo` filter them
-  (checked 4 November 2026). `contractorName` accepts at most 30 characters.
+  by submission date. `contractorName` accepts at most 30 characters.
+- A range longer than about six months, or none at all, silently comes back
+  cut to its most recent part: all of 2026 returned 158 contracts for a
+  contractor with 198 in January–June alone, and twelve months without dates
+  only reached back to mid-May (checked 4 November 2026). The client refuses
+  ranges over `KIMDIS_MAX_RANGE_DAYS`; search quarter by quarter. A name
+  search without dates therefore only sees recent contracts.
 - Only contract search is wrapped so far. The same API also searches requests,
   notices, awards and payment orders.
 

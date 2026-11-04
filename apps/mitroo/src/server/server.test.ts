@@ -26,6 +26,7 @@ function decision(
   type: string,
   issued: string,
   shares: [typeof PAYER, number][],
+  status = "PUBLISHED",
 ) {
   return {
     ada,
@@ -33,6 +34,7 @@ function decision(
     issueDate: Date.parse(`${issued}T00:00:00Z`),
     organizationId: "99206913",
     decisionTypeId: type,
+    status,
     extraFieldValues: {
       org: PAYER,
       sponsor: shares.map(([party, amount]) => ({
@@ -52,11 +54,16 @@ const DECISIONS = [
     [OTHER, 50],
   ]),
   decision("ΑΔΑ-2", "Β.2.1", "2026-09-01", [[COMPANY, 30]]),
+  // Withdrawn by its body: listed, but in no total.
+  decision("ΑΔΑ-3", "Β.2.2", "2026-08-15", [[COMPANY, 1000]], "REVOKED"),
+  // Before the last 12 months, though inside a quarter that is read.
+  decision("ΑΔΑ-4", "Β.2.2", "2025-10-10", [[COMPANY, 7]]),
 ];
 
 const CONTRACT = {
   referenceNumber: "26SYMV000000001",
   title: "Προμήθεια υπολογιστών",
+  submissionDate: "2026-10-02T10:00:00",
   contractSignedDate: "2026-10-01",
   cancelled: false,
   organization: { key: "1", value: "ΔΟΚΙΜΑΣΤΙΚΟΣ ΦΟΡΕΑΣ" },
@@ -73,15 +80,19 @@ const CONTRACT = {
 /** Requests the fake registers have answered, by host. */
 const requests = new Map<string, number>();
 
-/** Answers like KIMDIS and Diavgeia, with data only in October 2026. */
+/** Answers like KIMDIS and Diavgeia, filtering by the dates asked for. */
 async function fakeFetch(url: string, init?: RequestInit): Promise<Response> {
   const { hostname, pathname, searchParams } = new URL(url);
   requests.set(hostname, (requests.get(hostname) ?? 0) + 1);
   if (hostname === "cerpp.eprocurement.gov.gr") {
     const criteria = JSON.parse(String(init?.body)) as Record<string, string>;
+    const day = CONTRACT.submissionDate.slice(0, 10);
     // Any name search returns the joint contract; the server filters partners.
     const match =
-      criteria.vatNumber === AFM || criteria.contractorName !== undefined;
+      (criteria.vatNumber === AFM &&
+        (!criteria.dateFrom || criteria.dateFrom <= day) &&
+        (!criteria.dateTo || day <= criteria.dateTo)) ||
+      criteria.contractorName !== undefined;
     if (!match) {
       return Response.json(
         { message: "No contracts found for the given criteria", status: 404 },
@@ -106,8 +117,12 @@ async function fakeFetch(url: string, init?: RequestInit): Promise<Response> {
     });
   }
   const q = searchParams.get("q") ?? "";
-  const inWindow = q.includes("DT(2026-05-05T00:00:00)");
-  const decisions = inWindow ? DECISIONS : [];
+  const [, from = "", to = ""] =
+    /DT\((\d{4}-\d{2}-\d{2})T.* TO DT\((\d{4}-\d{2}-\d{2})T/.exec(q) ?? [];
+  const decisions = DECISIONS.filter((entry) => {
+    const day = new Date(entry.issueDate).toISOString().slice(0, 10);
+    return from <= day && day <= to;
+  });
   return Response.json({
     info: {
       query: q,
@@ -221,11 +236,22 @@ describe("mitroo MCP server", () => {
       contracts: { status: "ok", total: 1, valueWithoutVat: 1200 },
       payments: {
         status: "ok",
-        total: 2,
+        total: 3,
         paid: 100,
+        revoked: 1,
         topPayers: [{ afm: PAYER.afm, amount: 100, count: 1 }],
       },
     });
+    expect(overview.payments).toMatchObject({
+      items: [
+        { ada: "ΑΔΑ-1" },
+        { ada: "ΑΔΑ-2" },
+        { ada: "ΑΔΑ-3", revoked: true },
+      ],
+    });
+    expect(Date.parse(overview.asOf)).not.toBeNaN();
+    expect(text(result)).toMatch(/Data as of .* \(Athens time\)/);
+    expect(text(result)).toContain("1 revoked decisions are left out");
     expect(text(result)).toContain("no GEMI API key");
     expect(text(result)).toContain("ΟΡΙΣΤΙΚΟΠΟΙΗΣΗ ΠΛΗΡΩΜΗΣ (Β.2.2): 1");
   });
@@ -252,6 +278,21 @@ describe("mitroo MCP server", () => {
     );
 
     expect(steps.sort()).toEqual(["Diavgeia read", "GEMI read", "KIMDIS read"]);
+  });
+
+  it("fetches everything again when asked to refresh", async () => {
+    const client = await connect();
+    const lookup = (refresh: boolean) =>
+      client.callTool({
+        name: "company_overview",
+        arguments: { afm: AFM, refresh },
+      });
+
+    await lookup(false);
+    const before = requests.get("diavgeia.gov.gr") ?? 0;
+    await lookup(true);
+
+    expect(requests.get("diavgeia.gov.gr")).toBeGreaterThan(before);
   });
 
   it("serves a repeat lookup from the cache", async () => {

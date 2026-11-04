@@ -16,6 +16,7 @@ export const diavgeiaDecisionSchema = z.object({
   issueDate: z.number(),
   organizationId: z.string(),
   decisionTypeId: z.string(),
+  /** PUBLISHED, or REVOKED (and PENDING_REVOCATION) when a body withdrew it. */
   status: z.string().nullish(),
   url: z.string().nullish(),
   documentUrl: z.string().nullish(),
