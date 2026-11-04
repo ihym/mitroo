@@ -71,6 +71,20 @@ Find Greek companies by name and return their tax IDs (ΑΦΜ), to pass to compa
 
 Read-only. Shows the mitroo widget in hosts that support MCP Apps.
 
+#### `open_tenders`
+
+Find calls for tender from Greek public bodies (KIMDIS) that still accept offers, closing soonest first. Give a word from the title in Greek (a stem such as καθαρισμ matches the most), CPV codes, or both; optionally a region and a value range.
+
+- `keywords` (string, optional, at least 3 characters): A word, stem or phrase from the tender title, in Greek; case and accents are ignored.
+- `cpv` (array, optional): CPV codes, such as 90910000-9 for cleaning services.
+- `region` (string, optional): A region (Κρήτη), a prefecture or town (Χανιά), or a NUTS code prefix (EL43).
+- `closingWithinDays` (integer, optional): Only tenders closing within this many days; 30 by default.
+- `minValue` (number, optional): The smallest estimated value before VAT, in euros.
+- `maxValue` (number, optional): The largest estimated value before VAT, in euros.
+- `refresh` (boolean, optional): Fetch again instead of using cached answers.
+
+Read-only. Shows the mitroo widget in hosts that support MCP Apps.
+
 ### Prompts
 
 #### `due_diligence`

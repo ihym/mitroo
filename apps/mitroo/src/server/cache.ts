@@ -324,6 +324,8 @@ export function cachePolicy(
     );
   }
   if (hostname === "cerpp.eprocurement.gov.gr") {
+    // Open tenders are about the days ahead, so always recent.
+    if (pathname.endsWith("/notice")) return { fresh: HOUR, stale: DAY };
     if (!pathname.endsWith("/contract")) return null;
     return byPeriod(parseJson(body)?.dateTo);
   }

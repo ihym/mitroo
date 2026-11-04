@@ -19,8 +19,10 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
 
 - Every tool points at the one `ui://mitroo/widget.html` resource. The widget
   picks its view from `structuredContent.view`: `company` for
-  `company_overview`, `search` for `find_company`, whose results open an
-  overview in place with a way back.
+  `company_overview`, `search` for `find_company` (whose results open an
+  overview in place with a way back), and `tenders` for `open_tenders`.
+  Shared pieces (empty states, paging, the data-age line) live in
+  `src/widget/parts.tsx`.
 - `structuredContent` is for the widget only; hosts keep it out of the
   model's context. Whatever the model needs to answer goes in the text
   `content`, which is also all a host without MCP Apps shows. A host known to
@@ -122,6 +124,19 @@ beyond 250 MB are evicted least recently used, and the file is `0600` in a
 `0700` folder. Bump `SCHEMA_VERSION` when the table changes; an older file is
 emptied. Never log cached URLs or bodies. `cacheHints` separately tell
 2026-07-28 clients they may keep tool and prompt lists for an hour.
+
+## Open tenders
+
+- `open_tenders` reads KIMDIS notices whose offer deadline falls in the next
+  days (30 by default, 90 at most, since KIMDIS cuts longer ranges). It needs
+  a title word or CPV codes: an unfiltered month is thousands of notices.
+- The deadline bounds are whole Athens days, so the request repeats all day
+  and the cache answers it; notices already closed are dropped locally, as
+  are cancelled and revoked ones.
+- Deadlines arrive as Athens wall-clock time without an offset; `athensToIso`
+  turns them into real instants, summer and winter.
+- Regions are filtered locally: a NUTS code prefix (EL43), one of the 13
+  regions by name (Κρήτη maps to EL43), or part of a prefecture or town.
 
 ## Running it
 

@@ -9,14 +9,17 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { CompanyOverview } from "@/shared/overview";
 import type { CompanySearch } from "@/shared/search";
+import type { TenderSearch } from "@/shared/tenders";
 import { CompanyView } from "./company-view";
 import { SearchView } from "./search-view";
+import { TendersView } from "./tenders-view";
 
 type View =
   | { kind: "waiting"; label?: string }
   | { kind: "search"; search: CompanySearch }
   /** `back` is the search the company was opened from. */
   | { kind: "company"; overview: CompanyOverview; back?: CompanySearch }
+  | { kind: "tenders"; search: TenderSearch }
   | { kind: "error"; message: string };
 
 export function Widget() {
@@ -30,6 +33,11 @@ export function Widget() {
           setView({ kind: "waiting", label: `Looking up ΑΦΜ ${args.afm}…` });
         } else if (typeof args?.name === "string") {
           setView({ kind: "waiting", label: `Searching for “${args.name}”…` });
+        } else if (typeof args?.keywords === "string") {
+          setView({
+            kind: "waiting",
+            label: `Looking for open tenders: “${args.keywords}”…`,
+          });
         }
       };
       app.ontoolinputpartial = (params) => showInput(params.arguments);
@@ -79,6 +87,12 @@ export function Widget() {
           search={view.search}
           onOpen={(afm) => void openCompany(afm, view.search)}
         />
+      ) : view.kind === "tenders" && app ? (
+        <TendersView
+          app={app}
+          search={view.search}
+          onResult={(result) => setView(viewOf(result))}
+        />
       ) : view.kind === "company" && app ? (
         <CompanyView
           app={app}
@@ -98,12 +112,15 @@ export function Widget() {
 
 function viewOf(result: CallToolResult, back?: CompanySearch): View {
   const data = result.structuredContent as
-    CompanyOverview | CompanySearch | undefined;
+    CompanyOverview | CompanySearch | TenderSearch | undefined;
   if (!result.isError && data?.view === "company") {
     return { kind: "company", overview: data, back };
   }
   if (!result.isError && data?.view === "search") {
     return { kind: "search", search: data };
+  }
+  if (!result.isError && data?.view === "tenders") {
+    return { kind: "tenders", search: data };
   }
   const text = result.content?.find((block) => block.type === "text");
   return {

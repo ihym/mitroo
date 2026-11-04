@@ -21,6 +21,7 @@ import { normalizeAfm } from "@mitroo/sources/afm";
 import { z } from "zod";
 import type { CompanyOverview } from "../shared/overview";
 import type { CompanySearch } from "../shared/search";
+import type { TenderSearch } from "../shared/tenders";
 import { WIDGET_URI } from "../shared/widget";
 import {
   createOverviewCache,
@@ -32,6 +33,7 @@ import {
 } from "./overview";
 import { trackLookup } from "./cache";
 import { describeSearch, findCompanies } from "./search";
+import { describeTenders, findOpenTenders, MAX_CLOSING_DAYS } from "./tenders";
 import type { Sources } from "./sources";
 
 const INSTRUCTIONS = `mitroo answers questions about Greek companies from public registers: GEMI (the business register), KIMDIS (public contracts) and Diavgeia (decisions and payments of public bodies).
@@ -194,6 +196,83 @@ export function createMitrooServer(options: ServerOptions): McpServer {
           await findCompanies(sources.withSignal(ctx.mcpReq.signal), name),
         ),
       ),
+  );
+
+  registerAppTool(
+    server,
+    "open_tenders",
+    {
+      title: "Open tenders",
+      description:
+        "Find calls for tender from Greek public bodies (KIMDIS) that still accept offers, closing soonest first. Give a word from the title in Greek (a stem such as καθαρισμ matches the most), CPV codes, or both; optionally a region and a value range.",
+      inputSchema: z.object({
+        keywords: z
+          .string()
+          .min(3)
+          .optional()
+          .describe(
+            "A word, stem or phrase from the tender title, in Greek; case and accents are ignored.",
+          ),
+        cpv: z
+          .array(z.string().regex(/^\d{8}(-\d)?$/))
+          .max(10)
+          .optional()
+          .describe("CPV codes, such as 90910000-9 for cleaning services."),
+        region: z
+          .string()
+          .optional()
+          .describe(
+            "A region (Κρήτη), a prefecture or town (Χανιά), or a NUTS code prefix (EL43).",
+          ),
+        closingWithinDays: z
+          .number()
+          .int()
+          .min(1)
+          .max(MAX_CLOSING_DAYS)
+          .optional()
+          .describe(
+            "Only tenders closing within this many days; 30 by default.",
+          ),
+        minValue: z
+          .number()
+          .nonnegative()
+          .optional()
+          .describe("The smallest estimated value before VAT, in euros."),
+        maxValue: z
+          .number()
+          .nonnegative()
+          .optional()
+          .describe("The largest estimated value before VAT, in euros."),
+        refresh: z
+          .boolean()
+          .optional()
+          .describe("Fetch again instead of using cached answers."),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: true },
+      _meta: { ui: { resourceUri: WIDGET_URI } },
+    },
+    async (
+      { refresh = false, closingWithinDays = 30, ...filters },
+      ctx,
+    ): Promise<CallToolResult> => {
+      if (!filters.keywords && !filters.cpv?.length) {
+        return failure(
+          "Give a word from the title or CPV codes: KIMDIS lists thousands of open tenders a month.",
+        );
+      }
+      const { result, asOf } = await trackLookup(refresh, () =>
+        findOpenTenders(
+          sources.withSignal(ctx.mcpReq.signal),
+          { ...filters, closingWithinDays },
+          today(),
+        ),
+      );
+      const search: TenderSearch = { ...result, asOf: asOf.toISOString() };
+      return forHost(server, ctx, {
+        content: [{ type: "text", text: describeTenders(search) }],
+        structuredContent: { ...search },
+      });
+    },
   );
 
   server.registerPrompt(

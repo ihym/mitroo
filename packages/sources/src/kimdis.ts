@@ -39,18 +39,54 @@ export const kimdisContractSchema = z.object({
     .nullish(),
 });
 
-const contractPageSchema = z.object({
-  content: z.array(kimdisContractSchema),
-  totalElements: z.number(),
-  totalPages: z.number(),
-  /** Zero-based page number. */
-  number: z.number(),
-  size: z.number(),
-  last: z.boolean(),
+/** A tender notice (πρόσκληση, προκήρυξη, διακήρυξη) inviting offers. */
+export const kimdisNoticeSchema = z.object({
+  referenceNumber: z.string(),
+  title: z.string().nullish(),
+  submissionDate: z.string().nullish(),
+  /** The deadline for offers, in Greek local time without an offset. */
+  finalSubmissionDate: z.string().nullish(),
+  organization: codeSchema.nullish(),
+  organizationVatNumber: z.string().nullish(),
+  noticeType: codeSchema.nullish(),
+  typeOfProcedure: codeSchema.nullish(),
+  contractType: codeSchema.nullish(),
+  totalCostWithoutVAT: z.number().nullish(),
+  totalCostWithVAT: z.number().nullish(),
+  /** NUTS region, such as EL434 Χανιά. */
+  nutsCode: codeSchema.nullish(),
+  nutsCity: z.string().nullish(),
+  cancelled: z.boolean().nullish(),
+  revoked: z.boolean().nullish(),
+  objectDetails: z
+    .array(
+      z.object({
+        shortDescription: z.string().nullish(),
+        cpvs: z.array(codeSchema).nullish(),
+      }),
+    )
+    .nullish(),
 });
+
+function pageSchema<T extends z.ZodType>(item: T) {
+  return z.object({
+    content: z.array(item),
+    totalElements: z.number(),
+    totalPages: z.number(),
+    /** Zero-based page number. */
+    number: z.number(),
+    size: z.number(),
+    last: z.boolean(),
+  });
+}
+
+const contractPageSchema = pageSchema(kimdisContractSchema);
+const noticePageSchema = pageSchema(kimdisNoticeSchema);
 
 export type KimdisContract = z.infer<typeof kimdisContractSchema>;
 export type KimdisContractPage = z.infer<typeof contractPageSchema>;
+export type KimdisNotice = z.infer<typeof kimdisNoticeSchema>;
+export type KimdisNoticePage = z.infer<typeof noticePageSchema>;
 
 /** A subset of the API's ContractSearchCriteria. Dates are YYYY-MM-DD. */
 export interface KimdisContractSearch {
@@ -68,6 +104,24 @@ export interface KimdisContractSearch {
 }
 
 /**
+ * A subset of NoticeSearchCriteria. `dateFrom`/`dateTo` are YYYY-MM-DD;
+ * the deadline bounds are "YYYY-MM-DD HH:mm", the only form KIMDIS accepts.
+ */
+export interface KimdisNoticeSearch {
+  /** Part of the title, which KIMDIS keeps in Greek. */
+  title?: string;
+  organizations?: readonly string[];
+  cpvItems?: readonly string[];
+  dateFrom?: string;
+  dateTo?: string;
+  finalDateFrom?: string;
+  finalDateTo?: string;
+  totalCostFrom?: number;
+  totalCostTo?: number;
+  referenceNumber?: string;
+}
+
+/**
  * The longest date range searched in one go. KIMDIS answers longer ranges with
  * only their most recent part and no warning, so callers ask by quarter.
  */
@@ -75,7 +129,8 @@ export const KIMDIS_MAX_RANGE_DAYS = 92;
 
 function spanDays(from?: string, to?: string): number {
   if (!from || !to) return 0;
-  return (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
+  const day = (value: string) => Date.parse(value.slice(0, 10));
+  return (day(to) - day(from)) / 86_400_000 + 1;
 }
 
 export interface KimdisClientOptions extends TransportOptions {
@@ -90,20 +145,31 @@ export interface KimdisContractList {
   complete: boolean;
 }
 
+export interface KimdisNoticeList {
+  notices: KimdisNotice[];
+  total: number;
+  complete: boolean;
+}
+
 export function createKimdisClient(options: KimdisClientOptions = {}) {
   const baseUrl = options.baseUrl ?? KIMDIS_BASE_URL;
 
-  /** One page of 50 contracts, newest submission first; the size is fixed. */
-  async function searchContracts(
-    search: KimdisContractSearch,
-    page = 0,
-  ): Promise<KimdisContractPage> {
-    if (spanDays(search.dateFrom, search.dateTo) > KIMDIS_MAX_RANGE_DAYS) {
+  async function searchPage<T extends z.ZodType>(
+    path: string,
+    criteria: object,
+    page: number,
+    schema: ReturnType<typeof pageSchema<T>>,
+  ): Promise<z.infer<ReturnType<typeof pageSchema<T>>>> {
+    const ranges = criteria as Record<string, string | undefined>;
+    if (
+      spanDays(ranges.dateFrom, ranges.dateTo) > KIMDIS_MAX_RANGE_DAYS ||
+      spanDays(ranges.finalDateFrom, ranges.finalDateTo) > KIMDIS_MAX_RANGE_DAYS
+    ) {
       throw new RangeError(
         "KIMDIS silently cuts long date ranges; search one quarter at a time",
       );
     }
-    const url = `${baseUrl}/contract?page=${page}`;
+    const url = `${baseUrl}/${path}?page=${page}`;
     const response = await send(
       url,
       {
@@ -112,59 +178,110 @@ export function createKimdisClient(options: KimdisClientOptions = {}) {
           "content-type": "application/json",
           accept: "application/json",
         },
-        body: JSON.stringify(search),
+        body: JSON.stringify(criteria),
       },
       options,
     );
     if (response.status === 404) {
-      return emptyPageOr404(url, response, page);
+      await emptyOr404(url, response);
+      return {
+        content: [],
+        totalElements: 0,
+        totalPages: 0,
+        number: page,
+        size: 50,
+        last: true,
+      };
     }
-    return contractPageSchema.parse(await readJson(SOURCE, url, response));
+    return schema.parse(await readJson(SOURCE, url, response));
+  }
+
+  /** Reads pages one after another, up to `maxPages` of 50. */
+  async function listPages<T>(
+    search: (page: number) => Promise<{
+      content: T[];
+      totalElements: number;
+      last: boolean;
+    }>,
+    maxPages: number,
+  ): Promise<{ items: T[]; total: number; complete: boolean }> {
+    const items: T[] = [];
+    let total = 0;
+    for (let page = 0; page < maxPages; page++) {
+      const result = await search(page);
+      items.push(...result.content);
+      total = result.totalElements;
+      if (result.last) return { items, total, complete: true };
+    }
+    return { items, total, complete: false };
+  }
+
+  /** One page of 50 contracts, newest submission first; the size is fixed. */
+  function searchContracts(
+    search: KimdisContractSearch,
+    page = 0,
+  ): Promise<KimdisContractPage> {
+    return searchPage("contract", search, page, contractPageSchema);
+  }
+
+  /** One page of 50 tender notices, newest submission first. */
+  function searchNotices(
+    search: KimdisNoticeSearch,
+    page = 0,
+  ): Promise<KimdisNoticePage> {
+    return searchPage("notice", search, page, noticePageSchema);
   }
 
   return {
     searchContracts,
+    searchNotices,
 
-    /** Reads pages one after another, up to `maxPages` of 50. */
     async listContracts(
       search: KimdisContractSearch,
       { maxPages = 10 }: { maxPages?: number } = {},
     ): Promise<KimdisContractList> {
-      const contracts: KimdisContract[] = [];
-      let total = 0;
-      for (let page = 0; page < maxPages; page++) {
-        const result = await searchContracts(search, page);
-        contracts.push(...result.content);
-        total = result.totalElements;
-        if (result.last) return { contracts, total, complete: true };
-      }
-      return { contracts, total, complete: false };
+      const { items, ...rest } = await listPages(
+        (page) => searchContracts(search, page),
+        maxPages,
+      );
+      return { contracts: items, ...rest };
+    },
+
+    async listNotices(
+      search: KimdisNoticeSearch,
+      { maxPages = 4 }: { maxPages?: number } = {},
+    ): Promise<KimdisNoticeList> {
+      const { items, ...rest } = await listPages(
+        (page) => searchNotices(search, page),
+        maxPages,
+      );
+      return { notices: items, ...rest };
     },
   };
 }
 
 export type KimdisClient = ReturnType<typeof createKimdisClient>;
 
+/** The PDF KIMDIS keeps for a notice, contract or other act. */
+export function kimdisAttachmentUrl(referenceNumber: string): string {
+  const kind = /\d{2}(REQ|PROC|AWRD|SYMV|PAY)\d+/.exec(referenceNumber)?.[1];
+  const path = {
+    REQ: "request",
+    PROC: "notice",
+    AWRD: "auction",
+    SYMV: "contract",
+    PAY: "payment",
+  }[kind ?? "SYMV"];
+  return `${KIMDIS_BASE_URL}/${path}/attachment/${encodeURIComponent(referenceNumber)}`;
+}
+
 // KIMDIS answers a search with no matches with 404 and a "No contracts found"
 // message. Any other 404 is a real error.
-async function emptyPageOr404(
-  url: string,
-  response: Response,
-  page: number,
-): Promise<KimdisContractPage> {
+async function emptyOr404(url: string, response: Response): Promise<void> {
   const body = await response.text();
   const message = z.object({ message: z.string() }).safeParse(safeJson(body))
     .data?.message;
-  if (message && /^No .* found/.test(message)) {
-    return {
-      content: [],
-      totalElements: 0,
-      totalPages: 0,
-      number: page,
-      size: 50,
-      last: true,
-    };
-  }
+  if (message && /^No .* found/.test(message)) return;
   throw new SourceHttpError(SOURCE, 404, url, body.slice(0, 500));
 }
 

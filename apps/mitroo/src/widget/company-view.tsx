@@ -1,6 +1,6 @@
 import type { App } from "@modelcontextprotocol/ext-apps";
 import type { CallToolResult } from "@modelcontextprotocol/client";
-import { ArrowLeftIcon, RefreshCwIcon } from "lucide-react";
+import { ArrowLeftIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -12,12 +12,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@/components/ui/empty";
 import {
   Select,
   SelectContent,
@@ -46,9 +40,9 @@ import {
   type RegisterSection,
   type Section,
 } from "@/shared/overview";
-import { formatDate, formatDateTime, formatEuros } from "./format";
+import { formatDate, formatEuros } from "./format";
+import { DataAge, MoreRows, NothingFound, PAGE } from "./parts";
 
-const PAGE = 10;
 const RECENT = "recent";
 
 interface CompanyViewProps {
@@ -184,22 +178,13 @@ export function CompanyView({
       </Tabs>
 
       <footer className="flex flex-col gap-2 text-xs text-muted-foreground">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="tabular-nums">
-            Data as of {formatDateTime(overview.asOf)}
-          </span>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={pending}
-            onClick={() =>
-              void reload({ year: overview.period.year, refresh: true })
-            }
-          >
-            <RefreshCwIcon data-icon="inline-start" />
-            Refresh
-          </Button>
-        </div>
+        <DataAge
+          asOf={overview.asOf}
+          pending={pending}
+          onRefresh={() =>
+            void reload({ year: overview.period.year, refresh: true })
+          }
+        />
         <p className="text-pretty">
           {formatDate(overview.period.from)} to {formatDate(overview.period.to)}
           . Sources: GEMI business register (ODC-BY 1.0), KIMDIS and Diavgeia
@@ -465,34 +450,6 @@ function ContractsTable({
   );
 }
 
-function MoreRows({
-  shown,
-  read,
-  total,
-  onMore,
-}: {
-  shown: number;
-  read: number;
-  total: number;
-  onMore: () => void;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-      <span className="tabular-nums">
-        {Math.min(shown, read).toLocaleString("el-GR")} of{" "}
-        {total.toLocaleString("el-GR")}
-        {read < total &&
-          ` (the latest ${read.toLocaleString("el-GR")} were read)`}
-      </span>
-      {shown < read && (
-        <Button variant="outline" size="sm" onClick={onMore}>
-          Show more
-        </Button>
-      )}
-    </div>
-  );
-}
-
 function RegisterDetails({ register }: { register: RegisterSection }) {
   if (register.status === "no-key") {
     return (
@@ -597,22 +554,5 @@ function RegisterDetails({ register }: { register: RegisterSection }) {
         </Table>
       )}
     </div>
-  );
-}
-
-function NothingFound({
-  title,
-  description,
-}: {
-  title: string;
-  description: string;
-}) {
-  return (
-    <Empty>
-      <EmptyHeader>
-        <EmptyTitle>{title}</EmptyTitle>
-        <EmptyDescription>{description}</EmptyDescription>
-      </EmptyHeader>
-    </Empty>
   );
 }

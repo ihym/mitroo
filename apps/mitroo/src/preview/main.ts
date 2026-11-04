@@ -171,21 +171,46 @@ async function show(
   );
 }
 
+/** Arguments to start from for each tool; any tool the server lists works. */
+const EXAMPLES: Record<string, Record<string, unknown>> = {
+  company_overview: { afm: "800863970" },
+  find_company: { name: "ΕΣΩΤΕΡΙΚΟΙ ΕΛΕΓΚΤΕΣ" },
+  open_tenders: { keywords: "καθαρισμ", region: "Κρήτη" },
+};
+
+const toolSelect = form.querySelector<HTMLSelectElement>("[name=tool]")!;
+const argsInput = form.querySelector<HTMLInputElement>("[name=args]")!;
+
+function fillExample() {
+  argsInput.value = JSON.stringify(EXAMPLES[toolSelect.value] ?? {});
+}
+
+void connect()
+  .then((mcp) => mcp.listTools())
+  .then(({ tools }) => {
+    toolSelect.append(...tools.map((tool) => new Option(tool.name, tool.name)));
+    fillExample();
+  })
+  .catch((error: unknown) => {
+    model.textContent = `Could not reach ${serverUrl}: ${String(error)}`;
+  });
+toolSelect.addEventListener("change", fillExample);
+
 form.addEventListener("submit", (event) => {
   event.preventDefault();
   const data = new FormData(form);
-  const tool = String(data.get("tool"));
-  const query = String(data.get("query"));
-  const year = String(data.get("year") ?? "");
-  // A tax ID goes in as afm; anything else is a name to resolve.
-  const company = /^\d+$/.test(query) ? { afm: query } : { name: query };
-  const args =
-    tool === "find_company"
-      ? { name: query }
-      : { ...company, ...(year ? { year: Number(year) } : {}) };
-  void show(tool, args, data.get("theme") === "dark" ? "dark" : "light").catch(
-    (error: unknown) => {
-      model.textContent = String(error);
-    },
-  );
+  let args: Record<string, unknown>;
+  try {
+    args = JSON.parse(String(data.get("args"))) as Record<string, unknown>;
+  } catch {
+    model.textContent = "The arguments are not valid JSON.";
+    return;
+  }
+  void show(
+    String(data.get("tool")),
+    args,
+    data.get("theme") === "dark" ? "dark" : "light",
+  ).catch((error: unknown) => {
+    model.textContent = String(error);
+  });
 });

@@ -47,8 +47,11 @@ before spending a request on it.
   only reached back to mid-May (checked 4 November 2026). The client refuses
   ranges over `KIMDIS_MAX_RANGE_DAYS`; search quarter by quarter. A name
   search without dates therefore only sees recent contracts.
-- Only contract search is wrapped so far. The same API also searches requests,
-  notices, awards and payment orders.
+- Contract and notice search are wrapped. The same API also searches
+  requests, awards and payment orders, and links them by `adamChain`.
+- Notice deadlines (`finalDateFrom`/`finalDateTo`) must be written
+  "YYYY-MM-DD HH:mm"; anything else is a 400. Title search ignores case and
+  accents and matches a phrase, so a stem (καθαρισμ) finds the most.
 
 ## Diavgeia
 
