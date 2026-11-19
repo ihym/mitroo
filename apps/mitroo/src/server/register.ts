@@ -40,10 +40,8 @@ export async function loadRegister(
 export function registerCompany(
   company: GemiCompany,
   documents: GemiDocumentSet,
+  today = new Date().toISOString().slice(0, 10),
 ): RegisterCompany {
-  const street = [company.street, company.streetNumber].filter(Boolean);
-  const town = [company.zipCode, company.city].filter(Boolean);
-  const address = [street.join(" "), town.join(" ")].filter(Boolean);
   const name = company.coNameEl;
   return {
     arGemi: company.arGemi,
@@ -60,7 +58,7 @@ export function registerCompany(
     statusSince: company.lastStatusChange ?? null,
     incorporationDate: company.incorporationDate ?? null,
     gemiOffice: company.gemiOffice?.descr ?? null,
-    address: address.length ? address.join(", ") : null,
+    address: addressOf(company),
     municipality: company.municipality?.descr ?? null,
     prefecture: company.prefecture?.descr ?? null,
     website: company.url ?? null,
@@ -83,18 +81,24 @@ export function registerCompany(
             role: person.role ?? null,
             since: person.dtFrom ?? null,
             until: person.dtTo ?? null,
+            // A board's end date is the end of its term, often years ahead.
+            current: !person.dtTo || person.dtTo >= today,
             representation: person.isRepresentativeAlone
               ? "alone"
               : person.isRepresentativeInCommon
                 ? "jointly"
                 : null,
-            share: person.percentage ?? null,
+            // GEMI writes "-" for no share.
+            share:
+              person.percentage && person.percentage !== "-"
+                ? person.percentage
+                : null,
           },
         ];
       })
       .sort(
         (a, b) =>
-          Number(a.until !== null) - Number(b.until !== null) ||
+          Number(b.current) - Number(a.current) ||
           (b.since ?? "").localeCompare(a.since ?? ""),
       ),
     capital: capitalFacts(company),
@@ -104,49 +108,51 @@ export function registerCompany(
 }
 
 export function branchOf(record: GemiCompany): Branch {
-  const street = [record.street, record.streetNumber].filter(Boolean).join(" ");
-  const town = [record.zipCode, record.city].filter(Boolean).join(" ");
   return {
     arGemi: record.arGemi,
     name: record.coNameEl,
-    address: [street, town].filter(Boolean).join(", ") || null,
+    address: addressOf(record),
     municipality: record.municipality?.descr ?? null,
     status: record.status?.descr ?? null,
   };
 }
 
-/**
- * GEMI's capital and stock records have no documented fields, so each is
- * shown as GEMI names it, with amounts in the record's currency.
- */
+function addressOf(record: GemiCompany): string | null {
+  // GEMI writes "0" for a missing street number.
+  const number = record.streetNumber === "0" ? null : record.streetNumber;
+  const street = [record.street, number].filter(Boolean).join(" ");
+  const town = [record.zipCode, record.city].filter(Boolean).join(" ");
+  return [street, town].filter(Boolean).join(", ") || null;
+}
+
+/** Share capital and shares, from GEMI's capital and stock records. */
 function capitalFacts(
   company: GemiCompany,
 ): { label: string; value: string }[] {
   const facts: { label: string; value: string }[] = [];
-  const add = (
-    records: Record<string, unknown>[] | null | undefined,
-    prefix: string,
-  ) => {
-    for (const record of records ?? []) {
-      const currency =
-        typeof record.currency === "string" ? record.currency : null;
-      for (const [key, value] of Object.entries(record)) {
-        if (key === "currency" || value === null || typeof value === "object")
-          continue;
-        facts.push({
-          label: `${prefix}${humanize(key)}`,
-          value:
-            typeof value === "number"
-              ? currency && /capital|amount|value|price/i.test(key)
-                ? money(value, currency)
-                : value.toLocaleString("el-GR")
-              : String(value),
-        });
-      }
+  // GEMI writes "Euro"; shares carry no currency of their own.
+  let currency = "EUR";
+  for (const record of company.capital ?? []) {
+    if (record.currency && record.currency !== "Euro") {
+      currency = record.currency;
     }
-  };
-  add(company.capital, "");
-  add(company.stocks, "Shares: ");
+    const add = (label: string, amount: number | null | undefined) => {
+      if (amount) facts.push({ label, value: money(amount, currency) });
+    };
+    add("Share capital", record.capitalStock);
+    add("Contributions outside capital", record.ecsokefalaiikes);
+    add("Guarantee contributions", record.eggiitikes);
+  }
+  for (const stock of company.stocks ?? []) {
+    if (!stock.amount) continue;
+    const each = stock.nominalPrice
+      ? ` of ${money(stock.nominalPrice, currency)}`
+      : "";
+    facts.push({
+      label: stock.stockType ? `Shares (${stock.stockType})` : "Shares",
+      value: `${stock.amount.toLocaleString("el-GR")}${each}`,
+    });
+  }
   return facts;
 }
 
@@ -221,7 +227,7 @@ export function describeRegister(register: RegisterSection): string[] {
       `Capital: ${company.capital.map((fact) => `${fact.label} ${fact.value}`).join("; ")}.`,
     );
   }
-  const current = company.people.filter((person) => person.until === null);
+  const current = company.people.filter((person) => person.current);
   if (current.length) {
     lines.push(
       `Current people: ${current
@@ -244,11 +250,6 @@ export function describeRegister(register: RegisterSection): string[] {
     );
   }
   return lines;
-}
-
-function humanize(key: string): string {
-  const words = key.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 function money(amount: number, currency: string): string {

@@ -21,16 +21,31 @@ before spending a request on it.
 
 - The business register's OpenData API needs an `api_key` header from a
   registered request at https://opendata.businessportal.gr/register. The
-  published test key `api-docs-key` is rejected with 401 on every endpoint
-  (checked 3 November 2026), so the fixture is written from the spec.
+  published test key `api-docs-key` is rejected with 401 on every endpoint.
+- A key may make 8 requests a minute, counted in fixed one-minute windows
+  and reported on every answer in `RateLimit-Limit`, `RateLimit-Remaining`
+  and `RateLimit-Reset` (seconds left in the window); past that GEMI answers 429. A higher limit is asked for at support@uhc.gr, stating the use, the
+  volume and the period.
+- Real answers differ from the spec (checked 19 November 2026): `arGemi`
+  arrives as a string, though `branch` lists numbers; capital records carry
+  `capitalStock`, `currency` ("Euro"), `ecsokefalaiikes` and `eggiitikes`,
+  and stock records `amount`, `nominalPrice` and `stockType`; a board
+  member's `dtTo` is the end of the term, often years ahead; `percentage` is
+  "-" for none; a missing street number is "0". Records also carry `phone`
+  and `fax`, which the spec leaves out.
 - Search needs at least one filter, returns at most 200 results per page, and
   has no "changed since" filter. Keeping a copy current therefore means
   re-reading companies; the sync design has to account for that.
+- The `name` filter is fuzzy (ΣΚΡΟΥΤΖ also finds Σ.ΚΡΟΜΜΥΔΑΣ and SKPOWER)
+  and results come in GEMI number order, with branches as records of their
+  own under the company's tax ID, so callers rank the matches themselves.
 - Tax IDs are matched as nine-digit strings, so leading zeros are restored.
-- `/companies/{arGemi}/documents` lists decisions and one-stop-shop
-  publications. Whether it includes filed financial statements is unknown
-  until a registered key works; the public GEMI site serves those from a
-  separate download endpoint.
+- `/companies/{arGemi}/documents` lists assembly decisions and one-stop-shop
+  publications. A decision's `assemblyDecisionUrl` is the API's own
+  `downloadFile`, which answered without the key and without RateLimit
+  headers. The decision approving financial statements carries the
+  statements: Skroutz's for 2025 is the full 58-page annual report, with a
+  text layer.
 - Do not crawl the public site (publicity.businessportal.gr) instead: it uses
   reCAPTCHA and answers back-to-back downloads with 429.
 

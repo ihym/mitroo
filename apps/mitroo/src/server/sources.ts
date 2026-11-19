@@ -32,16 +32,24 @@ export function createSources(options: {
   gemiApiKey?: string;
   /** Another GEMI API, such as a local fake for previews; GEMI's own otherwise. */
   gemiBaseUrl?: string;
+  /** The network, replaced in tests. */
   fetch?: FetchLike;
-  /** Waits between retries; tests pass one that resolves at once. */
+  /** Answers requests it holds, so they skip the limits below. */
+  cache?: { wrap(fetch: FetchLike): FetchLike };
+  /** Waits between retries and for quotas; tests pass one that resolves at once. */
   sleep?: (ms: number) => Promise<void>;
 }): Sources {
-  const baseFetch = limitPerHost(
-    options.fetch ?? ((url, init) => fetch(url, init)),
+  const network = limitPerHost(
+    paceByQuota(
+      withTimeout(options.fetch ?? ((url, init) => fetch(url, init))),
+      options.sleep,
+    ),
   );
+  const baseFetch = options.cache ? options.cache.wrap(network) : network;
   const labelClient = createDiavgeiaClient({
     fetch: baseFetch,
     sleep: options.sleep,
+    timeoutMs: 0,
   });
   let labels: Promise<Map<string, string>> | undefined;
 
@@ -81,6 +89,8 @@ export function createSources(options: {
             })
         : baseFetch,
       sleep: options.sleep,
+      // Each attempt is timed once it reaches the network (withTimeout).
+      timeoutMs: 0,
     };
     return {
       gemi: options.gemiApiKey
@@ -129,12 +139,76 @@ export function createSources(options: {
 /** Documents beyond this are refused rather than read into memory. */
 const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
 
+/** How long one attempt may take once it is sent. */
+const ATTEMPT_TIMEOUT_MS = 30_000;
+
+function withTimeout(fetch: FetchLike): FetchLike {
+  return (url, init) => {
+    const timeout = AbortSignal.timeout(ATTEMPT_TIMEOUT_MS);
+    return fetch(url, {
+      ...init,
+      signal: init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
+    });
+  };
+}
+
+/**
+ * Holds requests to a register that reports its quota in RateLimit headers
+ * until its window resets, so a burst waits instead of being refused. GEMI
+ * allows 8 requests a minute per key, counted in fixed one-minute windows;
+ * registers without the headers are not slowed. Requests in flight count
+ * against what is left, since the register has not counted them yet.
+ */
+export function paceByQuota(
+  fetch: FetchLike,
+  sleep: (ms: number) => Promise<void> = (ms) =>
+    new Promise((resolve) => setTimeout(resolve, ms)),
+  now: () => number = Date.now,
+): FetchLike {
+  const quotas = new Map<string, { remaining: number; resetAt: number }>();
+  return async (url, init) => {
+    const host = new URL(url).hostname;
+    for (;;) {
+      const quota = quotas.get(host);
+      if (!quota || quota.resetAt <= now()) break;
+      if (quota.remaining > 0) {
+        quota.remaining--;
+        break;
+      }
+      await sleep(quota.resetAt - now());
+    }
+    const response = await fetch(url, init);
+    const remaining = Number(response.headers.get("ratelimit-remaining"));
+    const reset = Number(response.headers.get("ratelimit-reset"));
+    if (
+      response.headers.has("ratelimit-remaining") &&
+      Number.isFinite(remaining) &&
+      Number.isFinite(reset)
+    ) {
+      const resetAt = now() + reset * 1000;
+      const previous = quotas.get(host);
+      // Within the same window, trust whichever count is lower: an earlier
+      // response cannot know about requests sent after it.
+      const sameWindow =
+        previous && Math.abs(previous.resetAt - resetAt) < 2000;
+      quotas.set(host, {
+        remaining: sameWindow
+          ? Math.min(previous.remaining, remaining)
+          : remaining,
+        resetAt,
+      });
+    }
+    return response;
+  };
+}
+
 /** Requests in flight to one register at a time, across every running tool. */
 const MAX_IN_FLIGHT = 4;
 
 /**
  * Queues requests beyond `MAX_IN_FLIGHT` per host, so a comparison of four
- * companies does not fire dozens at a register at once and get refused.
+ * companies does not fire dozens at a register at once and get refused. It
+ * sits under the cache, so answers the cache holds never queue.
  */
 function limitPerHost(fetch: FetchLike): FetchLike {
   const hosts = new Map<string, { active: number; waiting: (() => void)[] }>();

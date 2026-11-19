@@ -1,6 +1,7 @@
 // Client for the GEMI OpenData API, the Greek business register. Schemas
 // follow the API's published Swagger 2.0 spec at
-// https://opendata-api.businessportal.gr/api-docs; see ../context.md.
+// https://opendata-api.businessportal.gr/api-docs, corrected where real
+// answers differ; see ../context.md.
 
 import { z } from "zod";
 import { readJson, send, type TransportOptions } from "./http";
@@ -38,8 +39,29 @@ const activitySchema = z.object({
   dtTo: z.string().nullish(),
 });
 
+// Undocumented in the spec; these are the fields real answers carry.
+const capitalSchema = z.looseObject({
+  capitalStock: z.number().nullish(),
+  /** "Euro" rather than an ISO code. */
+  currency: z.string().nullish(),
+  /** Contributions outside capital (εξωκεφαλαιακές), in a private company. */
+  ecsokefalaiikes: z.number().nullish(),
+  /** Guarantee contributions (εγγυητικές), in a private company. */
+  eggiitikes: z.number().nullish(),
+});
+
+const stockSchema = z.looseObject({
+  /** The number of shares. */
+  amount: z.number().nullish(),
+  /** Nominal value of one share, in the capital's currency. */
+  nominalPrice: z.number().nullish(),
+  stockType: z.string().nullish(),
+  stockTypeId: z.number().nullish(),
+});
+
 export const gemiCompanySchema = z.object({
-  arGemi: z.number(),
+  // The spec says integer; the API sends a string.
+  arGemi: z.coerce.number(),
   afm: z.string().nullish(),
   coNameEl: z.string(),
   coNamesEn: z.array(z.string()).nullish(),
@@ -64,9 +86,8 @@ export const gemiCompanySchema = z.object({
   autoRegistered: z.boolean().nullish(),
   activities: z.array(activitySchema).nullish(),
   persons: z.array(personSchema).nullish(),
-  // The spec leaves the fields of these objects undocumented.
-  capital: z.array(z.record(z.string(), z.unknown())).nullish(),
-  stocks: z.array(z.record(z.string(), z.unknown())).nullish(),
+  capital: z.array(capitalSchema).nullish(),
+  stocks: z.array(stockSchema).nullish(),
   branch: z.array(z.number()).nullish(),
 });
 

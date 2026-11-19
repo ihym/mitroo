@@ -10,7 +10,10 @@ export interface TransportOptions {
   sleep?: (ms: number) => Promise<void>;
   /** Retries after the first attempt for throttled or failing responses. */
   retries?: number;
-  /** Timeout for each attempt. */
+  /**
+   * Timeout for each attempt; 0 leaves it to `fetch`, for a caller whose
+   * `fetch` may first wait for a register's quota.
+   */
   timeoutMs?: number;
 }
 
@@ -48,10 +51,12 @@ export async function send(
   for (let attempt = 0; ; attempt++) {
     let response: Response;
     try {
-      response = await doFetch(url, {
-        ...init,
-        signal: AbortSignal.timeout(timeoutMs),
-      });
+      response = await doFetch(
+        url,
+        timeoutMs > 0
+          ? { ...init, signal: AbortSignal.timeout(timeoutMs) }
+          : init,
+      );
     } catch (error) {
       // A dropped connection or a timeout is worth another try; a caller's
       // cancellation (AbortError) is not.

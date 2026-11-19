@@ -65,8 +65,10 @@ export interface RegisterPerson {
   name: string;
   role: string | null;
   since: string | null;
-  /** Null while the role is current. */
+  /** When the role ended, or when a current term ends; often unset. */
   until: string | null;
+  /** Whether the role holds today: no end date, or one still ahead. */
+  current: boolean;
   /** Whether they can sign for the company alone or only jointly. */
   representation: "alone" | "jointly" | null;
   /** A shareholding, as GEMI states it. */

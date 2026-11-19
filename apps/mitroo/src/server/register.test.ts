@@ -88,18 +88,25 @@ describe("the GEMI register in a company overview", () => {
       branches: [143321901001],
       capital: [
         // Intl puts a no-break space before the euro sign.
-        { label: "Capital stock", value: "62.820,00\u00a0€" },
-        { label: "Shares: Number of stocks", value: "62.820" },
-        { label: "Shares: Nominal value", value: "1,00\u00a0€" },
+        { label: "Share capital", value: "62.820,00\u00a0€" },
+        {
+          label: "Shares (Ονομαστικές, Κοινές)",
+          value: "62.820 of 1,00\u00a0€",
+        },
       ],
     });
-    // Current roles first, then former ones.
+    // Current roles first, a board's term end date included, then former.
     expect(
-      company.people.map((person) => [person.representation, person.until]),
+      company.people.map((person) => [
+        person.representation,
+        person.until,
+        person.current,
+        person.share,
+      ]),
     ).toEqual([
-      ["alone", null],
-      ["jointly", null],
-      [null, "2024-06-30"],
+      ["alone", "2029-06-30", true, null],
+      ["jointly", "2029-06-30", true, null],
+      [null, "2024-06-30", false, null],
     ]);
     // Newest filing first, founding documents last.
     expect(company.filings.map((filing) => filing.date)).toEqual([

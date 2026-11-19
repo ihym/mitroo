@@ -124,7 +124,7 @@ export function RegisterPanel({
       ),
     ],
     ["Email", company.email],
-    ["Objective", company.objective],
+    ["Objective", company.objective && <Objective text={company.objective} />],
   ];
   return (
     <div className="flex flex-col gap-4">
@@ -200,8 +200,8 @@ export function RegisterPanel({
 
 export function PeoplePanel({ company }: { company: RegisterCompany }) {
   const [showFormer, setShowFormer] = useState(false);
-  const current = company.people.filter((person) => person.until === null);
-  const former = company.people.filter((person) => person.until !== null);
+  const current = company.people.filter((person) => person.current);
+  const former = company.people.filter((person) => !person.current);
   const people = showFormer ? company.people : current;
   const shares = people.some((person) => person.share);
 
@@ -229,12 +229,15 @@ export function PeoplePanel({ company }: { company: RegisterCompany }) {
           {people.map((person) => (
             <TableRow
               key={`${person.name}-${person.role}-${person.since}`}
-              className={person.until ? "text-muted-foreground" : undefined}
+              className={person.current ? undefined : "text-muted-foreground"}
             >
               <TableCell className="whitespace-normal">{person.name}</TableCell>
               <TableCell className="whitespace-normal">
                 {person.role ?? "—"}
-                {person.until && ` (until ${formatDate(person.until)})`}
+                {person.until &&
+                  (person.current
+                    ? ` (term to ${formatDate(person.until)})`
+                    : ` (until ${formatDate(person.until)})`)}
               </TableCell>
               <TableCell className="tabular-nums">
                 {person.since ? formatDate(person.since) : "—"}
@@ -408,5 +411,27 @@ export function BranchesPanel({
         </Card>
       ))}
     </div>
+  );
+}
+
+/** Characters past which the objects clause starts folded. */
+const LONG_OBJECTIVE = 320;
+
+/** A company's objects clause, which GEMI often holds in full: pages long. */
+function Objective({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  if (text.length <= LONG_OBJECTIVE) return text;
+  return (
+    <span className="flex flex-col items-start gap-1">
+      <span className={open ? undefined : "line-clamp-4"}>{text}</span>
+      <Button
+        variant="link"
+        size="sm"
+        className="h-auto p-0"
+        onClick={() => setOpen(!open)}
+      >
+        {open ? "Show less" : "Show all"}
+      </Button>
+    </span>
   );
 }

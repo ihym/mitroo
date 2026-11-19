@@ -87,7 +87,7 @@ function start() {
   const sources = createSources({
     gemiApiKey: env.GEMI_API_KEY,
     gemiBaseUrl: env.GEMI_BASE_URL,
-    fetch: responses?.wrap((url, init) => fetch(url, init)),
+    cache: responses ?? undefined,
   });
   const overviews = createOverviewCache();
   const mcpServer = () =>

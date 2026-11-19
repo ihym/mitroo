@@ -221,7 +221,7 @@ export function CompanyView({
                   People
                   <Count
                     value={
-                      company.people.filter((person) => !person.until).length
+                      company.people.filter((person) => person.current).length
                     }
                   />
                 </TabsTrigger>

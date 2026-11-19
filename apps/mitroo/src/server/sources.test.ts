@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { createSources } from "./sources";
+import { describe, expect, it, vi } from "vitest";
+import { createSources, paceByQuota } from "./sources";
 
 describe("createSources", () => {
   it("ties every register request to the caller's signal", async () => {
@@ -42,5 +42,75 @@ describe("createSources", () => {
     );
 
     expect(peak).toBe(4);
+  });
+});
+
+describe("paceByQuota", () => {
+  function register(limit: number, windowMs: number, clock: { now: number }) {
+    const sent: number[] = [];
+    let windowStart = 0;
+    let used = 0;
+    const fetch = async () => {
+      if (clock.now >= windowStart + windowMs) {
+        windowStart = clock.now - (clock.now % windowMs);
+        used = 0;
+      }
+      if (used >= limit) return new Response("", { status: 429 });
+      used++;
+      sent.push(clock.now);
+      return Response.json([], {
+        headers: {
+          "RateLimit-Remaining": String(limit - used),
+          "RateLimit-Reset": String(
+            (windowStart + windowMs - clock.now) / 1000,
+          ),
+        },
+      });
+    };
+    return { fetch, sent };
+  }
+
+  it("lets a burst within the quota through at once", async () => {
+    const clock = { now: 0 };
+    const { fetch, sent } = register(8, 60_000, clock);
+    const paced = paceByQuota(
+      fetch,
+      async () => {},
+      () => clock.now,
+    );
+
+    for (let index = 0; index < 8; index++) {
+      await paced("https://gemi.example/companies");
+    }
+
+    expect(sent).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+  });
+
+  it("waits for the window to reset once the quota is used", async () => {
+    const clock = { now: 5_000 };
+    const { fetch, sent } = register(8, 60_000, clock);
+    const sleep = async (ms: number) => {
+      clock.now += ms;
+    };
+    const paced = paceByQuota(fetch, sleep, () => clock.now);
+
+    const statuses = [];
+    for (let index = 0; index < 10; index++) {
+      statuses.push((await paced("https://gemi.example/companies")).status);
+    }
+
+    expect(statuses.every((status) => status === 200)).toBe(true);
+    expect(sent.slice(7)).toEqual([5_000, 60_000, 60_000]);
+  });
+
+  it("does not slow a register that reports no quota", async () => {
+    const sleep = vi.fn(async () => {});
+    const paced = paceByQuota(async () => Response.json([]), sleep);
+
+    for (let index = 0; index < 20; index++) {
+      await paced("https://kimdis.example/contracts");
+    }
+
+    expect(sleep).not.toHaveBeenCalled();
   });
 });

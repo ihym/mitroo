@@ -51,6 +51,17 @@ describe("createGemiClient", () => {
     expect(result.searchResults[0]?.persons?.[0]?.role).toBe("Πρόεδρος Δ.Σ.");
   });
 
+  it("reads the GEMI number the API sends as a string", async () => {
+    const fetch = vi.fn(async () => Response.json(company));
+    const gemi = createGemiClient({ apiKey: "test-key", fetch });
+
+    const record = await gemi.getCompany(143321901000);
+
+    expect(company.arGemi).toBe("143321901000");
+    expect(record?.arGemi).toBe(143321901000);
+    expect(record?.capital?.[0]?.capitalStock).toBe(61165);
+  });
+
   it("returns null for an unknown GEMI number", async () => {
     const fetch = vi.fn(async () => new Response("", { status: 404 }));
     const gemi = createGemiClient({ apiKey: "test-key", fetch });

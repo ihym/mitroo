@@ -3,8 +3,6 @@
 - `kimdis-contracts.json` and `diavgeia-receiver.json` are recorded responses,
   trimmed to two items. Officials' emails and names, and a sole proprietor's
   name and tax ID, are replaced with placeholders.
-- `gemi-company.json` is written by hand from the GEMI Swagger spec, because the
-  API's published test key is rejected. Replace it with a recorded response once
-  a registered key works. The person in it is a placeholder; the IDs inside
-  `municipality`, `prefecture`, `legalType`, `gemiOffice` and `status` are
-  invented.
+- `gemi-company.json` is a recorded company record, trimmed to three
+  activities. Its people, with their roles and dates, are placeholders, and
+  its email and phone are invented.

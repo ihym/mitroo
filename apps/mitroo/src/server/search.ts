@@ -46,24 +46,48 @@ async function findInGemi(
   gemi: GemiClient,
   name: string,
 ): Promise<CompanyMatch[]> {
-  const { searchResults } = await gemi.searchCompanies({
-    name,
-    size: MAX_MATCHES,
-  });
-  return searchResults.flatMap((company) =>
-    company.afm
-      ? [
-          {
-            name: company.coNameEl,
-            afm: company.afm,
-            detail:
-              [company.status?.descr, company.municipality?.descr]
-                .filter(Boolean)
-                .join(", ") || null,
-          },
-        ]
-      : [],
-  );
+  // GEMI's name search is fuzzy and sorted by GEMI number, so ΣΚΡΟΥΤΖ also
+  // brings Σ.ΚΡΟΜΜΥΔΑΣ, ahead of Skroutz itself. Read a full page and rank
+  // it here: whole name first, then names starting with it, then containing.
+  const { searchResults } = await gemi.searchCompanies({ name });
+  const query = fold(name);
+  const ranked = new Map<string, { match: CompanyMatch; rank: number }>();
+  for (const company of searchResults) {
+    // A branch has its company's tax ID and adds nothing to choose from.
+    if (!company.afm || company.isBranch || ranked.has(company.afm)) continue;
+    const names = [
+      company.coNameEl,
+      ...(company.coTitlesEl ?? []),
+      ...(company.coNamesEn ?? []),
+      ...(company.coTitlesEn ?? []),
+    ].map(fold);
+    const rank = Math.min(
+      ...names.map((other) =>
+        other === query
+          ? 0
+          : other.startsWith(query)
+            ? 1
+            : other.includes(query)
+              ? 2
+              : 3,
+      ),
+    );
+    ranked.set(company.afm, {
+      rank,
+      match: {
+        name: company.coNameEl,
+        afm: company.afm,
+        detail:
+          [company.status?.descr, company.municipality?.descr]
+            .filter(Boolean)
+            .join(", ") || null,
+      },
+    });
+  }
+  return [...ranked.values()]
+    .sort((a, b) => a.rank - b.rank)
+    .slice(0, MAX_MATCHES)
+    .map(({ match }) => match);
 }
 
 async function findInKimdis(

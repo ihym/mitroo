@@ -1,5 +1,5 @@
-// A stand-in for the GEMI OpenData API, answering from the published spec,
-// for tests and previews while no key is at hand. It knows one company,
+// A stand-in for the GEMI OpenData API, answering in the shapes the real one
+// sends, for tests and previews without a key. It knows one company,
 // under Skroutz's tax ID so the real KIMDIS and Diavgeia data line up, and
 // one branch. Every person in it is a placeholder.
 
@@ -10,7 +10,8 @@ const COMPANY = 143321901000;
 const BRANCH = 143321901001;
 
 const company = {
-  arGemi: COMPANY,
+  // GEMI sends its numbers as strings.
+  arGemi: String(COMPANY),
   afm: FAKE_GEMI_AFM,
   coNameEl: "ΣΚΡΟΥΤΖ ΑΝΩΝΥΜΗ ΕΤΑΙΡΕΙΑ ΥΠΗΡΕΣΙΕΣ ΔΙΑΔΙΚΤΥΟΥ",
   coNamesEn: ["SKROUTZ SOCIETE ANONYME INTERNET SERVICES"],
@@ -52,16 +53,21 @@ const company = {
     {
       personName: "ΔΟΚΙΜΑΣΤΙΚΟ ΠΡΟΣΩΠΟ Α",
       role: "Πρόεδρος Δ.Σ.",
+      category: "Διοικητικό συμβούλιο",
       dtFrom: "2024-06-30",
-      dtTo: null,
+      // A board member's end date is the end of the term.
+      dtTo: "2029-06-30",
       isRepresentativeAlone: true,
+      percentage: "-",
     },
     {
       personName: "ΔΟΚΙΜΑΣΤΙΚΟ ΠΡΟΣΩΠΟ Β",
       role: "Διευθύνων Σύμβουλος",
+      category: "Διοικητικό συμβούλιο",
       dtFrom: "2024-06-30",
-      dtTo: null,
+      dtTo: "2029-06-30",
       isRepresentativeInCommon: true,
+      percentage: "-",
     },
     {
       personName: "ΔΟΚΙΜΑΣΤΙΚΟ ΠΡΟΣΩΠΟ Γ",
@@ -70,14 +76,28 @@ const company = {
       dtTo: "2024-06-30",
     },
   ],
-  capital: [{ capitalStock: 62820, currency: "EUR" }],
-  stocks: [{ numberOfStocks: 62820, nominalValue: 1, currency: "EUR" }],
+  capital: [
+    {
+      capitalStock: 62820,
+      currency: "Euro",
+      ecsokefalaiikes: 0,
+      eggiitikes: 0,
+    },
+  ],
+  stocks: [
+    {
+      stockTypeId: 1,
+      amount: 62820,
+      nominalPrice: 1,
+      stockType: "Ονομαστικές, Κοινές",
+    },
+  ],
   branch: [BRANCH],
 };
 
 const branch = {
   ...company,
-  arGemi: BRANCH,
+  arGemi: String(BRANCH),
   coNameEl: "ΣΚΡΟΥΤΖ Α.Ε. - ΥΠΟΚΑΤΑΣΤΗΜΑ ΘΕΣΣΑΛΟΝΙΚΗΣ",
   isBranch: true,
   municipality: { id: 2, descr: "ΘΕΣΣΑΛΟΝΙΚΗΣ" },
@@ -114,7 +134,7 @@ const documents = {
   publication: [{ url: "https://publicity.businessportal.gr/", kad: "1001" }],
 };
 
-/** Answers GEMI requests the way the spec describes; anything else is a 404. */
+/** Answers GEMI requests the way GEMI does; anything else is a 404. */
 export const fakeGemi: FetchLike = async (url, init) => {
   const headers = new Headers(init?.headers);
   if (!headers.get("api_key"))

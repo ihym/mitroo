@@ -73,6 +73,12 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
 - At most 4 requests are in flight to one register at a time, across every
   running tool (`limitPerHost` in `sources.ts`); comparing four companies
   otherwise fires dozens at KIMDIS at once, and some came back refused.
+- GEMI's quota of 8 requests a minute is paced from its RateLimit headers
+  (`paceByQuota`): once a window is used up, requests wait for the next one
+  instead of being refused. Both limits sit under the response cache, so
+  cached answers never wait, and each attempt's 30-second timeout starts
+  only once it is sent. Another process using the same key shows up only in
+  GEMI's counts, so a 429 can still happen; the retries wait it out.
 - The server sends `instructions` on how to use the tools and offers a
   `due_diligence` prompt. Keep the payment-counting and personal-data rules
   in those instructions in step with this file.
@@ -99,6 +105,10 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
   `find_company` searches KIMDIS contractors instead, which misses companies
   without a public contract in roughly the last six months (KIMDIS cuts
   undated searches; see the sources context).
+- With a key, `find_company` reads a full page of GEMI's fuzzy name matches
+  and ranks them itself: whole name first, then names starting with the
+  query, then containing it; branches are dropped. `fold` reads Latin
+  letters that look Greek as Greek, since registers mix them (ΣKPOYTZ).
 
 ## Caching
 
@@ -145,16 +155,19 @@ emptied. Never log cached URLs or bodies. `cacheHints` separately tell
   once GEMI answers for the company. Six tabs can be wider than the chat,
   so the row scrolls sideways.
 - Register data comes from one GEMI search plus one documents request
-  (`register.ts`). Capital and stock records have no documented fields, so
-  they are shown under GEMI's own names, with amounts in their currency.
-  People keep their former roles, shown on request. Filings are assembly
-  decisions, newest first, then the one-stop-shop founding documents.
+  (`register.ts`). Capital shows the share capital, any contributions
+  outside capital or guarantee contributions, and the shares with their
+  nominal value. A person is current with no end date or one still ahead,
+  since a board's end date is the end of its term; former roles show on
+  request. A long objects clause is folded to four lines. Filings are
+  assembly decisions, newest first, then the one-stop-shop founding
+  documents.
 - Branches are a GEMI request each, so they load only when the Branches tab
   opens, through `company_branches`: an app-only tool
   (`visibility: ["app"]`) that hosts hide from the model.
 - Map links are OpenStreetMap searches (`mapUrl`), opened through the host.
-- Until a key arrives none of this has met the real API: it follows the
-  published spec. `pnpm fake-gemi` serves a fake GEMI from
+- Checked against the real API on 19 November 2026. `pnpm fake-gemi`
+  serves a fake GEMI in the real answers' shapes from
   `src/server/fake-gemi.ts` (one company under Skroutz's tax ID, one
   branch, placeholder people), and `GEMI_API_KEY=fake
 GEMI_BASE_URL=http://127.0.0.1:4010/api/opendata/v1 pnpm start` points
