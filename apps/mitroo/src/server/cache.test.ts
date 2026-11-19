@@ -15,7 +15,7 @@ const DAY = 24 * HOUR;
 const NOW = Date.parse("2026-11-04T12:00:00Z");
 
 const RECENT = `https://diavgeia.gov.gr/opendata/search/advanced.json?q=${encodeURIComponent(
-  "receiverAFM:800863970 AND issueDate:[DT(2026-07-01T00:00:00) TO DT(2026-11-04T23:59:59)]",
+  'receiverAFM:"800863970" AND issueDate:[DT(2026-07-01T00:00:00) TO DT(2026-11-04T23:59:59)]',
 )}`;
 const KIMDIS =
   "https://cerpp.eprocurement.gov.gr/khmdhs-opendata/contract?page=0";

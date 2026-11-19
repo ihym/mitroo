@@ -97,11 +97,15 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Builds the advanced-search query; the plain `afm` parameter is ignored by Diavgeia. */
 export function diavgeiaReceiverQuery(search: DiavgeiaReceiverSearch): string {
-  return withDates(
-    `receiverAFM:${search.receiverAfm.padStart(9, "0")}`,
-    search.from,
-    search.to,
-  );
+  return withDates(receiverMatch(search.receiverAfm), search.from, search.to);
+}
+
+/**
+ * Quoted, since Diavgeia refuses a bare tax ID that starts with 0 as a
+ * syntax error, and nine digits, since one without its zeros matches nothing.
+ */
+function receiverMatch(afm: string): string {
+  return `receiverAFM:"${afm.padStart(9, "0")}"`;
 }
 
 /** Adds an issue-date range to an advanced-search match, checking the dates. */
@@ -337,20 +341,13 @@ export function createDiavgeiaClient(options: DiavgeiaClientOptions = {}) {
 
   return {
     searchByReceiver: (search: DiavgeiaReceiverSearch) =>
-      searchMatching(
-        `receiverAFM:${search.receiverAfm.padStart(9, "0")}`,
-        search,
-      ),
+      searchMatching(receiverMatch(search.receiverAfm), search),
 
     listByReceiver(
       search: { receiverAfm: string; from: string; to: string },
       { maxPages = 10 }: { maxPages?: number } = {},
     ): Promise<DiavgeiaDecisionList> {
-      return listMatching(
-        `receiverAFM:${search.receiverAfm.padStart(9, "0")}`,
-        search,
-        maxPages,
-      );
+      return listMatching(receiverMatch(search.receiverAfm), search, maxPages);
     },
 
     /** One organization's decisions, optionally of one type such as "Β.2.2". */

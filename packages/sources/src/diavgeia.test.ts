@@ -21,7 +21,13 @@ describe("diavgeiaReceiverQuery", () => {
         to: "2025-12-31",
       }),
     ).toBe(
-      "receiverAFM:800863970 AND issueDate:[DT(2025-01-01T00:00:00) TO DT(2025-12-31T23:59:59)]",
+      'receiverAFM:"800863970" AND issueDate:[DT(2025-01-01T00:00:00) TO DT(2025-12-31T23:59:59)]',
+    );
+  });
+
+  it("quotes a tax ID that starts with 0, which Diavgeia refuses bare", () => {
+    expect(diavgeiaReceiverQuery({ receiverAfm: "94019245" })).toBe(
+      'receiverAFM:"094019245"',
     );
   });
 
@@ -139,7 +145,7 @@ describe("createDiavgeiaClient", () => {
       info: {
         ...receiver.info,
         query:
-          "receiverAFM:800863970 AND issueDate:[DT(2025-01-01T00:00:00) TO DT(2025-06-30T23:59:59)]",
+          'receiverAFM:"800863970" AND issueDate:[DT(2025-01-01T00:00:00) TO DT(2025-06-30T23:59:59)]',
       },
     };
     const fetch = vi.fn(async () => Response.json(narrowed));
@@ -164,7 +170,7 @@ describe("createDiavgeiaClient", () => {
     });
 
     const [url] = fetch.mock.calls[0] as unknown as [string];
-    expect(new URL(url).searchParams.get("q")).toBe("receiverAFM:800863970");
+    expect(new URL(url).searchParams.get("q")).toBe('receiverAFM:"800863970"');
     expect(result.info.total).toBe(90);
     const [first] = result.decisions;
     expect(first && diavgeiaBeneficiaries(first)[0]).toMatchObject({

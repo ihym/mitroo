@@ -61,7 +61,9 @@ before spending a request on it.
 
 - The transparency portal's API needs no key. The plain `afm` search parameter
   is silently ignored; search by a company with the advanced query
-  `receiverAFM:<tax ID>`.
+  `receiverAFM:"<tax ID>"`. Quote the nine digits: a bare tax ID starting
+  with 0 is refused as a syntax error (HTTP 400), and one without its leading
+  zeros matches nothing (checked 19 November 2026).
 - Without an `issueDate` range, Diavgeia searches only the last six months.
   It also silently cuts any longer range to end 180 days after its start
   (1 January ran to 30 June, 1 July to 28 December; checked 3 November 2026).
