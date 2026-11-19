@@ -77,6 +77,28 @@ const CONTRACT = {
   },
 };
 
+/** One the company signed alone. */
+const SOLE = {
+  ...CONTRACT,
+  referenceNumber: "26SYMV000000002",
+  title: "Συντήρηση δικτύου",
+  totalCostWithoutVAT: 800,
+  contractingDataDetails: {
+    contractingMembersDataList: [
+      { vatNumber: AFM, name: COMPANY.name, greekVatNumber: true },
+    ],
+  },
+};
+
+/** An amendment of an older contract, restating its whole value. */
+const AMENDMENT = {
+  ...SOLE,
+  referenceNumber: "26SYMV000000003",
+  title: "1η τροποποίηση σύμβασης συντήρησης",
+  prevReferenceNo: "25SYMV000000009",
+  totalCostWithoutVAT: 5000,
+};
+
 /** Requests the fake registers have answered, by host. */
 const requests = new Map<string, number>();
 
@@ -100,8 +122,8 @@ async function fakeFetch(url: string, init?: RequestInit): Promise<Response> {
       );
     }
     return Response.json({
-      content: [CONTRACT],
-      totalElements: 1,
+      content: [CONTRACT, SOLE, AMENDMENT],
+      totalElements: 3,
       totalPages: 1,
       number: 0,
       size: 50,
@@ -244,7 +266,16 @@ describe("mitroo MCP server", () => {
       name: COMPANY.name,
       period: { from: "2025-11-05", to: "2026-11-04", year: null },
       register: { status: "no-key" },
-      contracts: { status: "ok", total: 1, valueWithoutVat: 1200 },
+      // Each contract once: the amendment is listed, not added, and the
+      // joint contract's value is kept apart from what it signed alone.
+      contracts: {
+        status: "ok",
+        total: 3,
+        contracts: 2,
+        amendments: 1,
+        valueWithoutVat: 800,
+        jointValueWithoutVat: 1200,
+      },
       payments: {
         status: "ok",
         total: 3,
@@ -253,6 +284,9 @@ describe("mitroo MCP server", () => {
         topPayers: [{ afm: PAYER.afm, amount: 100, count: 1 }],
       },
     });
+    expect(text(result)).toContain(
+      "KIMDIS contracts: 2, worth 800,00\u00a0€ before VAT signed alone, plus 1 signed with other contractors worth 1.200,00\u00a0€ in all, which KIMDIS does not split. Also 1 amendment to a contract, not counted",
+    );
     expect(overview.payments).toMatchObject({
       items: [
         { ada: "ΑΔΑ-1" },
@@ -334,9 +368,10 @@ describe("mitroo MCP server", () => {
           afm: AFM,
           name: COMPANY.name,
           contracts: {
-            count: 1,
-            valueWithoutVat: 1200,
-            topAuthority: { name: "ΔΟΚΙΜΑΣΤΙΚΟΣ ΦΟΡΕΑΣ", value: 1200 },
+            count: 2,
+            valueWithoutVat: 800,
+            // Both contracts, not the amendment.
+            topAuthority: { name: "ΔΟΚΙΜΑΣΤΙΚΟΣ ΦΟΡΕΑΣ", value: 2000 },
           },
           payments: { paid: 100, count: 1, revoked: 1 },
         },

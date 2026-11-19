@@ -25,11 +25,14 @@ export function comparedCompany(overview: CompanyOverview): ComparedCompany {
     contracts:
       contracts.status === "ok"
         ? {
-            count: contracts.total,
+            count: contracts.contracts,
             valueWithoutVat: contracts.valueWithoutVat,
             topAuthority: largest(
               contracts.items
-                .filter((item) => !item.cancelled && item.authority)
+                .filter(
+                  (item) =>
+                    !item.cancelled && !item.amendment && item.authority,
+                )
                 .map((item) => [item.authority!, item.amountWithoutVat ?? 0]),
             ),
             complete: contracts.complete,
@@ -81,7 +84,7 @@ export function describeComparison(comparison: CompanyComparison): string {
             .join(", ") || "in GEMI"
         : "GEMI not checked or not found",
       company.contracts
-        ? `${company.contracts.count} KIMDIS contracts worth ${euros(company.contracts.valueWithoutVat)} before VAT${
+        ? `${company.contracts.count} KIMDIS contracts, ${euros(company.contracts.valueWithoutVat)} before VAT signed alone${
             company.contracts.topAuthority
               ? `, mostly with ${company.contracts.topAuthority.name}`
               : ""
@@ -102,7 +105,7 @@ export function describeComparison(comparison: CompanyComparison): string {
     );
   }
   lines.push(
-    "Payments count only each company's share of finalised payments (Β.2.2); revoked decisions and cancelled contracts are left out. Sources: GEMI (ODC-BY 1.0), KIMDIS and Diavgeia open data.",
+    "Contracts count each once: amendments are left out, since KIMDIS restates a contract's value in each, and contracts signed with other contractors count but add no value. Payments count only each company's share of finalised payments (Β.2.2); revoked decisions and cancelled contracts are left out. Sources: GEMI (ODC-BY 1.0), KIMDIS and Diavgeia open data.",
   );
   return lines.join("\n");
 }

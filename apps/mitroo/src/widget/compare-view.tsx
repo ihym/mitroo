@@ -212,10 +212,12 @@ export function CompareView({
             </p>
           ))}
         <p className="text-pretty">
-          The highest value of each figure is in bold. Payments count only each
-          company's share of finalised payments; revoked decisions and cancelled
-          contracts are left out. Sources: GEMI business register (ODC-BY 1.0),
-          KIMDIS and Diavgeia open data.
+          The highest value of each figure is in bold. Contracts count each
+          once, amendments left out, and contract value is what the company
+          signed alone. Payments count only each company's share of finalised
+          payments; revoked decisions and cancelled contracts are left out.
+          Sources: GEMI business register (ODC-BY 1.0), KIMDIS and Diavgeia open
+          data.
         </p>
       </footer>
     </div>

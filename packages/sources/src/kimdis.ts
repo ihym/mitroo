@@ -32,6 +32,12 @@ export const kimdisContractSchema = z.object({
   procedureType: codeSchema.nullish(),
   contractType: codeSchema.nullish(),
   diavgeiaADA: z.string().nullish(),
+  /**
+   * The act this one amends. KIMDIS files each amendment, extension or
+   * corrected filing as a contract of its own, most restating the whole
+   * contract's value, so counting them adds the same money again.
+   */
+  prevReferenceNo: z.string().nullish(),
   totalCostWithoutVAT: z.number().nullish(),
   totalCostWithVAT: z.number().nullish(),
   contractingDataDetails: z

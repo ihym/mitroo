@@ -73,16 +73,22 @@ const WORKS = [
   "Μελέτη αντιπλημμυρικής προστασίας",
 ];
 
+/** Every fifth an amendment of an older contract, every sixth joint. */
 function contracts(count: number, cancelledAt = -1): ContractItem[] {
-  return Array.from({ length: count }, (_, n) => ({
-    referenceNumber: `26SYMV${String(990_000_000 + n).padStart(9, "0")}`,
-    title: `${pick(WORKS, n)} (${n + 1})`,
-    signedDate: date(-12 - n * 23),
-    authority: pick(AUTHORITIES, n),
-    procedure: pick(["Ανοικτή διαδικασία", "Απευθείας ανάθεση"], n),
-    amountWithoutVat: n === 3 ? null : 18_500 + ((n * 37_123) % 410_000),
-    cancelled: n === cancelledAt,
-  }));
+  return Array.from({ length: count }, (_, n) => {
+    const amendment = n % 5 === 4;
+    return {
+      referenceNumber: `26SYMV${String(990_000_000 + n).padStart(9, "0")}`,
+      title: `${amendment ? "1η τροποποίηση: " : ""}${pick(WORKS, n)} (${n + 1})`,
+      signedDate: date(-12 - n * 23),
+      authority: pick(AUTHORITIES, n),
+      procedure: pick(["Ανοικτή διαδικασία", "Απευθείας ανάθεση"], n),
+      amountWithoutVat: n === 3 ? null : 18_500 + ((n * 37_123) % 410_000),
+      cancelled: n === cancelledAt,
+      amendment,
+      joint: n % 6 === 2,
+    };
+  });
 }
 
 const TYPES = {
@@ -112,6 +118,14 @@ function payments(count: number, revokedAt = -1): PaymentItem[] {
   });
 }
 
+function contractValue(items: ContractItem[], joint: boolean): number {
+  return items
+    .filter(
+      (item) => !item.cancelled && !item.amendment && item.joint === joint,
+    )
+    .reduce((sum, item) => sum + (item.amountWithoutVat ?? 0), 0);
+}
+
 function moneyFor(contractItems: ContractItem[], paymentItems: PaymentItem[]) {
   const counted = paymentItems.filter((item) => !item.revoked);
   const byType = Object.values(TYPES).flatMap(({ typeId, typeLabel }) => {
@@ -139,9 +153,10 @@ function moneyFor(contractItems: ContractItem[], paymentItems: PaymentItem[]) {
       status: "ok" as const,
       total: contractItems.length,
       complete: true,
-      valueWithoutVat: contractItems
-        .filter((item) => !item.cancelled)
-        .reduce((sum, item) => sum + (item.amountWithoutVat ?? 0), 0),
+      contracts: contractItems.filter((item) => !item.amendment).length,
+      amendments: contractItems.filter((item) => item.amendment).length,
+      valueWithoutVat: contractValue(contractItems, false),
+      jointValueWithoutVat: contractValue(contractItems, true),
       items: contractItems,
     },
     payments: {

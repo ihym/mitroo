@@ -178,8 +178,12 @@ export function CompanyView({
         <SectionFigure
           label="Public contracts"
           section={contracts}
-          value={(data) => data.total.toLocaleString("el-GR")}
-          detail={(data) => `${formatEuros(data.valueWithoutVat)} before VAT`}
+          value={(data) => data.contracts.toLocaleString("el-GR")}
+          detail={(data) =>
+            data.jointValueWithoutVat
+              ? `${formatEuros(data.valueWithoutVat)} alone, ${formatEuros(data.jointValueWithoutVat)} jointly, before VAT`
+              : `${formatEuros(data.valueWithoutVat)} before VAT`
+          }
         />
         <SectionFigure
           label="Payments received"

@@ -92,6 +92,17 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
   `complete: false` and the text say when that cut a list short.
 - Revoked Diavgeia decisions and cancelled or revoked KIMDIS contracts are
   listed with a badge but left out of every total.
+- Each contract counts once. An act linked to an earlier one by
+  `prevReferenceNo` is an amendment: listed with a badge, never counted,
+  since most restate the whole value. An option activation filed without
+  the link counts, which suits it, as it carries new money; one filed with
+  the link is left out, and the text says so. Titles are no guide: "με
+  δικαίωμα προαίρεσης" marks a new contract, and many linked amendments
+  repeat the original title.
+- A contract signed with other contractors counts as a contract, but its
+  value goes to `jointValueWithoutVat`, apart from what the company signed
+  alone, since KIMDIS gives one value for all of them (as Diavgeia's shared
+  awards show no amount). Comparisons use the value signed alone.
 - "Paid" counts only finalised payments (Diavgeia type Β.2.2). A commitment
   (Β.1.3) or an expense approval (Β.2.1) usually precedes the same payment, so
   adding them up would count the money twice; they are listed per type

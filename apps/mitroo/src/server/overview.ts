@@ -5,6 +5,7 @@ import { diavgeiaPayer, diavgeiaReceiverShare } from "@mitroo/sources/diavgeia";
 import {
   PAYMENT_TYPE_ID,
   type CompanyOverview,
+  type ContractItem,
   type ContractsData,
   type OverviewPeriod,
   type PaymentItem,
@@ -132,11 +133,10 @@ async function loadContracts(
   );
 
   let name: string | null = null;
-  const items = contracts.map((contract) => {
-    const member =
-      contract.contractingDataDetails?.contractingMembersDataList?.find(
-        (entry) => entry.vatNumber === afm,
-      );
+  const items = contracts.map((contract): ContractItem => {
+    const members =
+      contract.contractingDataDetails?.contractingMembersDataList ?? [];
+    const member = members.find((entry) => entry.vatNumber === afm);
     // Authorities type names by hand, stray spaces included.
     name ??= member?.name?.replace(/\s+/g, " ").trim() || null;
     return {
@@ -147,12 +147,18 @@ async function loadContracts(
       procedure: contract.procedureType?.value ?? null,
       amountWithoutVat: contract.totalCostWithoutVAT ?? null,
       cancelled: Boolean(contract.cancelled || contract.revoked),
+      amendment: Boolean(contract.prevReferenceNo),
+      joint: members.length > 1,
     };
   });
   const complete = lists.every((list) => list.complete);
-  const valueWithoutVat = items
-    .filter((item) => !item.cancelled)
-    .reduce((sum, item) => sum + (item.amountWithoutVat ?? 0), 0);
+  // Each contract once: amendments restate an earlier contract's value (or,
+  // activating an option, add to it), so only original contracts count.
+  const counted = items.filter((item) => !item.amendment);
+  const value = (joint: boolean) =>
+    counted
+      .filter((item) => !item.cancelled && item.joint === joint)
+      .reduce((sum, item) => sum + (item.amountWithoutVat ?? 0), 0);
   return {
     data: {
       // A cut-short quarter is only known by its count, partial quarters included.
@@ -160,7 +166,10 @@ async function loadContracts(
         ? items.length
         : lists.reduce((sum, list) => sum + list.total, 0),
       complete,
-      valueWithoutVat,
+      contracts: counted.length,
+      amendments: items.length - counted.length,
+      valueWithoutVat: value(false),
+      jointValueWithoutVat: value(true),
       items,
     },
     name,
@@ -291,18 +300,31 @@ export function summarizeOverview(overview: CompanyOverview): string {
     lines.push("KIMDIS contracts: none.");
   } else {
     const largest = [...contracts.items]
-      .filter((item) => !item.cancelled && item.amountWithoutVat !== null)
+      .filter(
+        (item) =>
+          !item.cancelled && !item.amendment && item.amountWithoutVat !== null,
+      )
       .sort((a, b) => (b.amountWithoutVat ?? 0) - (a.amountWithoutVat ?? 0))
       .slice(0, 5);
+    const read = contracts.complete
+      ? ""
+      : ` (only the latest ${contracts.items.length} of ${contracts.total} KIMDIS acts read)`;
+    const joint = contracts.items.filter(
+      (item) => item.joint && !item.amendment,
+    ).length;
     lines.push(
-      `KIMDIS contracts: ${contracts.total}${
-        contracts.complete
-          ? ""
-          : ` (only the latest ${contracts.items.length} read)`
-      }, worth ${euros(contracts.valueWithoutVat)} before VAT.`,
+      `KIMDIS contracts: ${contracts.contracts}${read}, worth ${euros(contracts.valueWithoutVat)} before VAT signed alone${
+        joint
+          ? `, plus ${joint} signed with other contractors worth ${euros(contracts.jointValueWithoutVat)} in all, which KIMDIS does not split`
+          : ""
+      }.${
+        contracts.amendments
+          ? ` Also ${contracts.amendments === 1 ? "1 amendment to a contract" : `${contracts.amendments} amendments to contracts`}, not counted: KIMDIS restates a contract's value in each, and an option they activate adds an amount these totals leave out.`
+          : ""
+      }`,
       ...largest.map(
         (item) =>
-          `- ${euros(item.amountWithoutVat ?? 0)}: ${item.title ?? item.referenceNumber} (${item.authority ?? "unknown authority"}, ${item.signedDate ?? "undated"})`,
+          `- ${euros(item.amountWithoutVat ?? 0)}${item.joint ? " (joint)" : ""}: ${item.title ?? item.referenceNumber} (${item.authority ?? "unknown authority"}, ${item.signedDate ?? "undated"})`,
       ),
     );
   }

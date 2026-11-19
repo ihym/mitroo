@@ -75,6 +75,15 @@ before spending a request on it.
   ΑΔΑΜ (`getAct`, which picks the path from the id: REQ, PROC, AWRD, SYMV,
   PAY). `getChain` reads `adamChain`, the acts linked to one procurement; it
   answers 500 for some acts, so it retries once only.
+- Amendments, extensions, option activations and corrected filings are
+  filed as contracts of their own, linked to the act they change by
+  `prevReferenceNo` (and back by `nextRefNo`). Most restate the whole
+  contract's value; an option activation carries the added amount. Of 50
+  contracts in one quarter for a large contractor, 20 were amendments and
+  held 290 of its 300 million euros (checked 19 November 2026). Some option
+  activations are filed without the link.
+- A contract lists every contractor in `contractingMembersDataList` but has
+  one value for all of them; KIMDIS gives no shares.
 - Notice deadlines (`finalDateFrom`/`finalDateTo`) must be written
   "YYYY-MM-DD HH:mm"; anything else is a 400. Title search ignores case and
   accents and matches a phrase, so a stem (καθαρισμ) finds the most.

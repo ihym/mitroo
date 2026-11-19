@@ -112,11 +112,20 @@ export interface Branch {
 }
 
 export interface ContractsData {
-  /** Every match in KIMDIS, including contracts past the read limit. */
+  /** Every act KIMDIS matched, amendments and those past the read limit included. */
   total: number;
   complete: boolean;
-  /** Sum over the contracts read, excluding cancelled ones. */
+  /** Contracts read that amend no earlier act. */
+  contracts: number;
+  /** Acts read that amend an earlier contract; listed, never counted. */
+  amendments: number;
+  /**
+   * The contracts read that the company signed alone, each once: cancelled
+   * ones and amendments, which restate an earlier value, are left out.
+   */
   valueWithoutVat: number;
+  /** The whole value of contracts signed with other contractors as well. */
+  jointValueWithoutVat: number;
   items: ContractItem[];
 }
 
@@ -129,6 +138,10 @@ export interface ContractItem {
   amountWithoutVat: number | null;
   /** Cancelled or revoked; listed but left out of the totals. */
   cancelled: boolean;
+  /** Amends an earlier act and restates its value; listed, not counted. */
+  amendment: boolean;
+  /** Signed with other contractors too; KIMDIS gives one value for all. */
+  joint: boolean;
 }
 
 export interface PaymentsData {

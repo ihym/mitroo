@@ -1,6 +1,7 @@
 // The public-money tabs of the company view: payments received (Diavgeia)
 // and contracts signed (KIMDIS).
 
+import { cn } from "cn";
 import { useState, type ReactNode } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -155,12 +156,25 @@ export function ContractsTable({
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
-                  {item.cancelled && (
-                    <Badge variant="destructive">Cancelled</Badge>
+                  {(item.cancelled || item.amendment || item.joint) && (
+                    <div className="flex flex-wrap gap-1">
+                      {item.cancelled && (
+                        <Badge variant="destructive">Cancelled</Badge>
+                      )}
+                      {item.amendment && (
+                        <Badge variant="secondary">Amendment</Badge>
+                      )}
+                      {item.joint && <Badge variant="outline">Joint</Badge>}
+                    </div>
                   )}
                 </div>
               </TableCell>
-              <TableCell className="text-right align-top tabular-nums">
+              <TableCell
+                className={cn(
+                  "text-right align-top tabular-nums",
+                  (item.amendment || item.cancelled) && "text-muted-foreground",
+                )}
+              >
                 {item.amountWithoutVat === null
                   ? "—"
                   : formatEuros(item.amountWithoutVat)}
@@ -175,6 +189,14 @@ export function ContractsTable({
         total={data.total}
         onMore={() => setShown(shown + PAGE)}
       />
+      {(data.amendments > 0 || data.jointValueWithoutVat > 0) && (
+        <p className="text-xs text-pretty text-muted-foreground">
+          Totals count each contract once. Amendments restate an earlier
+          contract&apos;s value, so they are listed but not added; contracts
+          signed jointly with others count apart, as KIMDIS gives one value for
+          all the contractors.
+        </p>
+      )}
     </div>
   );
 }
