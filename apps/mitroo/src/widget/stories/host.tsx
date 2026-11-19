@@ -20,7 +20,12 @@ export function Hosted({ view }: { view: View }) {
 function standInApp(): App {
   const host: Pick<
     App,
-    "callServerTool" | "openLink" | "updateModelContext" | "getHostContext"
+    | "callServerTool"
+    | "openLink"
+    | "updateModelContext"
+    | "sendMessage"
+    | "getHostContext"
+    | "getHostCapabilities"
   > = {
     callServerTool: async ({ name, arguments: args = {} }) => {
       action("callServerTool")(name, args);
@@ -35,8 +40,18 @@ function standInApp(): App {
       action("updateModelContext")(params);
       return {};
     },
+    sendMessage: async (params) => {
+      action("sendMessage")(params);
+      return {};
+    },
     // The theme comes from the toolbar instead (.storybook/preview.tsx).
     getHostContext: () => undefined,
+    getHostCapabilities: () => ({
+      openLinks: {},
+      serverTools: {},
+      updateModelContext: { text: {} },
+      message: { text: {} },
+    }),
   };
   // The widget calls nothing else on the host.
   return host as unknown as App;

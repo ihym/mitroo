@@ -43,9 +43,16 @@ before spending a request on it.
 - `/companies/{arGemi}/documents` lists assembly decisions and one-stop-shop
   publications. A decision's `assemblyDecisionUrl` is the API's own
   `downloadFile`, which answered without the key and without RateLimit
-  headers. The decision approving financial statements carries the
-  statements: Skroutz's for 2025 is the full 58-page annual report, with a
-  text layer.
+  headers.
+- Financial statements are filed as decisions whose subject approves or
+  publishes them (`GEMI_STATEMENT_SUBJECTS`), and their file usually holds
+  the statements. Its first page, which GEMI adds, states the financial
+  year; the year before the approving meeting matched it in all 21 filings
+  checked. Of 26 active companies founded before 2021 (12 ΑΕ, 8 ΙΚΕ, 6 ΕΠΕ;
+  checked 19 November 2026), the latest filing was text with labelled
+  figures for 16, text with garbled table labels for 1 (a large group's
+  report), scans or tables as images for 4, the decision alone for 2, and 3
+  had filed nothing. No ΕΠΕ's was readable. Files run from 0.1 to 34 MB.
 - Do not crawl the public site (publicity.businessportal.gr) instead: it uses
   reCAPTCHA and answers back-to-back downloads with 429.
 

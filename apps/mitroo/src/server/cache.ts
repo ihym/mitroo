@@ -363,6 +363,8 @@ export function cachePolicy(
     return byPeriod(criteria?.dateTo);
   }
   if (hostname === "opendata-api.businessportal.gr") {
+    // Filed documents are PDFs, kept in memory only (documents.ts).
+    if (pathname.endsWith("/downloadFile")) return null;
     // Code lists rarely change. Company records can change any day, and name
     // people, so they are gone from disk within a week unless used again.
     return pathname.includes("/metadata/")

@@ -1,5 +1,6 @@
 // The text of a public document, for the model to read or summarise: a
-// Diavgeia decision by its ΑΔΑ, or a KIMDIS act by its ΑΔΑΜ.
+// Diavgeia decision by its ΑΔΑ, a KIMDIS act by its ΑΔΑΜ, or a GEMI filing,
+// financial statements included, by the company's GEMI number and its ΚΑΚ.
 
 import { diavgeiaDocumentUrl } from "@mitroo/sources/diavgeia";
 import { kimdisAttachmentUrl } from "@mitroo/sources/kimdis";
@@ -10,7 +11,8 @@ import type { Sources } from "./sources";
 const MAX_CHARS = 30_000;
 const KEEP_DOCUMENTS = 50;
 
-export type DocumentId = { ada: string } | { adam: string };
+export type DocumentId =
+  { ada: string } | { adam: string } | { arGemi: number; kak: string };
 
 interface Extracted {
   pages: string[];
@@ -28,18 +30,9 @@ export async function readDocument(
   id: DocumentId,
   fromPage: number,
 ): Promise<string> {
-  const { url, label, link } =
-    "ada" in id
-      ? {
-          url: diavgeiaDocumentUrl(id.ada),
-          label: `Diavgeia decision ${id.ada}`,
-          link: diavgeiaDecisionUrl(id.ada),
-        }
-      : {
-          url: kimdisAttachmentUrl(id.adam),
-          label: `KIMDIS act ${id.adam}`,
-          link: kimdisAttachmentUrl(id.adam),
-        };
+  const found = await locate(sources, id);
+  if (typeof found === "string") return found;
+  const { url, label, link } = found;
 
   let document = extracted.get(url);
   if (!document) {
@@ -85,12 +78,59 @@ export async function readDocument(
   ].join("\n");
 }
 
+/** Where a document is, or why it cannot be read. */
+async function locate(
+  sources: Sources,
+  id: DocumentId,
+): Promise<{ url: string; label: string; link: string } | string> {
+  if ("ada" in id) {
+    return {
+      url: diavgeiaDocumentUrl(id.ada),
+      label: `Diavgeia decision ${id.ada}`,
+      link: diavgeiaDecisionUrl(id.ada),
+    };
+  }
+  if ("adam" in id) {
+    const url = kimdisAttachmentUrl(id.adam);
+    return { url, label: `KIMDIS act ${id.adam}`, link: url };
+  }
+  if (!sources.gemi) {
+    return "GEMI filings need a GEMI API key, and none is configured.";
+  }
+  // The filing list has each file's address; the overview has usually just
+  // read it, so it comes from the cache.
+  const { decision = [] } = await sources.gemi.getCompanyDocuments(id.arGemi);
+  const filing = decision?.find((entry) => entry.kak === id.kak);
+  if (!filing?.assemblyDecisionUrl) {
+    return `GEMI lists no file for ΚΑΚ ${id.kak} of company ${id.arGemi}; check both against the company overview.`;
+  }
+  const subject = filing.decisionSubject?.trim();
+  return {
+    url: filing.assemblyDecisionUrl,
+    label: `GEMI filing ΚΑΚ ${id.kak}${subject ? ` (${subject})` : ""}`,
+    link: filing.assemblyDecisionUrl,
+  };
+}
+
 async function extractPages(bytes: Uint8Array): Promise<string[]> {
   // pdf.js is large, so it loads on the first document rather than at start.
   const { extractText, getDocumentProxy } = await import("unpdf");
   const pdf = await getDocumentProxy(bytes);
   const { text } = await extractText(pdf, { mergePages: false });
-  return text;
+  return text.map(separateAmounts);
+}
+
+/**
+ * Table rows in filed statements often come out run together, as in
+ * "15.375,4015.207,95Κύκλος εργασιών": this year's amount, last year's and
+ * the label. A space after an amount's two decimals keeps them apart when
+ * another whole amount or a word follows; a number like 0,125 stays whole.
+ */
+export function separateAmounts(page: string): string {
+  return page.replace(
+    /(\d,\d{2})(?=-?\d{1,3}(?:\.\d{3})*,\d{2}(?!\d)|\p{L})/gu,
+    "$1 ",
+  );
 }
 
 function plural(count: number, noun: string): string {

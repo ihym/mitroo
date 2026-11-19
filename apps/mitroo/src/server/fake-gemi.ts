@@ -125,8 +125,11 @@ const documents = {
       dateAssemblyDecided: "2025-06-20",
       assembly: "Γενική Συνέλευση",
       decisionSubject: "Έγκριση οικονομικών καταστάσεων",
+      decisionSubjectID: "79",
       summary: "Έγκριση των οικονομικών καταστάσεων της χρήσης 2024.",
       kak: "5212345",
+      // Real filings point at the API's downloadFile; this one leads nowhere.
+      assemblyDecisionUrl: "https://example.com/statements.pdf",
       dateRegistrated: "2025-07-02",
       applicationStatusDescription: "Ολοκληρωμένη",
     },

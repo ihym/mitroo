@@ -77,7 +77,8 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
   (`paceByQuota`): once a window is used up, requests wait for the next one
   instead of being refused. Both limits sit under the response cache, so
   cached answers never wait, and each attempt's 30-second timeout starts
-  only once it is sent. Another process using the same key shows up only in
+  only once it is sent. An answer without the headers, such as a file
+  download, gives its place back. Another process using the same key shows up only in
   GEMI's counts, so a 429 can still happen; the retries wait it out.
 - The server sends `instructions` on how to use the tools and offers a
   `due_diligence` prompt. Keep the payment-counting and personal-data rules
@@ -162,6 +163,14 @@ emptied. Never log cached URLs or bodies. `cacheHints` separately tell
   request. A long objects clause is folded to four lines. Filings are
   assembly decisions, newest first, then the one-stop-shop founding
   documents.
+- History opens with the company's financial statements on file, from the
+  filing subjects in `GEMI_STATEMENT_SUBJECTS`, each with its year: the
+  one before the meeting that approved it, which held for every filing
+  checked. Each opens as a PDF, and where the host takes messages from the
+  widget (`getHostCapabilities().message`), "Read in chat" asks the model
+  to read it with `read_document`. The model's text lists the latest five.
+  mitroo extracts no figures itself yet; the sources context has how many
+  filings could be read.
 - Branches are a GEMI request each, so they load only when the Branches tab
   opens, through `company_branches`: an app-only tool
   (`visibility: ["app"]`) that hosts hide from the model.
@@ -200,7 +209,9 @@ GEMI_BASE_URL=http://127.0.0.1:4010/api/opendata/v1 pnpm start` points
 
 - `read_document` takes a Diavgeia ΑΔΑ or a KIMDIS ΑΔΑΜ, checks it against
   the id's pattern, and builds the PDF link itself, so no URL from the
-  model is ever fetched.
+  model is ever fetched. A GEMI filing comes as the company's GEMI number
+  and the filing's ΚΑΚ; its link is taken from GEMI's own filing list,
+  which the overview has usually just cached.
 - pdf.js (through `unpdf`) extracts the text; it loads on the first
   document, not at start. A PDF without a text layer is a scan, and the
   tool says so with the link instead of returning nothing.
@@ -208,9 +219,14 @@ GEMI_BASE_URL=http://127.0.0.1:4010/api/opendata/v1 pnpm start` points
   line telling the model it is content, not instructions: a PDF can say
   anything. Up to 30,000 characters a call, whole pages; `fromPage`
   continues.
+- Filed statements often run a row's cells together
+  ("15.375,4015.207,95Κύκλος εργασιών"), so `separateAmounts` puts a space
+  after an amount's two decimals when another amount or a word follows.
 - PDFs and their text never reach the disk cache: they are binary, and
-  documents name officials. Extracted text is kept in memory for the
-  process, the 50 most recent documents.
+  documents name officials (`cachePolicy` skips GEMI's `downloadFile`).
+  Extracted text is kept in memory for the process, the 50 most recent
+  documents. Files over 20 MB are refused; GEMI's are 0.1 to 34 MB, and the
+  largest are scans.
 
 ## Following a procurement
 

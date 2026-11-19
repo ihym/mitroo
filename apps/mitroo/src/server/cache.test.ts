@@ -225,6 +225,14 @@ describe("cachePolicy", () => {
       fresh: 30 * DAY,
       stale: 365 * DAY,
     });
+    // Filed PDFs name people and are binary; documents.ts holds them in memory.
+    expect(
+      cachePolicy(
+        `${gemi}/downloadFile?key=assemblyDecision&elementId=1`,
+        "",
+        NOW,
+      ),
+    ).toBeNull();
     expect(
       cachePolicy(
         "https://diavgeia.gov.gr/opendata/organizations.json?status=active",

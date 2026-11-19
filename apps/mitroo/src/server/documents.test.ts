@@ -1,6 +1,7 @@
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { describe, expect, it } from "vitest";
+import { separateAmounts } from "./documents";
 import { createMitrooServer } from "./server";
 import { createSources } from "./sources";
 
@@ -36,13 +37,34 @@ function pdf(pages: string[]): Uint8Array<ArrayBuffer> {
 }
 
 const DECISION = "9ΒΨΜ46ΜΠΤΜ-ΔΡΘ";
+const GEMI = "https://opendata-api.businessportal.gr/api/opendata/v1";
+const STATEMENTS = `${GEMI}/downloadFile?key=assemblyDecision&elementId=1`;
 
 async function connect() {
   const requested: string[] = [];
   const server = createMitrooServer({
     sources: createSources({
+      gemiApiKey: "test",
       fetch: async (url) => {
         requested.push(url);
+        if (url === `${GEMI}/companies/990000001000/documents`) {
+          return Response.json({
+            decision: [
+              {
+                kak: "4980000",
+                decisionSubject: "Έγκριση οικονομικών καταστάσεων",
+                decisionSubjectID: "79",
+                assemblyDecisionUrl: STATEMENTS,
+              },
+            ],
+            publication: [],
+          });
+        }
+        if (url === STATEMENTS) {
+          return new Response(pdf(["Year 2025", "Turnover 1.250.000"]), {
+            headers: { "content-type": "application/pdf" },
+          });
+        }
         if (url.endsWith(encodeURIComponent(DECISION))) {
           return new Response(
             pdf(["Payment approved", "Signed by the mayor"]),
@@ -100,6 +122,32 @@ describe("read_document", () => {
     expect(text(result)).toContain("Pages 2–2 of 2.");
   });
 
+  it("reads a GEMI filing by the company's GEMI number and its ΚΑΚ", async () => {
+    const { client, requested } = await connect();
+
+    const result = await client.callTool({
+      name: "read_document",
+      arguments: { arGemi: 990000001000, kak: "4980000" },
+    });
+
+    expect(requested).toContain(STATEMENTS);
+    expect(text(result)).toContain(
+      "GEMI filing ΚΑΚ 4980000 (Έγκριση οικονομικών καταστάσεων), 2 pages",
+    );
+    expect(text(result)).toContain("Turnover 1.250.000");
+  });
+
+  it("says so when the company has no filing with that ΚΑΚ", async () => {
+    const { client } = await connect();
+
+    const result = await client.callTool({
+      name: "read_document",
+      arguments: { arGemi: 990000001000, kak: "1" },
+    });
+
+    expect(text(result)).toContain("GEMI lists no file for ΚΑΚ 1");
+  });
+
   it("refuses ids that are not decision or act ids", async () => {
     const { client, requested } = await connect();
 
@@ -121,5 +169,22 @@ describe("read_document", () => {
     });
 
     expect(text(result)).toMatch(/has no document/);
+  });
+});
+
+describe("separateAmounts", () => {
+  it("parts amounts that a statement's table runs together", () => {
+    expect(separateAmounts("15.375,4015.207,95Κύκλος εργασιών (καθαρός)")).toBe(
+      "15.375,40 15.207,95 Κύκλος εργασιών (καθαρός)",
+    );
+    expect(separateAmounts("-204,49-4.597,83Αποτελέσματα προ φόρων")).toBe(
+      "-204,49 -4.597,83 Αποτελέσματα προ φόρων",
+    );
+  });
+
+  it("leaves numbers with more decimals and ordinary text alone", () => {
+    for (const text of ["συντελεστής 0,125", "ν. 4308/2014", "1.250,00 €"]) {
+      expect(separateAmounts(text)).toBe(text);
+    }
   });
 });

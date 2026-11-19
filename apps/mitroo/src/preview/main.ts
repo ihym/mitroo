@@ -146,6 +146,7 @@ async function show(
       serverTools: {},
       logging: {},
       updateModelContext: { text: {} },
+      message: { text: {} },
     },
     { hostContext: { theme, displayMode: "inline", locale: "el-GR" } },
   );
@@ -158,6 +159,11 @@ async function show(
   };
   bridge.onupdatemodelcontext = async ({ content }) => {
     model.textContent = `Context update from the widget:\n${textOf(content)}`;
+    return {};
+  };
+  // A real host would post it to the chat as the person's message.
+  bridge.onmessage = async ({ content }) => {
+    model.textContent = `Message the widget sent to the chat:\n${textOf(content)}`;
     return {};
   };
   bridge.oninitialized = async () => {

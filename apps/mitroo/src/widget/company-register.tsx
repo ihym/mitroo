@@ -27,6 +27,7 @@ import {
   type Branch,
   type RegisterCompany,
   type RegisterSection,
+  type StatementsFiling,
 } from "@/shared/overview";
 import { formatDate, isActive } from "./format";
 import { MoreRows, NothingFound, PAGE } from "./parts";
@@ -291,49 +292,139 @@ export function HistoryPanel({
     );
   }
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-4">
+      {company.statements.length > 0 && (
+        <Statements app={app} company={company} />
+      )}
+      <section className="flex flex-col gap-2">
+        {company.statements.length > 0 && (
+          <h2 className="text-sm font-medium">All filings</h2>
+        )}
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-24">Registered</TableHead>
+              <TableHead>Filing</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {company.filings.slice(0, shown).map((filing, index) => (
+              <TableRow key={filing.kak ?? index}>
+                <TableCell className="align-top tabular-nums">
+                  {filing.date ? formatDate(filing.date) : "—"}
+                </TableCell>
+                <TableCell className="whitespace-normal">
+                  <div className="flex flex-col gap-0.5">
+                    {filing.url ? (
+                      <Button
+                        variant="link"
+                        className="h-auto justify-start p-0 text-left whitespace-normal"
+                        onClick={() =>
+                          filing.url && void app.openLink({ url: filing.url })
+                        }
+                      >
+                        {filing.subject ?? "Filing"}
+                      </Button>
+                    ) : (
+                      <span className="font-medium">
+                        {filing.subject ?? "Filing"}
+                      </span>
+                    )}
+                    {filing.summary && (
+                      <span className="text-pretty">{filing.summary}</span>
+                    )}
+                    <span className="text-xs text-muted-foreground">
+                      {[
+                        filing.decidedBy,
+                        filing.status,
+                        filing.kak && `ΚΑΚ ${filing.kak}`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        <MoreRows
+          shown={shown}
+          read={company.filings.length}
+          total={company.filings.length}
+          onMore={() => setShown(shown + PAGE)}
+        />
+      </section>
+    </div>
+  );
+}
+
+/** Statement filings shown before asking for more. */
+const STATEMENTS_SHOWN = 5;
+
+/** A company's financial statements on file, to open or have read in the chat. */
+function Statements({ app, company }: { app: App; company: RegisterCompany }) {
+  const [shown, setShown] = useState(STATEMENTS_SHOWN);
+  // Hosts that cannot take a message from the widget get the files only.
+  const canAsk = Boolean(app.getHostCapabilities()?.message);
+
+  function ask(filing: StatementsFiling) {
+    const year = filing.year ? `${filing.year} ` : "";
+    void app.sendMessage({
+      role: "user",
+      content: [
+        {
+          type: "text",
+          text: `Read the ${year}financial statements of ${company.name} filed with GEMI (read_document with arGemi ${company.arGemi} and ΚΑΚ ${filing.kak}) and summarise turnover, profit before tax, net profit, equity and total assets.`,
+        },
+      ],
+    });
+  }
+
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-sm font-medium">Financial statements</h2>
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="w-24">Registered</TableHead>
-            <TableHead>Filing</TableHead>
+            <TableHead className="w-16">Year</TableHead>
+            <TableHead className="w-24">Filed</TableHead>
+            <TableHead>
+              <span className="sr-only">Actions</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {company.filings.slice(0, shown).map((filing, index) => (
-            <TableRow key={filing.kak ?? index}>
-              <TableCell className="align-top tabular-nums">
+          {company.statements.slice(0, shown).map((filing) => (
+            <TableRow key={filing.kak}>
+              <TableCell className="tabular-nums">
+                {filing.year ?? "—"}
+              </TableCell>
+              <TableCell className="tabular-nums">
                 {filing.date ? formatDate(filing.date) : "—"}
               </TableCell>
-              <TableCell className="whitespace-normal">
-                <div className="flex flex-col gap-0.5">
-                  {filing.url ? (
+              <TableCell>
+                <div className="flex flex-wrap justify-end gap-2">
+                  {filing.url && (
                     <Button
-                      variant="link"
-                      className="h-auto justify-start p-0 text-left whitespace-normal"
+                      variant="outline"
+                      size="sm"
                       onClick={() =>
                         filing.url && void app.openLink({ url: filing.url })
                       }
                     >
-                      {filing.subject ?? "Filing"}
+                      Open
                     </Button>
-                  ) : (
-                    <span className="font-medium">
-                      {filing.subject ?? "Filing"}
-                    </span>
                   )}
-                  {filing.summary && (
-                    <span className="text-pretty">{filing.summary}</span>
+                  {canAsk && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => ask(filing)}
+                    >
+                      Read in chat
+                    </Button>
                   )}
-                  <span className="text-xs text-muted-foreground">
-                    {[
-                      filing.decidedBy,
-                      filing.status,
-                      filing.kak && `ΚΑΚ ${filing.kak}`,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
                 </div>
               </TableCell>
             </TableRow>
@@ -342,11 +433,16 @@ export function HistoryPanel({
       </Table>
       <MoreRows
         shown={shown}
-        read={company.filings.length}
-        total={company.filings.length}
+        read={company.statements.length}
+        total={company.statements.length}
         onMore={() => setShown(shown + PAGE)}
       />
-    </div>
+      <p className="text-xs text-pretty text-muted-foreground">
+        The year is the one before the meeting that approved the statements;
+        each file's first page states it. Some companies file scans, which
+        cannot be read as text.
+      </p>
+    </section>
   );
 }
 

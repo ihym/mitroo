@@ -103,6 +103,32 @@ describe("paceByQuota", () => {
     expect(sent.slice(7)).toEqual([5_000, 60_000, 60_000]);
   });
 
+  it("gives the place back when an answer is not counted", async () => {
+    const clock = { now: 0 };
+    const { fetch, sent } = register(8, 60_000, clock);
+    const downloads: string[] = [];
+    const paced = paceByQuota(
+      async (url) => {
+        if (!url.includes("/downloadFile")) return fetch();
+        downloads.push(url);
+        return new Response("%PDF");
+      },
+      async () => {},
+      () => clock.now,
+    );
+
+    await paced("https://gemi.example/companies");
+    for (let index = 0; index < 10; index++) {
+      await paced("https://gemi.example/downloadFile?elementId=1");
+    }
+    for (let index = 0; index < 7; index++) {
+      await paced("https://gemi.example/companies");
+    }
+
+    expect(downloads).toHaveLength(10);
+    expect(sent).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+  });
+
   it("does not slow a register that reports no quota", async () => {
     const sleep = vi.fn(async () => {});
     const paced = paceByQuota(async () => Response.json([]), sleep);

@@ -1,13 +1,18 @@
 // A company's GEMI record, shaped for the widget's register, people,
 // history and capital panels, and the lines the model reads about it.
 
-import type { GemiCompany, GemiDocumentSet } from "@mitroo/sources/gemi";
+import {
+  GEMI_STATEMENT_SUBJECTS,
+  type GemiCompany,
+  type GemiDocumentSet,
+} from "@mitroo/sources/gemi";
 import type {
   Branch,
   Filing,
   RegisterCompany,
   RegisterPerson,
   RegisterSection,
+  StatementsFiling,
 } from "../shared/overview";
 import { describeError } from "./errors";
 import type { Sources } from "./sources";
@@ -104,6 +109,7 @@ export function registerCompany(
     capital: capitalFacts(company),
     branches: company.branch ?? [],
     filings: filings(documents),
+    statements: statements(documents),
   };
 }
 
@@ -187,6 +193,26 @@ function filings(documents: GemiDocumentSet): Filing[] {
   ].slice(0, MAX_FILINGS);
 }
 
+function statements(documents: GemiDocumentSet): StatementsFiling[] {
+  return (documents.decision ?? [])
+    .flatMap((decision): StatementsFiling[] => {
+      if (!decision.kak) return [];
+      if (!GEMI_STATEMENT_SUBJECTS.has(decision.decisionSubjectID ?? "")) {
+        return [];
+      }
+      const meeting = Number(decision.dateAssemblyDecided?.slice(0, 4));
+      return [
+        {
+          year: meeting ? meeting - 1 : null,
+          date: decision.dateRegistrated ?? decision.dateAnnounced ?? null,
+          kak: decision.kak,
+          url: decision.assemblyDecisionUrl ?? null,
+        },
+      ];
+    })
+    .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+}
+
 export function describeRegister(register: RegisterSection): string[] {
   if (register.status === "no-key") {
     return ["GEMI: not checked, because no GEMI API key is configured."];
@@ -240,6 +266,19 @@ export function describeRegister(register: RegisterSection): string[] {
   }
   if (company.branches.length) {
     lines.push(`Branches: ${company.branches.length}.`);
+  }
+  if (company.statements.length) {
+    lines.push(
+      `Financial statements filed: ${company.statements
+        .slice(0, 5)
+        .map(
+          (filing) =>
+            `${filing.year ? `${filing.year}, ` : ""}ΚΑΚ ${filing.kak}`,
+        )
+        .join(
+          "; ",
+        )}. Read one with read_document, arGemi ${company.arGemi} and its ΚΑΚ; the year is inferred from the approving meeting, and the file's first page states it.`,
+    );
   }
   const recent = company.filings.filter((filing) => filing.date).slice(0, 3);
   if (recent.length) {

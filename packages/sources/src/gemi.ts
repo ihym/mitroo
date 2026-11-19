@@ -152,6 +152,23 @@ export type GemiMetadataList =
   | "gemiOffices"
   | "assemblySubjects";
 
+/**
+ * Filing subjects (`decisionSubjectID`, from /metadata/assemblySubjects) that
+ * approve or publish a year's financial statements, consolidated ones (48)
+ * included. Liquidation balance sheets (11, 22, 72) and interim statements
+ * for a dividend (95) are not a year's statements.
+ */
+export const GEMI_STATEMENT_SUBJECTS: ReadonlySet<string> = new Set([
+  "4",
+  "7",
+  "8",
+  "17",
+  "42",
+  "48",
+  "78",
+  "79",
+]);
+
 /** Search filters; the API needs at least one and combines them with AND. */
 export interface GemiCompanySearch {
   arGemi?: number;

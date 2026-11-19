@@ -39,7 +39,7 @@ import { trackLookup } from "./cache";
 import { describeChain } from "./chain";
 import { forHost, pickOne, progress, type Waiting } from "./client";
 import { comparedCompany, describeComparison, MAX_COMPARED } from "./compare";
-import { readDocument } from "./documents";
+import { readDocument, type DocumentId } from "./documents";
 import { describeError } from "./errors";
 import { branchOf, MAX_BRANCHES } from "./register";
 import { describeSearch, findCompanies } from "./search";
@@ -538,10 +538,20 @@ export function createMitrooServer(options: ServerOptions): McpServer {
     {
       title: "Read a public document",
       description:
-        "Get the text of a public document to read, quote or summarise: a Diavgeia decision by its ΑΔΑ (such as 9ΒΨΜ46ΜΠΤΜ-ΔΡΘ), or a KIMDIS act by its ΑΔΑΜ (such as 26SYMV017126952 for a contract or 26PROC020113355 for a tender notice). Other tools' answers give these ids. Long documents come in parts; ask for the next with fromPage.",
+        "Get the text of a public document to read, quote or summarise: a Diavgeia decision by its ΑΔΑ (such as 9ΒΨΜ46ΜΠΤΜ-ΔΡΘ), a KIMDIS act by its ΑΔΑΜ (such as 26SYMV017126952 for a contract or 26PROC020113355 for a tender notice), or a GEMI filing by the company's GEMI number and the filing's ΚΑΚ, which is how to read a company's financial statements. Other tools' answers give these ids. Long documents come in parts; ask for the next with fromPage.",
       inputSchema: z.object({
         ada: z.string().optional().describe("A Diavgeia decision's ΑΔΑ."),
         adam: z.string().optional().describe("A KIMDIS act's ΑΔΑΜ."),
+        arGemi: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe("The company's GEMI number, with kak."),
+        kak: z
+          .string()
+          .optional()
+          .describe("A GEMI filing's ΚΑΚ, with arGemi."),
         fromPage: z
           .number()
           .int()
@@ -551,22 +561,36 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       }),
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    async ({ ada, adam, fromPage = 1 }, ctx): Promise<CallToolResult> => {
+    async (
+      { ada, adam, arGemi, kak, fromPage = 1 },
+      ctx,
+    ): Promise<CallToolResult> => {
       const id = ada?.trim().toUpperCase();
       const reference = adam?.trim().toUpperCase();
-      if (
-        id ? !isDiavgeiaAda(id) : !reference || !isKimdisReference(reference)
-      ) {
+      const filing = kak?.trim();
+      const document: DocumentId | null = id
+        ? isDiavgeiaAda(id)
+          ? { ada: id }
+          : null
+        : reference
+          ? isKimdisReference(reference)
+            ? { adam: reference }
+            : null
+          : arGemi && filing && /^\d+$/.test(filing)
+            ? { arGemi, kak: filing }
+            : null;
+      if (!document) {
         return failure(
-          "Give a Diavgeia ΑΔΑ (such as 9ΒΨΜ46ΜΠΤΜ-ΔΡΘ) or a KIMDIS ΑΔΑΜ (such as 26SYMV017126952).",
+          "Give a Diavgeia ΑΔΑ (such as 9ΒΨΜ46ΜΠΤΜ-ΔΡΘ), a KIMDIS ΑΔΑΜ (such as 26SYMV017126952), or a GEMI number with a filing's ΚΑΚ.",
         );
       }
-      const document = await readDocument(
-        sources.withSignal(ctx.mcpReq.signal),
-        id ? { ada: id } : { adam: reference! },
-        fromPage,
+      return text(
+        await readDocument(
+          sources.withSignal(ctx.mcpReq.signal),
+          document,
+          fromPage,
+        ),
       );
-      return text(document);
     },
   );
 

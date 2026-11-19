@@ -58,6 +58,21 @@ export interface RegisterCompany {
   branches: number[];
   /** Assembly decisions and founding documents, newest first. */
   filings: Filing[];
+  /** Filings of financial statements, newest first; not cut like `filings`. */
+  statements: StatementsFiling[];
+}
+
+/** A filing of a year's financial statements, which read_document can open. */
+export interface StatementsFiling {
+  /**
+   * The financial year it most likely covers: the one before the meeting
+   * that approved it. The file's first page states it exactly.
+   */
+  year: number | null;
+  /** When GEMI registered it. */
+  date: string | null;
+  kak: string;
+  url: string | null;
 }
 
 export interface RegisterPerson {

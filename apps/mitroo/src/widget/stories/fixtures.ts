@@ -14,6 +14,7 @@ import type {
   OverviewPeriod,
   PaymentItem,
   RegisterCompany,
+  StatementsFiling,
 } from "@/shared/overview";
 import type { CompanySearch } from "@/shared/search";
 import type { TenderItem, TenderSearch } from "@/shared/tenders";
@@ -176,6 +177,17 @@ function filings(count: number): Filing[] {
   }));
 }
 
+/** A year's statements filed each autumn, the latest year first. */
+function statements(count: number): StatementsFiling[] {
+  const lastYear = new Date().getFullYear() - 1;
+  return Array.from({ length: count }, (_, n) => ({
+    year: lastYear - n,
+    date: date(-60 - n * 365),
+    kak: String(4_980_000 + n),
+    url: "https://example.com/",
+  }));
+}
+
 const alfaRegister: RegisterCompany = {
   arGemi: 990000001000,
   name: "ΑΛΦΑ ΤΕΧΝΙΚΗ ΑΝΩΝΥΜΗ ΕΤΑΙΡΕΙΑ ΚΑΤΑΣΚΕΥΩΝ",
@@ -243,12 +255,12 @@ const alfaRegister: RegisterCompany = {
     },
   ],
   capital: [
-    { label: "Capital stock", value: "1.250.000,00 €" },
-    { label: "Shares: Number of stocks", value: "125.000" },
-    { label: "Shares: Nominal value", value: "10,00 €" },
+    { label: "Share capital", value: "1.250.000,00 €" },
+    { label: "Shares (Ονομαστικές, Κοινές)", value: "125.000 of 10,00 €" },
   ],
   branches: [990000001001, 990000001002, 990000001003],
   filings: filings(13),
+  statements: statements(4),
 };
 
 export const BRANCHES: Branch[] = [
@@ -312,9 +324,10 @@ const betaRegister: RegisterCompany = {
     },
   ],
   people: [alfaRegister.people[1]!],
-  capital: [{ label: "Capital stock", value: "5.000,00 €" }],
+  capital: [{ label: "Share capital", value: "5.000,00 €" }],
   branches: [],
   filings: filings(2),
+  statements: [],
 };
 
 export const beta: CompanyOverview = {
@@ -348,6 +361,7 @@ export const gamma: CompanyOverview = {
       people: [],
       capital: [],
       filings: [],
+      statements: [],
     },
   },
   ...moneyFor([], []),

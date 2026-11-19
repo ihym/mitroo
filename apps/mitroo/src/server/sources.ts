@@ -168,11 +168,13 @@ export function paceByQuota(
   const quotas = new Map<string, { remaining: number; resetAt: number }>();
   return async (url, init) => {
     const host = new URL(url).hostname;
+    let taken: { remaining: number } | undefined;
     for (;;) {
       const quota = quotas.get(host);
       if (!quota || quota.resetAt <= now()) break;
       if (quota.remaining > 0) {
         quota.remaining--;
+        taken = quota;
         break;
       }
       await sleep(quota.resetAt - now());
@@ -180,11 +182,10 @@ export function paceByQuota(
     const response = await fetch(url, init);
     const remaining = Number(response.headers.get("ratelimit-remaining"));
     const reset = Number(response.headers.get("ratelimit-reset"));
-    if (
-      response.headers.has("ratelimit-remaining") &&
-      Number.isFinite(remaining) &&
-      Number.isFinite(reset)
-    ) {
+    if (!response.headers.has("ratelimit-remaining")) {
+      // Not counted, such as GEMI's file downloads: give the place back.
+      if (taken) taken.remaining++;
+    } else if (Number.isFinite(remaining) && Number.isFinite(reset)) {
       const resetAt = now() + reset * 1000;
       const previous = quotas.get(host);
       // Within the same window, trust whichever count is lower: an earlier

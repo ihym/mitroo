@@ -116,10 +116,12 @@ Read-only. Shows the mitroo widget in hosts that support MCP Apps.
 
 #### `read_document`
 
-Get the text of a public document to read, quote or summarise: a Diavgeia decision by its ΑΔΑ (such as 9ΒΨΜ46ΜΠΤΜ-ΔΡΘ), or a KIMDIS act by its ΑΔΑΜ (such as 26SYMV017126952 for a contract or 26PROC020113355 for a tender notice). Other tools' answers give these ids. Long documents come in parts; ask for the next with fromPage.
+Get the text of a public document to read, quote or summarise: a Diavgeia decision by its ΑΔΑ (such as 9ΒΨΜ46ΜΠΤΜ-ΔΡΘ), a KIMDIS act by its ΑΔΑΜ (such as 26SYMV017126952 for a contract or 26PROC020113355 for a tender notice), or a GEMI filing by the company's GEMI number and the filing's ΚΑΚ, which is how to read a company's financial statements. Other tools' answers give these ids. Long documents come in parts; ask for the next with fromPage.
 
 - `ada` (string, optional): A Diavgeia decision's ΑΔΑ.
 - `adam` (string, optional): A KIMDIS act's ΑΔΑΜ.
+- `arGemi` (integer, optional): The company's GEMI number, with kak.
+- `kak` (string, optional): A GEMI filing's ΚΑΚ, with arGemi.
 - `fromPage` (integer, optional): The page to start from; 1 unless continuing.
 
 Read-only.

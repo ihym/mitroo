@@ -115,6 +115,18 @@ describe("the GEMI register in a company overview", () => {
       null,
     ]);
     expect(text(result)).toContain("Also known as: SKROUTZ SOCIETE");
+    // The year before the meeting that approved them.
+    expect(company.statements).toEqual([
+      {
+        year: 2024,
+        date: "2025-07-02",
+        kak: "5212345",
+        url: "https://example.com/statements.pdf",
+      },
+    ]);
+    expect(text(result)).toContain(
+      "Financial statements filed: 2024, ΚΑΚ 5212345.",
+    );
     expect(text(result)).toContain("Branches: 1.");
     expect(text(result)).toContain("Latest GEMI filings: 2025-07-02");
   });
