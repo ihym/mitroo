@@ -58,7 +58,11 @@ export async function readDocument(
   let text = "";
   let lastPage = fromPage - 1;
   for (let index = fromPage - 1; index < pages.length; index++) {
-    const page = `--- page ${index + 1} ---\n${pages[index]!.trim()}\n`;
+    const content = pages[index]!.trim();
+    const warning = isGarbled(content)
+      ? " (some words are garbled by the PDF's fonts: trust its numbers, not the labels beside them)"
+      : "";
+    const page = `--- page ${index + 1}${warning} ---\n${content}\n`;
     // Always include at least one page, even a long one, cut if need be.
     if (text && text.length + page.length > MAX_CHARS) break;
     text += page.slice(0, MAX_CHARS);
@@ -118,6 +122,20 @@ async function extractPages(bytes: Uint8Array): Promise<string[]> {
   const pdf = await getDocumentProxy(bytes);
   const { text } = await extractText(pdf, { mergePages: false });
   return text.map(separateAmounts);
+}
+
+/** Symbol-only tokens such as !"#$%&'(, but not dot leaders or (1.234). */
+const GARBLED_TOKEN =
+  /^[^\p{L}\p{N}]*[!"#$%&'*+/:;<=>?@[\\\]^_`{|}~][^\p{L}]*$/u;
+
+/**
+ * Whether a page's text layer garbles words: some PDFs, large groups'
+ * statements among them, embed fonts whose letters extract as symbols, so a
+ * row reads `!"#$%&'( 4.15 157.188.807` with only its numbers intact.
+ */
+export function isGarbled(page: string): boolean {
+  const tokens = page.split(/\s+/).filter((token) => token.length >= 3);
+  return tokens.filter((token) => GARBLED_TOKEN.test(token)).length >= 5;
 }
 
 /**

@@ -253,6 +253,11 @@ GEMI_BASE_URL=http://127.0.0.1:4010/api/opendata/v1 pnpm start` points
 - Filed statements often run a row's cells together
   ("15.375,4015.207,95Κύκλος εργασιών"), so `separateAmounts` puts a space
   after an amount's two decimals when another amount or a word follows.
+- Some PDFs embed fonts whose letters extract as symbols, so a row reads
+  `!"#$%&'( 4.15 157.188.807`. A page with five or more symbol-only words
+  (`isGarbled`) is headed with a warning to trust its numbers, not the
+  labels beside them. In Skroutz's 2025 report that flagged the statement
+  and note pages and nothing in three other filings.
 - PDFs and their text never reach the disk cache: they are binary, and
   documents name officials (`cachePolicy` skips GEMI's `downloadFile`).
   Extracted text is kept in memory for the process, the 50 most recent

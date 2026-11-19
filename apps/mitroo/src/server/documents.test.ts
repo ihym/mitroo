@@ -1,7 +1,7 @@
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { describe, expect, it } from "vitest";
-import { separateAmounts } from "./documents";
+import { isGarbled, separateAmounts } from "./documents";
 import { createMitrooServer } from "./server";
 import { createSources } from "./sources";
 
@@ -186,5 +186,27 @@ describe("separateAmounts", () => {
     for (const text of ["συντελεστής 0,125", "ν. 4308/2014", "1.250,00 €"]) {
       expect(separateAmounts(text)).toBe(text);
     }
+  });
+});
+
+describe("isGarbled", () => {
+  it("spots a text layer whose letters came out as symbols", () => {
+    const rows = [
+      `!"#$%&'( 4.15 157.188.807 131.132.877`,
+      `)*%+,( !"#-./0+"0 4.16 (103.284.691) (86.301.179)`,
+      `"'()* +,-./0 53.904.116 44.831.698`,
+      `1,'23 /%,45 &6μ&+3##&7%-( 4.17 661.027 535.173`,
+    ].join("\n");
+    expect(isGarbled(rows)).toBe(true);
+  });
+
+  it("leaves ordinary pages, contents and amounts alone", () => {
+    const page = [
+      "4.15. Πωλήσεις ........................................ 44",
+      "Κύκλος εργασιών (καθαρός) 15.375,40 15.207,95",
+      "Ζημιές (204,49) (4.597,83) — σύνολο: 100% / 2025",
+      "https://www.businessregistry.gr/publicity",
+    ].join("\n");
+    expect(isGarbled(page)).toBe(false);
   });
 });
