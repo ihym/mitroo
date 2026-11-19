@@ -477,7 +477,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
     {
       title: "Open tenders",
       description:
-        "Find calls for tender from Greek public bodies (KIMDIS) that still accept offers, closing soonest first. Give a word from the title in Greek (a stem such as καθαρισμ matches the most), CPV codes, or both; optionally a region and a value range.",
+        "Find calls for tender from Greek public bodies (KIMDIS) that still accept offers, closing soonest first. Give a word from the title in Greek (a stem such as καθαρισμ matches the most) or CPV codes; given both, a tender must match both, which narrows the search. Optionally a region and a value range. Direct awards are marked, as they may take offers only from invited firms.",
       inputSchema: z.object({
         keywords: z
           .string()

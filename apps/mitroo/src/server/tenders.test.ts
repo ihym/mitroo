@@ -33,7 +33,18 @@ function notice(
 }
 
 const NOTICES = [
-  notice("26PROC000000003", "2026-11-20T10:00:00"),
+  notice("26PROC000000003", "2026-11-20T10:00:00", {
+    noticeType: { key: "2", value: "Διακήρυξη" },
+    submissionDate: "2026-11-02T10:00:00",
+  }),
+  // The same tender's short notice: same body, deadline and value.
+  notice("26PROC000000006", "2026-11-20T10:00:00", {
+    noticeType: { key: "1", value: "Προκήρυξη" },
+    submissionDate: "2026-11-02T09:00:00",
+  }),
+  notice("26PROC000000007", "2026-11-15T12:00:00", {
+    typeOfProcedure: { key: "4", value: "Απευθείας ανάθεση" },
+  }),
   notice("26PROC000000001", "2026-11-06T12:00:00"),
   // Closed earlier today, though KIMDIS still lists it for today.
   notice("26PROC000000002", "2026-11-04T10:00:00"),
@@ -89,11 +100,18 @@ describe("open_tenders", () => {
     const search = result.structuredContent as unknown as TenderSearch;
     expect(search.items.map((item) => item.referenceNumber)).toEqual([
       "26PROC000000001",
+      "26PROC000000007",
       "26PROC000000003",
     ]);
     expect(search.items[0]).toMatchObject({
       deadline: "2026-11-06T10:00:00.000Z",
       cpv: [{ code: "90910000-9" }],
+      restricted: false,
+    });
+    // A direct award is marked; a tender filed twice shows once.
+    expect(search.items[1]).toMatchObject({ restricted: true });
+    expect(search.items[2]).toMatchObject({
+      alsoFiledAs: ["26PROC000000006"],
     });
     // Whole days, so the request repeats all day and the cache answers it.
     expect(requests[0]).toMatchObject({
@@ -102,7 +120,9 @@ describe("open_tenders", () => {
       finalDateTo: "2026-12-04 23:59",
     });
     const [text] = result.content as { text: string }[];
-    expect(text?.text).toMatch(/^2 open KIMDIS tenders/);
+    expect(text?.text).toMatch(/^3 open KIMDIS tenders/);
+    expect(text?.text).toContain("perhaps only for invited firms");
+    expect(text?.text).toContain("also filed as 26PROC000000006");
   });
 
   it("asks for keywords or CPV codes instead of listing everything", async () => {

@@ -15,6 +15,8 @@ export interface TenderSearch {
   };
   /** Notices KIMDIS matched before the region filter and the read limit. */
   total: number;
+  /** How many notices the read limit lets through, the newest first. */
+  readLimit: number;
   complete: boolean;
   /** Still open, closing soonest first. */
   items: TenderItem[];
@@ -35,4 +37,11 @@ export interface TenderItem {
   region: string | null;
   city: string | null;
   cpv: { code: string; label: string }[];
+  /**
+   * A direct award or a negotiation without publication: the body may take
+   * offers only from firms it invited.
+   */
+  restricted: boolean;
+  /** The same tender filed again, such as its short notice beside the full one. */
+  alsoFiledAs: string[];
 }

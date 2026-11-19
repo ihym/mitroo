@@ -597,6 +597,9 @@ const TENDERS: Omit<TenderItem, "referenceNumber" | "deadline">[] = [
     region: "Αττική",
     city: "ΔΟΚΙΜΗ",
     cpv: [{ code: "90919200-4", label: "Υπηρεσίες καθαρισμού γραφείων" }],
+    restricted: false,
+    // Its short notice, filed beside the full one.
+    alsoFiledAs: ["26PROC990000100"],
   },
   {
     title: "Προμήθεια ειδών καθαριότητας",
@@ -611,6 +614,8 @@ const TENDERS: Omit<TenderItem, "referenceNumber" | "deadline">[] = [
       { code: "39830000-9", label: "Προϊόντα καθαρισμού" },
       { code: "33760000-5", label: "Χαρτί υγείας και χαρτομάντιλα" },
     ],
+    restricted: false,
+    alsoFiledAs: [],
   },
   {
     title: "Καθαρισμός και απολύμανση δημοτικών κτιρίων",
@@ -622,6 +627,21 @@ const TENDERS: Omit<TenderItem, "referenceNumber" | "deadline">[] = [
     region: "Αττική",
     city: "ΔΟΚΙΜΟΠΟΛΗ",
     cpv: [{ code: "90911200-8", label: "Υπηρεσίες καθαρισμού κτιρίων" }],
+    restricted: false,
+    alsoFiledAs: [],
+  },
+  {
+    title: "Καθαρισμός οικοπέδων και κοινόχρηστων χώρων",
+    authority: "ΔΗΜΟΣ ΔΟΚΙΜΗΣ",
+    noticeType: "Πρόσκληση",
+    procedure: "Απευθείας ανάθεση",
+    contractType: "Υπηρεσίες",
+    valueWithoutVat: 24_800,
+    region: "Αττική",
+    city: "ΔΟΚΙΜΗ",
+    cpv: [{ code: "77314000-4", label: "Υπηρεσίες συντήρησης οικοπέδων" }],
+    restricted: true,
+    alsoFiledAs: [],
   },
 ];
 
@@ -641,6 +661,7 @@ export const tenders: TenderSearch = {
   },
   total: 38,
   complete: true,
+  readLimit: 200,
   items: CLOSING_IN_HOURS.map((hours, n) => ({
     ...pick(TENDERS, n),
     referenceNumber: `26PROC${String(990_000_000 + n).padStart(9, "0")}`,

@@ -281,6 +281,20 @@ GEMI_BASE_URL=http://127.0.0.1:4010/api/opendata/v1 pnpm start` points
   turns them into real instants, summer and winter.
 - Regions are filtered locally: a NUTS code prefix (EL43), one of the 13
   regions by name (Κρήτη maps to EL43), or part of a prefecture or town.
+  KIMDIS cannot filter by region, so when the 200-notice read limit cuts a
+  search short, the text says the region came after it and suggests CPV
+  codes, a longer stem or fewer days instead.
+- Title words and CPV codes together must both match; the description says
+  so, since a model gave both and narrowed its search by accident.
+- One tender is often filed twice: its short notice (προκήρυξη) beside the
+  full one (διακήρυξη), or an invitation again with its title edited, 24 of
+  200 cleaning notices (checked 19 November 2026). `mergeRefiled` shows the
+  same body, deadline and non-zero value once, the full notice or the newest
+  first, and lists the other numbers in `alsoFiledAs`. Without a value they
+  stay apart, as one body may close several calls the same day.
+- Direct awards and negotiations without publication are most notices
+  (115 of those 200) and may take offers only from firms the body invited;
+  they are listed but marked `restricted`, so none reads as open to all.
 
 ## Running it
 

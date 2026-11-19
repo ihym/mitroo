@@ -102,7 +102,7 @@ Read-only. Shows the mitroo widget in hosts that support MCP Apps.
 
 #### `open_tenders`
 
-Find calls for tender from Greek public bodies (KIMDIS) that still accept offers, closing soonest first. Give a word from the title in Greek (a stem such as καθαρισμ matches the most), CPV codes, or both; optionally a region and a value range.
+Find calls for tender from Greek public bodies (KIMDIS) that still accept offers, closing soonest first. Give a word from the title in Greek (a stem such as καθαρισμ matches the most) or CPV codes; given both, a tender must match both, which narrows the search. Optionally a region and a value range. Direct awards are marked, as they may take offers only from invited firms.
 
 - `keywords` (string, optional, at least 3 characters): A word, stem or phrase from the tender title, in Greek; case and accents are ignored.
 - `cpv` (array, optional): CPV codes, such as 90910000-9 for cleaning services.

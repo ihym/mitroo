@@ -118,6 +118,20 @@ export function TendersView({
                           .filter(Boolean)
                           .join(" · ")}
                       </span>
+                      {(item.restricted || item.alsoFiledAs.length > 0) && (
+                        <div className="flex flex-wrap gap-1">
+                          {item.restricted && (
+                            <Badge variant="secondary">
+                              Invited firms only?
+                            </Badge>
+                          )}
+                          {item.alsoFiledAs.length > 0 && (
+                            <Badge variant="outline">
+                              Filed {item.alsoFiledAs.length + 1} times
+                            </Badge>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </TableCell>
                   <TableCell className="text-right align-top tabular-nums">
@@ -152,8 +166,9 @@ export function TendersView({
         <p className="text-pretty">
           Source: KIMDIS open data.{" "}
           {!search.complete &&
-            `KIMDIS matched ${search.total.toLocaleString("el-GR")} notices and only the newest were read; narrow the search for a complete list. `}
-          Times are Athens time.
+            `KIMDIS matched ${search.total.toLocaleString("el-GR")} notices and only the newest ${search.readLimit} were read${search.filters.region ? ", before the region was applied" : ""}; narrow it with CPV codes, a longer word or fewer days for a complete list. `}
+          A tender filed more than once is shown once. Direct awards may take
+          offers only from firms the body invited. Times are Athens time.
         </p>
       </footer>
     </div>

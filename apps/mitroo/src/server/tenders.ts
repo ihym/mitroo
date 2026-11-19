@@ -10,7 +10,17 @@ import { fold } from "./text";
 export const MAX_CLOSING_DAYS = 90;
 /** Up to 200 notices read per search. */
 const MAX_PAGES = 4;
+const READ_LIMIT = MAX_PAGES * 50;
 const MAX_ITEMS = 100;
+
+/** Procedures where a body may take offers only from firms it invited. */
+const RESTRICTED = /απευθείας ανάθεση|χωρίς προηγούμενη δημοσίευση/i;
+
+/**
+ * The full notice (διακήρυξη) over its short version (προκήρυξη), then the
+ * newest filing.
+ */
+const NOTICE_RANK: Record<string, number> = { Διακήρυξη: 0, Πρόσκληση: 1 };
 
 /**
  * Greece's NUTS 2 regions, so "Κρήτη" finds notices filed under Χανιά or
@@ -63,11 +73,12 @@ export async function findOpenTenders(
     { maxPages: MAX_PAGES },
   );
   const inRegion = regionMatcher(filters.region);
-  const items = list.notices
+  const notices = list.notices
     .filter((notice) => !notice.cancelled && !notice.revoked)
-    .filter(inRegion)
-    .flatMap((notice) => {
-      const item = tenderItem(notice);
+    .filter(inRegion);
+  const items = mergeRefiled(notices)
+    .flatMap(({ notice, alsoFiledAs }) => {
+      const item = tenderItem(notice, alsoFiledAs);
       return item && Date.parse(item.deadline) >= now.getTime() ? [item] : [];
     })
     .sort((a, b) => a.deadline.localeCompare(b.deadline))
@@ -86,11 +97,50 @@ export async function findOpenTenders(
     },
     total: list.total,
     complete: list.complete,
+    readLimit: READ_LIMIT,
     items,
   };
 }
 
-function tenderItem(notice: KimdisNotice): TenderItem | null {
+/**
+ * Bodies often file one tender twice, its short notice (προκήρυξη) beside
+ * the full one (διακήρυξη), or an invitation again with its title edited:
+ * 24 of 200 cleaning notices (checked 19 November 2026). The same body,
+ * deadline and value make one tender; without a value they stay apart,
+ * since one body may close several calls the same day.
+ */
+function mergeRefiled(
+  notices: KimdisNotice[],
+): { notice: KimdisNotice; alsoFiledAs: string[] }[] {
+  const tenders = new Map<string, KimdisNotice[]>();
+  for (const notice of notices) {
+    const key = notice.totalCostWithoutVAT
+      ? [
+          notice.organization?.key,
+          notice.finalSubmissionDate,
+          notice.totalCostWithoutVAT,
+        ].join("|")
+      : notice.referenceNumber;
+    tenders.set(key, [...(tenders.get(key) ?? []), notice]);
+  }
+  return [...tenders.values()].map((filings) => {
+    const [notice, ...others] = filings.sort(
+      (a, b) =>
+        (NOTICE_RANK[a.noticeType?.value ?? ""] ?? 2) -
+          (NOTICE_RANK[b.noticeType?.value ?? ""] ?? 2) ||
+        (b.submissionDate ?? "").localeCompare(a.submissionDate ?? ""),
+    );
+    return {
+      notice: notice!,
+      alsoFiledAs: others.map((other) => other.referenceNumber),
+    };
+  });
+}
+
+function tenderItem(
+  notice: KimdisNotice,
+  alsoFiledAs: string[],
+): TenderItem | null {
   if (!notice.finalSubmissionDate) return null;
   const cpv = new Map<string, string>();
   for (const detail of notice.objectDetails ?? []) {
@@ -108,6 +158,8 @@ function tenderItem(notice: KimdisNotice): TenderItem | null {
     region: notice.nutsCode?.value ?? null,
     city: notice.nutsCity ?? null,
     cpv: [...cpv].slice(0, 3).map(([code, label]) => ({ code, label })),
+    restricted: RESTRICTED.test(notice.typeOfProcedure?.value ?? ""),
+    alsoFiledAs,
   };
 }
 
@@ -179,7 +231,11 @@ export function describeTenders(search: TenderSearch): string {
     `${search.items.length} open KIMDIS tenders ${scope} close by ${filters.closingBy.slice(0, 10)}${
       search.complete
         ? ""
-        : ` (KIMDIS matched ${search.total} notices and only the newest 200 were read; narrow the search for a complete list)`
+        : ` (KIMDIS matched ${search.total} notices and only the newest ${search.readLimit} were read${
+            filters.region
+              ? ", before the region was applied, which KIMDIS cannot filter by"
+              : ""
+          }; for a complete list narrow it with CPV codes, a longer title stem or fewer days)`
     }, soonest first:`,
     ...search.items
       .slice(0, 15)
@@ -190,7 +246,11 @@ export function describeTenders(search: TenderSearch): string {
             item.region,
             item.valueWithoutVat !== null &&
               `${euros(item.valueWithoutVat)} before VAT`,
+            item.restricted &&
+              `${item.procedure?.toLowerCase()}, so perhaps only for invited firms`,
             item.referenceNumber,
+            item.alsoFiledAs.length &&
+              `also filed as ${item.alsoFiledAs.join(", ")}`,
           ]
             .filter(Boolean)
             .join(", ")})`,
