@@ -196,6 +196,16 @@ async function loadPayments(
     (decision) => decision.ada,
   ).filter((decision) => within(isoDate(new Date(decision.issueDate)), period));
   const complete = lists.every((list) => list.complete);
+  // Some decisions name no payer; the body that issued them pays, and the
+  // list of bodies (2.5 MB, cached) names it. Read it only when needed.
+  const bodies = decisions.some((decision) => !diavgeiaPayer(decision)?.name)
+    ? new Map(
+        (await sources.organizations().catch(() => [])).map((body) => [
+          body.uid,
+          body,
+        ]),
+      )
+    : new Map();
 
   // Each body types the receiver's name itself, so keep the commonest spelling.
   const names = new Map<string, number>();
@@ -207,14 +217,16 @@ async function loadPayments(
       names.set(spelling, (names.get(spelling) ?? 0) + 1);
     }
     const payer = diavgeiaPayer(decision);
-    const payerName = payer?.name ?? null;
+    const issuer = bodies.get(decision.organizationId);
+    const payerName = payer?.name ?? issuer?.label ?? null;
+    const payerAfm = payer?.afm ?? issuer?.vatNumber ?? null;
     const revoked =
       decision.status === "REVOKED" || decision.status === "PENDING_REVOCATION";
 
     if (decision.decisionTypeId === PAYMENT_TYPE_ID && !revoked) {
-      const key = payer?.afm ?? payerName ?? decision.organizationId;
+      const key = payerAfm ?? payerName ?? decision.organizationId;
       const entry = payers.get(key) ?? {
-        afm: payer?.afm ?? null,
+        afm: payerAfm,
         name: payerName ?? decision.organizationId,
         count: 0,
         amount: 0,
@@ -360,11 +372,22 @@ export function summarizeOverview(overview: CompanyOverview): string {
     }
   }
 
+  if (
+    [register, contracts, payments].some(
+      (section) => section.status === "error",
+    )
+  ) {
+    lines.push(RETRY);
+  }
   lines.push(
     "Sources: GEMI business register (ODC-BY 1.0), KIMDIS and Diavgeia open data.",
   );
   return lines.join("\n");
 }
+
+/** For the model, which otherwise retries with refresh. */
+export const RETRY =
+  "A register failed to answer: call again in a minute, without refresh. The registers that answered are reused, while refresh would ask them all again, GEMI's 8 requests a minute included.";
 
 const euroFormat = new Intl.NumberFormat("el-GR", {
   style: "currency",

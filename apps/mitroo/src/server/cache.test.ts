@@ -155,6 +155,22 @@ describe("createResponseCache", () => {
     expect(asOf.getTime()).toBe(NOW);
   });
 
+  it("leaves code lists out of a lookup's age", async () => {
+    const upstream = register();
+    let now = NOW;
+    const fetch = cache(() => now).wrap(upstream.fetch);
+    const types = "https://diavgeia.gov.gr/opendata/types.json";
+    await fetch(types);
+    now += 3 * DAY;
+
+    const { asOf } = await trackLookup(false, async () => {
+      await fetch(types);
+      await fetch(RECENT);
+    });
+
+    expect(asOf.getTime()).toBe(now);
+  });
+
   it("evicts the least recently used answers past the size cap", async () => {
     const upstream = register();
     let now = NOW;
@@ -224,6 +240,7 @@ describe("cachePolicy", () => {
     expect(cachePolicy(`${gemi}/metadata/legalTypes`, "", NOW)).toEqual({
       fresh: 30 * DAY,
       stale: 365 * DAY,
+      codeList: true,
     });
     // Filed PDFs name people and are binary; documents.ts holds them in memory.
     expect(
@@ -239,7 +256,7 @@ describe("cachePolicy", () => {
         "",
         NOW,
       ),
-    ).toEqual({ fresh: 30 * DAY, stale: 365 * DAY });
+    ).toEqual({ fresh: 30 * DAY, stale: 365 * DAY, codeList: true });
     expect(
       cachePolicy(
         "https://cerpp.eprocurement.gov.gr/khmdhs-opendata/adamChain/25SYMV017116175",

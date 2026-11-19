@@ -33,7 +33,18 @@ export interface Freshness {
    * copy for next time; also how long it stands in when the register fails.
    */
   stale: number;
+  /**
+   * A list of codes or bodies: kept for weeks, and its age says nothing of
+   * how current a lookup is, so it is left out of "data as of".
+   */
+  codeList?: true;
 }
+
+const CODE_LIST: Freshness = {
+  fresh: 30 * DAY,
+  stale: 365 * DAY,
+  codeList: true,
+};
 
 export interface ResponseCacheOptions {
   /** A folder for the cache file, or ":memory:" for tests. */
@@ -84,7 +95,7 @@ export async function trackLookup<T>(
   return { result, asOf: new Date(lookup.oldest ?? Date.now()) };
 }
 
-function noteAge(storedAt: number) {
+function noteLookupAge(storedAt: number) {
   const lookup = lookups.getStore();
   if (lookup && (lookup.oldest === null || storedAt < lookup.oldest)) {
     lookup.oldest = storedAt;
@@ -222,6 +233,9 @@ export function createResponseCache({
         const body = typeof init?.body === "string" ? init.body : "";
         const freshness = cachePolicy(url, body, now());
         if (!freshness) return fetch(url, init);
+        const noteAge = (storedAt: number) => {
+          if (!freshness.codeList) noteLookupAge(storedAt);
+        };
 
         // Keyed by method, URL and body only; headers carry the GEMI key.
         const key = createHash("sha256")
@@ -344,7 +358,7 @@ export function cachePolicy(
       pathname.endsWith("/types.json") ||
       pathname.endsWith("/organizations.json")
     )
-      return { fresh: 30 * DAY, stale: 365 * DAY };
+      return CODE_LIST;
     if (!pathname.endsWith("/search/advanced.json")) return null;
     return byPeriod(
       /TO DT\((\d{4}-\d{2}-\d{2})T/.exec(searchParams.get("q") ?? "")?.[1],
@@ -368,7 +382,7 @@ export function cachePolicy(
     // Code lists rarely change. Company records can change any day, and name
     // people, so they are gone from disk within a week unless used again.
     return pathname.includes("/metadata/")
-      ? { fresh: 30 * DAY, stale: 365 * DAY }
+      ? CODE_LIST
       : { fresh: DAY, stale: 7 * DAY };
   }
   return null;

@@ -60,34 +60,47 @@ async function findInGemi(
       ...(company.coTitlesEl ?? []),
       ...(company.coNamesEn ?? []),
       ...(company.coTitlesEn ?? []),
-    ].map(fold);
-    const rank = Math.min(
-      ...names.map((other) =>
-        other === query
-          ? 0
-          : other.startsWith(query)
-            ? 1
-            : other.includes(query)
-              ? 2
-              : 3,
-      ),
-    );
+    ];
+    const ranks: number[] = names.map((other) => {
+      const folded = fold(other);
+      return folded === query
+        ? 0
+        : folded.startsWith(query)
+          ? 1
+          : folded.includes(query)
+            ? 2
+            : 3;
+    });
+    const rank = Math.min(...ranks);
+    // Say which name matched when it is not the legal one, or the model
+    // cannot tell why the match came first.
+    const matched = names[ranks.indexOf(rank)];
+    const via =
+      rank < 3 && ranks[0]! > rank && matched ? `trades as ${matched}` : null;
     ranked.set(company.afm, {
       rank,
       match: {
         name: company.coNameEl,
         afm: company.afm,
         detail:
-          [company.status?.descr, company.municipality?.descr]
+          [
+            via,
+            rank === 3 ? "similar spelling" : null,
+            company.status?.descr,
+            company.municipality?.descr,
+          ]
             .filter(Boolean)
             .join(", ") || null,
       },
     });
   }
-  return [...ranked.values()]
-    .sort((a, b) => a.rank - b.rank)
-    .slice(0, MAX_MATCHES)
-    .map(({ match }) => match);
+  const sorted = [...ranked.values()].sort((a, b) => a.rank - b.rank);
+  // Similar spellings only when nothing contains the name: they bring in
+  // unrelated firms, sole traders under their own names among them.
+  const best = sorted.some((entry) => entry.rank < 3)
+    ? sorted.filter((entry) => entry.rank < 3)
+    : sorted;
+  return best.slice(0, MAX_MATCHES).map(({ match }) => match);
 }
 
 async function findInKimdis(

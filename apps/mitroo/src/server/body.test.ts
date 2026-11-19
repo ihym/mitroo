@@ -24,6 +24,8 @@ const ORGANIZATIONS = [
     supervisorLabel: "ΔΗΜΟΣ ΔΟΚΙΜΗΣ",
   },
   { uid: "7000", label: "ΝΟΣΟΚΟΜΕΙΟ ΔΟΚΙΜΗΣ", vatNumber: "090055634" },
+  // A namesake elsewhere, told apart only in brackets, as with Heraklion.
+  { uid: "6137", label: "ΔΗΜΟΣ ΔΟΚΙΜΗΣ (ΚΡΗΤΗΣ)", category: "MUNICIPALITY" },
 ];
 const SUPPLIER = { afm: "800863970", name: "ΔΟΚΙΜΑΣΤΙΚΗ Α.Ε." };
 const OTHER = { afm: "094019245", name: "ΑΛΛΗ ΕΤΑΙΡΕΙΑ" };
@@ -144,6 +146,19 @@ describe("public_body", () => {
     });
     expect(queries[0]).toContain('decisionTypeUid:"Β.2.2"');
     expect(text(result)).toContain(`${SUPPLIER.name} (ΑΦΜ ${SUPPLIER.afm})`);
+    // The exact name wins, but the model hears of its namesake.
+    expect(text(result)).toContain("ΔΗΜΟΣ ΔΟΚΙΜΗΣ (ΚΡΗΤΗΣ) (uid 6137)");
+  });
+
+  it("finds a body whose name has a part in brackets", async () => {
+    const { client } = await connect();
+
+    const result = await client.callTool({
+      name: "public_body",
+      arguments: { body: "Δήμος Δοκιμής Κρήτης" },
+    });
+
+    expect(result.structuredContent).toMatchObject({ body: { uid: "6137" } });
   });
 
   it("finds a body by its tax ID", async () => {

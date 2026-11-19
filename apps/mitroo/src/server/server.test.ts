@@ -58,6 +58,19 @@ const DECISIONS = [
   decision("ΑΔΑ-3", "Β.2.2", "2026-08-15", [[COMPANY, 1000]], "REVOKED"),
   // Before the last 12 months, though inside a quarter that is read.
   decision("ΑΔΑ-4", "Β.2.2", "2025-10-10", [[COMPANY, 7]]),
+  // Names no payer: the issuing body pays, named from the list of bodies.
+  {
+    ...decision("ΑΔΑ-5", "Β.2.2", "2026-09-15", [[COMPANY, 50]]),
+    extraFieldValues: {
+      sponsor: [
+        {
+          sponsorAFMName: COMPANY,
+          expenseAmount: { amount: 50, currency: "EUR" },
+          cpv: "30200000-1",
+        },
+      ],
+    },
+  },
 ];
 
 const CONTRACT = {
@@ -128,6 +141,13 @@ async function fakeFetch(url: string, init?: RequestInit): Promise<Response> {
       number: 0,
       size: 50,
       last: true,
+    });
+  }
+  if (pathname.endsWith("/organizations.json")) {
+    return Response.json({
+      organizations: [
+        { uid: "99206913", label: PAYER.name, vatNumber: PAYER.afm },
+      ],
     });
   }
   if (pathname.endsWith("/types.json")) {
@@ -278,10 +298,11 @@ describe("mitroo MCP server", () => {
       },
       payments: {
         status: "ok",
-        total: 3,
-        paid: 100,
+        total: 4,
+        paid: 150,
         revoked: 1,
-        topPayers: [{ afm: PAYER.afm, amount: 100, count: 1 }],
+        // The unnamed payer is the same body, so one entry, not two.
+        topPayers: [{ afm: PAYER.afm, amount: 150, count: 2 }],
       },
     });
     expect(text(result)).toContain(
@@ -290,6 +311,7 @@ describe("mitroo MCP server", () => {
     expect(overview.payments).toMatchObject({
       items: [
         { ada: "ΑΔΑ-1" },
+        { ada: "ΑΔΑ-5", payer: PAYER.name },
         { ada: "ΑΔΑ-2" },
         { ada: "ΑΔΑ-3", revoked: true },
       ],
@@ -298,7 +320,7 @@ describe("mitroo MCP server", () => {
     expect(text(result)).toMatch(/Data as of .* \(Athens time\)/);
     expect(text(result)).toContain("1 revoked decisions are left out");
     expect(text(result)).toContain("no GEMI API key");
-    expect(text(result)).toContain("ΟΡΙΣΤΙΚΟΠΟΙΗΣΗ ΠΛΗΡΩΜΗΣ (Β.2.2): 1");
+    expect(text(result)).toContain("ΟΡΙΣΤΙΚΟΠΟΙΗΣΗ ΠΛΗΡΩΜΗΣ (Β.2.2): 2");
   });
 
   it("leaves the widget's data out for hosts without widgets", async () => {
@@ -310,7 +332,7 @@ describe("mitroo MCP server", () => {
     });
 
     expect(result.structuredContent).toBeUndefined();
-    expect(text(result)).toContain("ΟΡΙΣΤΙΚΟΠΟΙΗΣΗ ΠΛΗΡΩΜΗΣ (Β.2.2): 1");
+    expect(text(result)).toContain("ΟΡΙΣΤΙΚΟΠΟΙΗΣΗ ΠΛΗΡΩΜΗΣ (Β.2.2): 2");
   });
 
   it("reports progress as each register finishes", async () => {
@@ -373,7 +395,7 @@ describe("mitroo MCP server", () => {
             // Both contracts, not the amendment.
             topAuthority: { name: "ΔΟΚΙΜΑΣΤΙΚΟΣ ΦΟΡΕΑΣ", value: 2000 },
           },
-          payments: { paid: 100, count: 1, revoked: 1 },
+          payments: { paid: 150, count: 2, revoked: 1 },
         },
         { afm: OTHER.afm, contracts: { count: 0 } },
       ],
@@ -455,7 +477,7 @@ describe("mitroo MCP server", () => {
           arguments: { name: "εταιρεία" },
         });
 
-        expect(text(result)).toMatch(/did not pick a company/);
+        expect(text(result)).toMatch(/No company was chosen/);
         expect(result.structuredContent).toMatchObject({
           view: "search",
           matches: [{ afm: AFM }, { afm: OTHER.afm }],

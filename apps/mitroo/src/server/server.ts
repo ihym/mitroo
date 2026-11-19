@@ -379,6 +379,8 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       const report = progress(ctx);
 
       let body: PublicBody | null = null;
+      // Other bodies matching the name, when one matched it exactly.
+      let others: PublicBody[] = [];
       if (uid) {
         body = await bodyById(scoped, uid);
         if (!body) return failure(`No public body has the Diavgeia id ${uid}.`);
@@ -390,6 +392,9 @@ export function createMitrooServer(options: ServerOptions): McpServer {
           return text(`No public body on Diavgeia matches "${query}".`);
         }
         body = exact;
+        // A name can be exact and still not the one meant: two municipalities
+        // are named ΔΗΜΟΣ ΗΡΑΚΛΕΙΟΥ, one of them "(ΚΡΗΤΗΣ)".
+        others = matches.filter((match) => match.uid !== exact?.uid);
         if (!body) {
           const picked = await pickOne(server, ctx, {
             field: "uid",
@@ -408,7 +413,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
             return text(
               [
                 "declined" in picked
-                  ? "The person did not pick a body."
+                  ? "No body was chosen from the form. Ask the person which one they mean, then call public_body with its uid."
                   : "Several public bodies match. Ask the person which one they mean, then call public_body with its uid.",
                 ...matches.map(
                   (match) =>
@@ -420,6 +425,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
             );
           }
           body = matches.find((match) => match.uid === picked.value) ?? null;
+          others = [];
         }
       } else {
         return failure(
@@ -448,8 +454,18 @@ export function createMitrooServer(options: ServerOptions): McpServer {
         asOf: asOf.toISOString(),
         payments,
       };
+      const alsoMatching = others.length
+        ? `\nPicked by its exact name; also matching "${query}": ${others
+            .slice(0, 5)
+            .map((other) => `${other.name} (uid ${other.uid})`)
+            .join(
+              "; ",
+            )}. If one of those is meant, call public_body with its uid.`
+        : "";
       return forHost(server, ctx, {
-        content: [{ type: "text", text: describeBody(overview) }],
+        content: [
+          { type: "text", text: `${describeBody(overview)}${alsoMatching}` },
+        ],
         structuredContent: { ...overview },
       });
     },
@@ -700,7 +716,8 @@ async function resolveName(
     result: searchResult(
       search,
       "declined" in picked
-        ? "The person did not pick a company."
+        ? // A client may decline without showing the form, so say no more.
+          "No company was chosen from the form. Ask the person which one they mean, then call company_overview with its afm."
         : "Several companies match. Ask the person which one they mean, then call company_overview with its afm.",
     ),
   };

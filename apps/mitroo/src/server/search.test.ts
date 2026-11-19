@@ -41,12 +41,32 @@ describe("findCompanies in GEMI", () => {
     const { matches } = await findCompanies(sources, "σκρουτζ");
 
     expect(searches).toEqual([{ name: "σκρουτζ" }]);
+    // The near miss (Σ.ΚΡΟΜΜΥΔΑΣ) is dropped, since others contain the name.
     expect(matches.map((match) => match.afm)).toEqual([
       "099000005",
       "099000006",
       "099000003",
       "099000002",
-      "099000004",
+    ]);
+    expect(matches[0]?.detail).toBe("trades as Σκρουτζ");
+  });
+
+  it("keeps similar spellings when no name contains the query", async () => {
+    const sources = {
+      gemi: {
+        async searchCompanies() {
+          return {
+            searchMetadata: { totalCount: 1, resultsOffset: 0, resultsSize: 1 },
+            searchResults: [company(1, "099000004", "Σ.ΚΡΟΜΜΥΔΑΣ ΚΑΙ ΣΙΑ ΕΕ")],
+          };
+        },
+      },
+    } as unknown as Sources;
+
+    const { matches } = await findCompanies(sources, "σκρουτζ");
+
+    expect(matches).toEqual([
+      expect.objectContaining({ afm: "099000004", detail: "similar spelling" }),
     ]);
   });
 });

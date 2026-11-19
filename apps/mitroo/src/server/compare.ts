@@ -2,6 +2,7 @@
 
 import type { CompanyComparison, ComparedCompany } from "../shared/compare";
 import { PAYMENT_TYPE_ID, type CompanyOverview } from "../shared/overview";
+import { RETRY } from "./overview";
 
 /** Enough to read across in a chat-sized table. */
 export const MAX_COMPARED = 4;
@@ -103,6 +104,9 @@ export function describeComparison(comparison: CompanyComparison): string {
     lines.push(
       `- ${company.name ?? "Unknown name"} (ΑΦΜ ${company.afm}): ${parts.join("; ")}.`,
     );
+  }
+  if (comparison.companies.some((company) => company.errors.length)) {
+    lines.push(RETRY);
   }
   lines.push(
     "Contracts count each once: amendments are left out, since KIMDIS restates a contract's value in each, and contracts signed with other contractors count but add no value. Payments count only each company's share of finalised payments (Β.2.2); revoked decisions and cancelled contracts are left out. Sources: GEMI (ODC-BY 1.0), KIMDIS and Diavgeia open data.",

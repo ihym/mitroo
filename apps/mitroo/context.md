@@ -65,7 +65,9 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
     the tool hands the choice back as text and a widget list.
   - Declined, cancelled, timed out or unanswerable (a headless client)
     always ends in the same list, never a hung call or an error. Claude Code
-    in `-p` mode declines and the model asks instead (checked 4 November 2026).
+    in `-p` mode declines without showing the form (checked 4 November 2026),
+    so the text says only that no choice came back and that the model should
+    ask; "the person did not pick" led it to tell people a picker had closed.
 - Elicitation answers are untrusted: a picked tax ID must be one of the
   matches offered. Never ask for secrets, such as the GEMI key, in a form.
 - Each tool call's abort signal reaches every register request
@@ -119,8 +121,20 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
   undated searches; see the sources context).
 - With a key, `find_company` reads a full page of GEMI's fuzzy name matches
   and ranks them itself: whole name first, then names starting with the
-  query, then containing it; branches are dropped. `fold` reads Latin
-  letters that look Greek as Greek, since registers mix them (ΣKPOYTZ).
+  query, then containing it; branches are dropped. A match found by a
+  trading or English name says so ("trades as …"), or the model drops it as
+  unrelated. Similar spellings that do not contain the query are kept only
+  when nothing does, marked as such: they bring in unrelated firms, sole
+  traders under their own names among them. `fold` reads Latin letters that
+  look Greek as Greek, since registers mix them (ΣKPOYTZ).
+- A Diavgeia payment that names no payer is paid by the body that issued
+  it; its name and tax ID come from the list of bodies, read only when such
+  a payment turns up, so one body is never ranked under a bare id.
+- When a register fails, the model's text says to call again in a minute
+  without `refresh` (`RETRY`): failed overviews are not kept, the registers
+  that answered come from the cache, and `refresh` would ask them all again,
+  GEMI's 8 a minute included. The widget shows the error alone, beside its
+  Refresh button.
 
 ## Caching
 
@@ -150,7 +164,9 @@ The strategy, in order of how much it saves:
 4. **Stale if error.** On `refresh`, a 429, a 5xx or a network failure falls
    back to the servable copy; a cancelled call stays cancelled.
 5. **Visible age.** `trackLookup` records when the oldest answer a lookup used
-   was fetched; overviews carry it as `asOf` and say it in the text.
+   was fetched; overviews carry it as `asOf` and say it in the text. Code
+   lists (`codeList` in `cachePolicy`) are left out: kept for a month, they
+   made an overview fresh from the registers read as weeks old.
 
 Upkeep: rows past "servable" are deleted at startup (at most daily), bodies
 beyond 250 MB are evicted least recently used, and the file is `0600` in a
@@ -204,9 +220,13 @@ GEMI_BASE_URL=http://127.0.0.1:4010/api/opendata/v1 pnpm start` points
 
 - `public_body` finds the body in Diavgeia's list of active bodies (about
   5,400 and 2.5 MB, so slow the first time and then cached for a month), by
-  tax ID, name or abbreviation. An exact name or a single match is used at
-  once; several go to the person through the same picker as companies
-  (`pickOne` in `client.ts`), and `uid` skips the search on later calls.
+  tax ID, name or abbreviation. Names match word by word, punctuation
+  aside, so "Ηρακλείου Κρήτης" finds "ΔΗΜΟΣ ΗΡΑΚΛΕΙΟΥ (ΚΡΗΤΗΣ)". An exact
+  name or a single match is used at once, and the text names the other
+  matches with their uids: Heraklion in Attica is exactly "ΔΗΜΟΣ
+  ΗΡΑΚΛΕΙΟΥ", and most people mean Crete's. Several go to the person
+  through the same picker as companies (`pickOne` in `client.ts`), and `uid`
+  skips the search on later calls.
 - It reads the body's finalised payments (Β.2.2) by calendar quarter, up to
   1,000 a quarter, two quarters at a time, and ranks receivers by amount.
   Large bodies make more (a municipality: about 7,000 in a year), so the

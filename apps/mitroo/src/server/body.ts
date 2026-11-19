@@ -20,7 +20,9 @@ const MAX_MATCHES = 10;
 
 /**
  * Bodies matching a tax ID, or a name or abbreviation, best first: an exact
- * name, then shorter names, so a municipality comes before its units.
+ * name, then shorter names, so a municipality comes before its units. Names
+ * match word by word, punctuation aside, so "Ηρακλείου Κρήτης" finds
+ * "ΔΗΜΟΣ ΗΡΑΚΛΕΙΟΥ (ΚΡΗΤΗΣ)".
  */
 export async function findBodies(
   sources: Sources,
@@ -28,27 +30,36 @@ export async function findBodies(
 ): Promise<{ exact: PublicBody | null; matches: PublicBody[] }> {
   const organizations = await sources.organizations();
   const afm = normalizeAfm(query);
-  const folded = fold(query);
+  const wanted = words(query);
   const matches = organizations
-    .filter((organization) =>
-      afm
-        ? organization.vatNumber === afm
-        : fold(organization.label).includes(folded) ||
-          (organization.abbreviation &&
-            fold(organization.abbreviation) === folded),
-    )
+    .filter((organization) => {
+      if (afm) return organization.vatNumber === afm;
+      const label = words(organization.label);
+      return (
+        wanted.split(" ").every((word) => label.includes(word)) ||
+        (organization.abbreviation &&
+          fold(organization.abbreviation) === fold(query))
+      );
+    })
     .sort(
       (a, b) =>
-        Number(fold(b.label) === folded) - Number(fold(a.label) === folded) ||
+        Number(words(b.label) === wanted) - Number(words(a.label) === wanted) ||
         a.label.length - b.label.length,
     )
     .slice(0, MAX_MATCHES)
     .map(publicBody);
   const exact =
-    matches.length === 1 || (matches[0] && fold(matches[0].name) === folded)
+    matches.length === 1 || (matches[0] && words(matches[0].name) === wanted)
       ? matches[0]!
       : null;
   return { exact, matches };
+}
+
+/** Folded, with punctuation turned to single spaces. */
+function words(text: string): string {
+  return fold(text)
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
 }
 
 export async function bodyById(
