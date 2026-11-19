@@ -62,6 +62,20 @@ describe("createGemiClient", () => {
     expect(record?.capital?.[0]?.capitalStock).toBe(61165);
   });
 
+  it("keeps a search whose records leave a code's description empty", async () => {
+    const fetch = vi.fn(async () =>
+      Response.json({
+        searchMetadata: { totalCount: 1, resultsOffset: 0, resultsSize: "1" },
+        searchResults: [{ ...company, prefecture: { id: 5, descr: null } }],
+      }),
+    );
+    const gemi = createGemiClient({ apiKey: "test-key", fetch });
+
+    const result = await gemi.searchCompanies({ name: "ΣΚΡΟΥΤΖ" });
+
+    expect(result.searchResults[0]?.prefecture?.descr).toBeNull();
+  });
+
   it("returns null for an unknown GEMI number", async () => {
     const fetch = vi.fn(async () => new Response("", { status: 404 }));
     const gemi = createGemiClient({ apiKey: "test-key", fetch });

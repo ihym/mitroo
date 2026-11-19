@@ -12,7 +12,12 @@ export const GEMI_BASE_URL =
 /** The API rejects larger search pages. */
 export const GEMI_MAX_PAGE_SIZE = 200;
 
-const codeSchema = z.object({ id: z.number(), descr: z.string() });
+// Real records sometimes leave a code's description empty (a null
+// prefecture), and one such record must not sink a whole search.
+const codeSchema = z.object({
+  id: z.number().nullish(),
+  descr: z.string().nullish(),
+});
 
 const personSchema = z.object({
   /** Set for a natural person. */
@@ -31,7 +36,7 @@ const personSchema = z.object({
 const activitySchema = z.object({
   activity: z.object({
     id: z.string(),
-    descr: z.string(),
+    descr: z.string().nullish(),
     kadVersion: z.string().nullish(),
   }),
   type: z.string().nullish(),

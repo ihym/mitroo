@@ -68,7 +68,7 @@ export function registerCompany(
       .filter((entry) => !entry.dtTo)
       .map((entry) => ({
         code: entry.activity.id,
-        description: entry.activity.descr,
+        description: entry.activity.descr ?? "",
         type: entry.type ?? null,
       })),
     people: (company.persons ?? [])
