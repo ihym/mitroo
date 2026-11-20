@@ -25,6 +25,7 @@ const serverUrl = new URL(
 const form = document.querySelector("form")!;
 const frame = document.querySelector<HTMLDivElement>("#frame")!;
 const model = document.querySelector<HTMLPreElement>("#model")!;
+const link = document.querySelector<HTMLParagraphElement>("#link")!;
 let client: Promise<Client> | undefined;
 
 const dialog = document.querySelector<HTMLDialogElement>("#elicit")!;
@@ -153,7 +154,14 @@ async function show(
   bridge.onsizechange = ({ height }) => {
     if (height) iframe.style.height = `${height}px`;
   };
+  // Some browsers, embedded ones especially, open no tab for a script
+  // answering the widget's message, only for the person's own click on a
+  // link, so the link is shown as well.
   bridge.onopenlink = async ({ url }) => {
+    const anchor = link.querySelector("a")!;
+    anchor.href = url;
+    anchor.textContent = url;
+    link.hidden = false;
     window.open(url, "_blank", "noopener");
     return {};
   };

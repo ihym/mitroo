@@ -413,7 +413,7 @@ function Statements({ app, company }: { app: App; company: RegisterCompany }) {
                         filing.url && void app.openLink({ url: filing.url })
                       }
                     >
-                      Open
+                      Download
                     </Button>
                   )}
                   {canAsk && (
@@ -439,7 +439,8 @@ function Statements({ app, company }: { app: App; company: RegisterCompany }) {
       />
       <p className="text-xs text-pretty text-muted-foreground">
         The year is the one before the meeting that approved the statements;
-        each file's first page states it. Some companies file scans, which
+        each file&apos;s first page states it. GEMI sends the files as
+        downloads, PDFs of a few megabytes. Some companies file scans, which
         cannot be read as text.
       </p>
     </section>

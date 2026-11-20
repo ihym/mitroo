@@ -223,7 +223,8 @@ emptied. Never log cached URLs or bodies. `cacheHints` separately tell
 - History opens with the company's financial statements on file, from the
   filing subjects in `GEMI_STATEMENT_SUBJECTS`, each with its year: the
   one before the meeting that approved it, which held for every filing
-  checked. Each opens as a PDF, and where the host takes messages from the
+  checked. Each downloads as a PDF (GEMI sends files as attachments, so
+  none opens in place), and where the host takes messages from the
   widget (`getHostCapabilities().message`), "Read in chat" asks the model
   to read it with `read_document`. The model's text lists the latest five.
   mitroo extracts no figures itself yet; the sources context has how many
@@ -377,7 +378,10 @@ GEMI_BASE_URL=http://127.0.0.1:4010/api/opendata/v1 pnpm start` points
 - `pnpm preview` opens `preview.html`, a minimal host built on the SDK's
   `AppBridge`: it calls a tool on the running server, renders the widget,
   answers elicitations with a dialog, and shows the text the model would read.
-  It negotiates the newest protocol, so it exercises the stateless flow. Use
+  It negotiates the newest protocol, so it exercises the stateless flow.
+  Links the widget asks to open are also shown above it, since embedded
+  browsers such as the desktop app's pane open no tab for a script, only
+  for the person's own click. Use
   it to check widget changes without a tunnel; `?server=` points it at
   another port.
 - `src/server/main.test.ts` starts the real stdio entry point on both eras.
