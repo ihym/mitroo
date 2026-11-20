@@ -54,7 +54,7 @@ Use absolute paths, and the full path to `node` if the client cannot find it.
 
 #### `company_overview`
 
-Look up a Greek company by tax ID (ΑΦΜ) or name: its GEMI registration, the public contracts it signed (KIMDIS) and the public payments it received (Diavgeia). Covers the last 12 months unless a year is given.
+Look up a Greek company by tax ID (ΑΦΜ) or name: its GEMI registration and the financial statements it filed (for turnover and profit, read one with read_document), the public contracts it signed (KIMDIS) and the public payments it received (Diavgeia). Covers the last 12 months unless a year is given.
 
 - `afm` (string, optional): The company's nine-digit Greek tax ID (ΑΦΜ), if known.
 - `name` (string, optional, at least 3 characters): Part of the company's name, when the tax ID is unknown.

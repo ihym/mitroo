@@ -257,7 +257,9 @@ export function describeTenders(search: TenderSearch): string {
       ),
   ];
   if (search.items.length > 15) {
-    lines.push(`…and ${search.items.length - 15} more in the widget.`);
+    lines.push(
+      `…and ${search.items.length - 15} more, not listed here; a narrower search lists them all.`,
+    );
   }
   lines.push("Source: KIMDIS open data. Times are Athens time.");
   return lines.join("\n");

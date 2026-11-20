@@ -2,7 +2,7 @@
 
 import type { CompanyComparison, ComparedCompany } from "../shared/compare";
 import { PAYMENT_TYPE_ID, type CompanyOverview } from "../shared/overview";
-import { RETRY } from "./overview";
+import { athensTime, RETRY } from "./overview";
 
 /** Enough to read across in a chat-sized table. */
 export const MAX_COMPARED = 4;
@@ -75,7 +75,7 @@ function largest(
 export function describeComparison(comparison: CompanyComparison): string {
   const { period } = comparison;
   const lines = [
-    `Comparison, ${period.year === null ? "last 12 months" : period.year}: ${period.from} to ${period.to}. Data as of ${new Date(comparison.asOf).toISOString().slice(0, 16).replace("T", " ")} UTC.`,
+    `Comparison, ${period.year === null ? "last 12 months" : period.year}: ${period.from} to ${period.to}. Data as of ${athensTime(comparison.asOf)} (Athens time).`,
   ];
   for (const company of comparison.companies) {
     const parts = [
@@ -83,19 +83,27 @@ export function describeComparison(comparison: CompanyComparison): string {
         ? [company.register.legalType, company.register.status]
             .filter(Boolean)
             .join(", ") || "in GEMI"
-        : "GEMI not checked or not found",
+        : company.errors.some((error) => error.startsWith("GEMI"))
+          ? "GEMI did not answer"
+          : "not in GEMI, or GEMI not connected",
       company.contracts
         ? `${company.contracts.count} KIMDIS contracts, ${euros(company.contracts.valueWithoutVat)} before VAT signed alone${
             company.contracts.topAuthority
               ? `, mostly with ${company.contracts.topAuthority.name}`
               : ""
-          }`
+          }${company.contracts.complete ? "" : " among the contracts read, so a lower bound"}`
         : "KIMDIS did not answer",
       company.payments
         ? `${euros(company.payments.paid)} in ${company.payments.count} finalised Diavgeia payments${
             company.payments.topPayer
               ? `, largest payer ${company.payments.topPayer.name}`
               : ""
+          }${
+            // A large receiver's count is the read limit, not its payments,
+            // so counts alike across companies say nothing about who has more.
+            company.payments.complete
+              ? ""
+              : ` among the decisions read, a lower bound that cannot be ranked against others`
           }`
         : "Diavgeia did not answer",
     ];

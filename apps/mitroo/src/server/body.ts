@@ -119,6 +119,7 @@ export async function loadBodyPayments(
       names: Map<string, number>;
       amount: number;
       count: number;
+      largest: { ada: string; amount: number } | null;
     }
   >();
   for (const decision of decisions) {
@@ -136,9 +137,13 @@ export async function loadBodyPayments(
         names: new Map<string, number>(),
         amount: 0,
         count: 0,
+        largest: null,
       };
       receiver.amount += amount;
       receiver.count++;
+      if (!receiver.largest || amount > receiver.largest.amount) {
+        receiver.largest = { ada: decision.ada, amount };
+      }
       if (name) receiver.names.set(name, (receiver.names.get(name) ?? 0) + 1);
       receivers.set(key, receiver);
     }
@@ -162,6 +167,7 @@ export async function loadBodyPayments(
         "Unknown",
       amount: receiver.amount,
       count: receiver.count,
+      largestAda: receiver.largest?.ada ?? null,
     })),
   };
 }
@@ -184,12 +190,12 @@ export function describeBody(overview: BodyOverview): string {
           ? ""
           : ` read of ${payments.total} (Diavgeia has more than the read limit; totals cover those read)`
       }, ${euros(payments.paid)} to ${payments.receivers} receivers. Revoked decisions are left out.`,
-      "Largest receivers:",
+      `Largest receivers${payments.complete ? "" : ` among the ${payments.read} payments read`}, each with its largest payment's ΑΔΑ for read_document:`,
       ...payments.top
         .slice(0, 15)
         .map(
           (receiver) =>
-            `- ${receiver.name}${receiver.afm ? ` (ΑΦΜ ${receiver.afm})` : ""}: ${euros(receiver.amount)} in ${receiver.count} payments`,
+            `- ${receiver.name}${receiver.afm ? ` (ΑΦΜ ${receiver.afm})` : ""}: ${euros(receiver.amount)} in ${plural(receiver.count, "payment")}${receiver.largestAda ? `, largest ΑΔΑ ${receiver.largestAda}` : ""}`,
         ),
     );
   }
@@ -204,4 +210,8 @@ const euroFormat = new Intl.NumberFormat("el-GR", {
 
 function euros(amount: number): string {
   return euroFormat.format(amount);
+}
+
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }

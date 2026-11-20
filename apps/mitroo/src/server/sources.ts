@@ -31,7 +31,20 @@ export interface Sources {
    * waits included. The label cache is shared.
    */
   withSignal(signal: AbortSignal): Sources;
+  /**
+   * How long to wait for GEMI now: `usual`, or for a minute after it missed
+   * a deadline only `GEMI_SHORT_WAIT_MS`, enough to answer from the cache,
+   * so an outage costs each call seconds rather than the whole deadline.
+   */
+  gemiWait(usual: number): number;
+  /** Notes whether GEMI met its deadline; an answer ends the short waits. */
+  gemiAnswered(onTime: boolean): void;
 }
+
+/** GEMI's wait just after it missed a deadline. */
+export const GEMI_SHORT_WAIT_MS = 3_000;
+/** How long short waits last after a miss. */
+const GEMI_RECOVERY_MS = 60_000;
 
 export function createSources(options: {
   gemiApiKey?: string;
@@ -72,6 +85,9 @@ export function createSources(options: {
       });
     return labels;
   }
+
+  // Shared by every tool call this process serves.
+  let gemiMissedAt = Number.NEGATIVE_INFINITY;
 
   let organizations: Promise<DiavgeiaOrganization[]> | undefined;
   function listOrganizations() {
@@ -139,6 +155,13 @@ export function createSources(options: {
       },
       withSignal: (next) =>
         build(signal ? AbortSignal.any([signal, next]) : next),
+      gemiWait: (usual) =>
+        Date.now() - gemiMissedAt < GEMI_RECOVERY_MS
+          ? Math.min(usual, GEMI_SHORT_WAIT_MS)
+          : usual,
+      gemiAnswered(onTime) {
+        gemiMissedAt = onTime ? Number.NEGATIVE_INFINITY : Date.now();
+      },
     };
   }
 

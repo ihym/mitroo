@@ -239,7 +239,9 @@ export function describeRegister(register: RegisterSection): string[] {
   if (register.status === "not-found")
     return ["GEMI: no company with this tax ID."];
   if (register.status === "error") {
-    return [`GEMI: lookup failed (${register.message}).`];
+    return [
+      `GEMI: lookup failed (${register.message}); the register, its people and the financial statements filed show once GEMI answers.`,
+    ];
   }
 
   const { company } = register;

@@ -128,14 +128,29 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
   Latin reading (`readings` in `text.ts`): Greek transliterated, Greeklish
   spellings of one sound made one, and Latin letters that look Greek read
   both ways, so "tria con" finds ΤΡΙΑ CON and "icon techniki" finds ICON
-  TEXNIKH (Greek written in Latin letters). A match found by a trading or
-  English name says so ("trades as …"), or the model drops it as
-  unrelated. Similar spellings that match no reading are kept only when
+  TEXNIKH (Greek written in Latin letters). Each match shows its trading
+  name, which people know firms by, and the Latin name when that is what
+  matched, or the model drops it as unrelated or says GEMI lacks a name it
+  showed. Similar spellings that match no reading are kept only when
   nothing does, marked as such: they bring in unrelated firms, sole traders
   under their own names among them.
 - GEMI's name search gets 25 seconds; overloaded it took 52 to 56. Past
   that `find_company` searches KIMDIS contractors instead and says why,
   while the GEMI search goes on and caches its answer for the next try.
+- After GEMI misses a deadline, every call for the next minute gives it 3
+  seconds (`gemiWait`), enough to answer from the cache: during an outage
+  each call otherwise waited the whole deadline again, and models retried
+  at once. Any answer from GEMI ends the short waits.
+- The model's texts carry the ids the document tools take: each listed
+  contract's ΑΔΑΜ, the largest finalised payments' ΑΔΑ, and each top
+  receiver's largest payment. Without them a model asked to show a payment
+  or follow a contract left mitroo for the web and ran out of time. The
+  instructions also say turnover and profit come from the filed statements,
+  which a model otherwise denied mitroo had, and to tell the person rather
+  than call again when a register fails.
+- Figures from a capped read say so where they are listed ("among the
+  decisions read, a lower bound"): a model ranked three large companies by
+  payment counts that were each just the read limit.
 - A Diavgeia payment that names no payer is paid by the body that issued
   it; its name and tax ID come from the list of bodies, read only when such
   a payment turns up, so one body is never ranked under a bare id.

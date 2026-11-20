@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createSources, paceByQuota } from "./sources";
+import { createSources, GEMI_SHORT_WAIT_MS, paceByQuota } from "./sources";
 
 describe("createSources", () => {
   it("ties every register request to the caller's signal", async () => {
@@ -20,6 +20,19 @@ describe("createSources", () => {
 
     expect(signals).toHaveLength(1);
     expect(signals[0]?.aborted).toBe(true);
+  });
+
+  it("waits only briefly for GEMI just after it missed a deadline", () => {
+    const sources = createSources({ gemiApiKey: "test" });
+    const call = sources.withSignal(new AbortController().signal);
+    expect(sources.gemiWait(40_000)).toBe(40_000);
+
+    call.gemiAnswered(false);
+    // Every tool call shares it, not only the one that saw the miss.
+    expect(sources.gemiWait(40_000)).toBe(GEMI_SHORT_WAIT_MS);
+
+    sources.gemiAnswered(true);
+    expect(call.gemiWait(40_000)).toBe(40_000);
   });
 
   it("keeps at most four requests in flight to one register", async () => {

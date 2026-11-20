@@ -38,4 +38,6 @@ export interface BodyReceiver {
   name: string;
   amount: number;
   count: number;
+  /** The ΑΔΑ of its largest payment, which read_document can open. */
+  largestAda: string | null;
 }

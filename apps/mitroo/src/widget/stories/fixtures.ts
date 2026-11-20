@@ -556,6 +556,7 @@ function receivers(count: number): BodyReceiver[] {
       n < RECEIVERS.length ? RECEIVERS[n]! : `ΔΟΚΙΜΑΣΤΙΚΟΣ ΠΡΟΜΗΘΕΥΤΗΣ ${n}`,
     amount: Math.round(640_000 / (n + 1)),
     count: Math.max(1, 24 - n * 2),
+    largestAda: `ΨΕΚ${n}46ΜΤΛΒ-ΔΟΚ`,
   }));
 }
 

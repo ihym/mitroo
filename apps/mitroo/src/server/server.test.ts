@@ -317,6 +317,9 @@ describe("mitroo MCP server", () => {
     expect(text(result)).toContain(
       "KIMDIS contracts: 2, worth 800,00\u00a0€ before VAT signed alone, plus 1 signed with other contractors worth 1.200,00\u00a0€ in all, which KIMDIS does not split. Also 1 amendment to a contract, not counted",
     );
+    // Ids the document tools take, so the model can open what it reads of.
+    expect(text(result)).toContain("ΑΔΑΜ 26SYMV000000001");
+    expect(text(result)).toContain("(ΑΔΑ ΑΔΑ-1)");
     expect(overview.payments).toMatchObject({
       items: [
         { ada: "ΑΔΑ-1" },

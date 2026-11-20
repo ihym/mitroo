@@ -91,19 +91,25 @@ export async function registerWithin(
   afm: string,
   deadlineMs: number,
 ): Promise<RegisterSection> {
+  const wait = sources.gemiWait(deadlineMs);
+  const lookup = loadRegister(sources, afm).then((section) => {
+    if (section.status !== "error") sources.gemiAnswered(true);
+    return section;
+  });
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<RegisterSection>((resolve) => {
-    timer = setTimeout(
-      () =>
-        resolve({
-          status: "error",
-          message: `GEMI did not answer within ${deadlineMs / 1000} seconds`,
-        }),
-      deadlineMs,
-    );
+  const late = new Promise<"late">((resolve) => {
+    timer = setTimeout(() => resolve("late"), wait);
   });
   try {
-    return await Promise.race([loadRegister(sources, afm), late]);
+    const section = await Promise.race([lookup, late]);
+    if (section !== "late") return section;
+    sources.gemiAnswered(false);
+    return {
+      status: "error",
+      message: `GEMI did not answer within ${wait / 1000} seconds${
+        wait < deadlineMs ? ", having missed its deadline a moment ago" : ""
+      }`,
+    };
   } finally {
     clearTimeout(timer);
   }
@@ -387,7 +393,7 @@ export function summarizeOverview(overview: CompanyOverview): string {
       }`,
       ...largest.map(
         (item) =>
-          `- ${euros(item.amountWithoutVat ?? 0)}${item.joint ? " (joint)" : ""}: ${item.title ?? item.referenceNumber} (${item.authority ?? "unknown authority"}, ${item.signedDate ?? "undated"})`,
+          `- ${euros(item.amountWithoutVat ?? 0)}${item.joint ? " (joint)" : ""}: ${item.title ?? item.referenceNumber} (${item.authority ?? "unknown authority"}, signed ${item.signedDate ?? "undated"}, ΑΔΑΜ ${item.referenceNumber})`,
       ),
     );
   }
@@ -411,12 +417,32 @@ export function summarizeOverview(overview: CompanyOverview): string {
           `- ${type.label} (${type.typeId}): ${type.count}${type.amount ? `, ${euros(type.amount)}` : ""}`,
       ),
     );
+    const among = payments.complete
+      ? ""
+      : ` among the ${payments.items.length} decisions read, so a lower bound`;
     if (payments.topPayers.length) {
       lines.push(
-        `Largest payers by finalised payments: ${payments.topPayers
+        `Largest payers by finalised payments${among}: ${payments.topPayers
           .slice(0, 5)
           .map(
             (payer) => `${payer.name} ${euros(payer.amount)} (${payer.count})`,
+          )
+          .join("; ")}.`,
+      );
+    }
+    const largest = payments.items
+      .filter(
+        (item) =>
+          item.typeId === PAYMENT_TYPE_ID && !item.revoked && item.amount,
+      )
+      .sort((a, b) => (b.amount ?? 0) - (a.amount ?? 0))
+      .slice(0, 3);
+    if (largest.length) {
+      lines.push(
+        `Largest finalised payments${among}, with the ΑΔΑ read_document opens: ${largest
+          .map(
+            (item) =>
+              `${euros(item.amount ?? 0)} from ${item.payer ?? "an unnamed body"} on ${item.issueDate} (ΑΔΑ ${item.ada})`,
           )
           .join("; ")}.`,
       );
@@ -438,7 +464,7 @@ export function summarizeOverview(overview: CompanyOverview): string {
 
 /** For the model, which otherwise retries with refresh. */
 export const RETRY =
-  "A register failed to answer: call again in a minute, without refresh. The registers that answered are reused, and a late answer from GEMI is kept for that call, while refresh would ask them all again, GEMI's 8 requests a minute included.";
+  "A register failed to answer. Tell the person, and suggest asking again in a minute rather than calling again now: the registers that answered are then reused, with GEMI's late answer if it came, while refresh would ask them all again, GEMI's 8 requests a minute included.";
 
 const euroFormat = new Intl.NumberFormat("el-GR", {
   style: "currency",
@@ -451,7 +477,7 @@ const athensFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/Athens",
 });
 
-function athensTime(iso: string): string {
+export function athensTime(iso: string): string {
   return athensFormat.format(new Date(iso));
 }
 

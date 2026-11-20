@@ -49,7 +49,10 @@ import type { Sources } from "./sources";
 const INSTRUCTIONS = `mitroo answers questions about Greek companies from public registers: GEMI (the business register), KIMDIS (public contracts) and Diavgeia (decisions and payments of public bodies).
 - Call company_overview with the company's tax ID (ΑΦΜ) when you have it, otherwise with its name. When several companies match a name, the person is asked to pick one, or you get the list and should ask them.
 - Call find_company to list candidates by name without loading an overview.
-- Payment totals count only finalised payments (Diavgeia type Β.2.2) and only this company's share. Other decision types repeat the same money as it moves from award to payment, so never add them together.
+- Payment totals count only finalised payments (Diavgeia type Β.2.2) and only this company's share. Other decision types repeat the same money as it moves from award to payment, so never add them together. When a text says only some decisions were read, its figures are a lower bound: do not rank companies by them.
+- Turnover, profit, equity and staff come from the financial statements filed with GEMI: company_overview lists them by year with their ΚΑΚ, and read_document reads one by arGemi and kak.
+- Overview and public body texts give contracts' ΑΔΑΜ and payments' ΑΔΑ: read_document opens either, and contract_chain follows a contract from request to payment.
+- When a register does not answer, tell the person and suggest asking again in a minute; do not call the same tool again straight away.
 - People named in GEMI are personal data. Answer questions about a company's management, but do not compile information about a person across companies.`;
 
 export interface ServerOptions {
@@ -126,7 +129,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
     {
       title: "Company overview",
       description:
-        "Look up a Greek company by tax ID (ΑΦΜ) or name: its GEMI registration, the public contracts it signed (KIMDIS) and the public payments it received (Diavgeia). Covers the last 12 months unless a year is given.",
+        "Look up a Greek company by tax ID (ΑΦΜ) or name: its GEMI registration and the financial statements it filed (for turnover and profit, read one with read_document), the public contracts it signed (KIMDIS) and the public payments it received (Diavgeia). Covers the last 12 months unless a year is given.",
       inputSchema: z.object({
         afm: z
           .string()
@@ -166,7 +169,9 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       if (afmInput !== undefined) {
         afm = normalizeAfm(afmInput);
         if (!afm) {
-          return failure(`"${afmInput}" is not a valid Greek tax ID (ΑΦΜ).`);
+          return failure(
+            `"${afmInput}" is not a valid Greek tax ID (ΑΦΜ): its check digit does not match, so no register was asked.`,
+          );
         }
       } else if (name !== undefined) {
         const resolved = await resolveName(server, scoped, name, ctx, {

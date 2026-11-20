@@ -26,10 +26,14 @@ export async function findCompanies(
 ): Promise<CompanySearch> {
   let gemiError: string | null = null;
   if (sources.gemi) {
-    const gemi = findInGemi(sources.gemi, name);
+    const wait = sources.gemiWait(GEMI_DEADLINE_MS);
+    const gemi = findInGemi(sources.gemi, name).then((matches) => {
+      sources.gemiAnswered(true);
+      return matches;
+    });
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<"late">((resolve) => {
-      timer = setTimeout(() => resolve("late"), GEMI_DEADLINE_MS);
+      timer = setTimeout(() => resolve("late"), wait);
     });
     try {
       const matches = await Promise.race([gemi, late]);
@@ -42,7 +46,12 @@ export async function findCompanies(
           matches,
         };
       }
-      gemiError = `GEMI did not answer within ${GEMI_DEADLINE_MS / 1000} seconds`;
+      sources.gemiAnswered(false);
+      gemiError = `GEMI did not answer within ${wait / 1000} seconds${
+        wait < GEMI_DEADLINE_MS
+          ? ", having missed its deadline a moment ago"
+          : ""
+      }`;
       // Still running for the cache; its outcome no longer matters here.
       gemi.catch(() => {});
     } catch (error) {
@@ -92,19 +101,20 @@ async function findInGemi(
   for (const company of searchResults) {
     // A branch has its company's tax ID and adds nothing to choose from.
     if (!company.afm || company.isBranch || ranked.has(company.afm)) continue;
-    const names = [
-      company.coNameEl,
-      ...(company.coTitlesEl ?? []),
-      ...(company.coNamesEn ?? []),
-      ...(company.coTitlesEn ?? []),
-    ];
+    const titles = company.coTitlesEl ?? [];
+    const latin = [...(company.coNamesEn ?? []), ...(company.coTitlesEn ?? [])];
+    const names = [company.coNameEl, ...titles, ...latin];
     const ranks: number[] = names.map((other) => matchRank(queries, other));
     const rank = Math.min(...ranks);
-    // Say which name matched when it is not the legal one, or the model
-    // cannot tell why the match came first.
-    const matched = names[ranks.indexOf(rank)];
+    // Show the trading name, which people know a firm by, and the name that
+    // matched when it was neither: the model cannot tell otherwise why a
+    // match came first.
+    const matched = ranks.indexOf(rank);
+    const title = titles.find((other) => other !== company.coNameEl);
     const via =
-      rank < 3 && ranks[0]! > rank && matched ? `trades as ${matched}` : null;
+      rank < 3 && ranks[0]! > rank && matched > titles.length
+        ? `Latin name ${names[matched]}`
+        : null;
     ranked.set(company.afm, {
       rank,
       match: {
@@ -112,6 +122,7 @@ async function findInGemi(
         afm: company.afm,
         detail:
           [
+            title && `trading name ${title}`,
             via,
             rank === 3 ? "similar spelling" : null,
             company.status?.descr,
