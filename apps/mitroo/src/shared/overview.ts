@@ -128,6 +128,8 @@ export interface ContractsData {
   valueWithoutVat: number;
   /** The whole value of contracts signed with other contractors as well. */
   jointValueWithoutVat: number;
+  /** Counted contracts titled as amendments: how many, and their value. */
+  titledAmendments: { count: number; valueWithoutVat: number };
   items: ContractItem[];
 }
 
@@ -145,6 +147,11 @@ export interface ContractItem {
   cancelled: boolean;
   /** Amends an earlier act and restates its value; listed, not counted. */
   amendment: boolean;
+  /**
+   * Titled as an amendment, extension or substitution though KIMDIS links
+   * it to nothing. Counted, as some add money, but some restate a value.
+   */
+  titledAmendment: boolean;
   /** Signed with other contractors too; KIMDIS gives one value for all. */
   joint: boolean;
 }

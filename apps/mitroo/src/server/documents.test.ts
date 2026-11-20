@@ -149,18 +149,34 @@ describe("read_document", () => {
       },
     });
 
-    const first = await readDocument(sources, { ada: "ΨΛΩΘ46ΜΤΛΒ-ΑΒΓ" }, 1, 50);
+    const first = await readDocument(
+      sources,
+      { ada: "ΨΛΩΘ46ΜΤΛΒ-ΑΒΓ" },
+      { deadlineMs: 50 },
+    );
     expect(first).toContain("is still downloading");
     // Asking again joins the same download instead of starting another.
     const second = await readDocument(
       sources,
       { ada: "ΨΛΩΘ46ΜΤΛΒ-ΑΒΓ" },
-      1,
-      1_000,
+      { deadlineMs: 1_000 },
     );
 
     expect(second).toContain("Slow but sure");
     expect(downloads).toBe(1);
+  });
+
+  it("returns only the pages containing a term", async () => {
+    const { client } = await connect();
+
+    const result = await client.callTool({
+      name: "read_document",
+      arguments: { arGemi: 990000001000, kak: "4980000", find: "TURNOVER" },
+    });
+
+    expect(text(result)).toContain('Pages containing "TURNOVER": 2.');
+    expect(text(result)).toContain("Turnover 1.250.000");
+    expect(text(result)).not.toContain("Year 2025");
   });
 
   it("says so when the company has no filing with that ΚΑΚ", async () => {

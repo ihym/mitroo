@@ -34,10 +34,13 @@ export interface BodyPayments {
 }
 
 export interface BodyReceiver {
+  /** Left out for an individual, whose tax ID is personal. */
   afm: string | null;
   name: string;
   amount: number;
   count: number;
   /** The ΑΔΑ of its largest payment, which read_document can open. */
   largestAda: string | null;
+  /** Most likely a natural person, such as a sole trader (`likelyPerson`). */
+  person: boolean;
 }

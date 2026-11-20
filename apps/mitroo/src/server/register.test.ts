@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import type { Branch, CompanyOverview } from "../shared/overview";
 import { FAKE_GEMI_AFM, fakeGemi } from "./fake-gemi";
 import { createMitrooServer } from "./server";
-import { registerWithin } from "./overview";
+import { registerWithin, titledAsAmendment } from "./overview";
 import { createSources } from "./sources";
 
 /** GEMI from the fake; KIMDIS and Diavgeia with nothing to report. */
@@ -192,5 +192,30 @@ describe("registerWithin", () => {
     // Not cancelled: the answer still arrives, for the cache.
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(answered).toBe(true);
+  });
+});
+
+describe("titledAsAmendment", () => {
+  it("spots contracts whose title says they change an earlier one", () => {
+    for (const title of [
+      "3η ΤΡΟΠΟΠ.ΤΗΣ ΥΠ' ΑΡΙΘΜ. 12/2024 ΣΥΜΒΑΣΗΣ",
+      "Τροπ της Σύμβ για τη συντήρηση",
+      "1η Τροποποίηση σύμβασης καθαριότητας",
+      "Παράταση σύμβασης φύλαξης",
+      "ΥΠΟΚΑΤΑΣΤΑΣΗ ΑΝΑΔΟΧΟΥ ΤΟΥ ΕΡΓΟΥ",
+      "Σ.Σ.Ε. Νο 2 του έργου",
+    ]) {
+      expect(titledAsAmendment(title), title).toBe(true);
+    }
+  });
+
+  it("leaves new contracts alone, options included", () => {
+    for (const title of [
+      "Υπηρεσία κινητής τηλεφωνίας με δικαίωμα προαίρεσης",
+      "Προμήθεια τροφίμων",
+      "ΤΡΟΠΑΙΟΥΧΟΣ ΑΘΛΗΤΙΚΟΣ ΣΥΛΛΟΓΟΣ",
+    ]) {
+      expect(titledAsAmendment(title), title).toBe(false);
+    }
   });
 });

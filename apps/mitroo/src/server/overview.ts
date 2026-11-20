@@ -14,6 +14,7 @@ import {
   type Section,
 } from "../shared/overview";
 import { describeError } from "./errors";
+import { fold } from "./text";
 import { inQuarters, isoDate, unique, within } from "./periods";
 import { describeRegister, loadRegister } from "./register";
 import type { Sources } from "./sources";
@@ -115,6 +116,19 @@ export async function registerWithin(
   }
 }
 
+/**
+ * Whether a contract's title says it changes an earlier one: τροποποίηση
+ * (or τροποπ., τροπ.), παράταση, υποκατάσταση, συμπληρωματική, Σ.Σ.Ε.
+ * Some are filed without the link to the contract they change. "Με
+ * δικαίωμα προαίρεσης" marks a new contract with an option, so it is not
+ * one of them. Word edges are letters, not \b, which knows only Latin.
+ */
+export function titledAsAmendment(title: string): boolean {
+  return /ΤΡΟΠΟΠ|(?<!\p{L})ΤΡΟΠ(?!\p{L})|ΠΑΡΑΤΑΣ|ΥΠΟΚΑΤΑΣΤΑΣ|ΣΥΜΠΛΗΡΩΜΑΤΙΚ|(?<!\p{L})Σ\.\s?Σ\.\s?Ε(?!\p{L})/u.test(
+    fold(title),
+  );
+}
+
 /** The registers an overview reads, in the order progress names them. */
 export const OVERVIEW_REGISTERS = ["GEMI", "KIMDIS", "Diavgeia"] as const;
 
@@ -192,6 +206,8 @@ async function loadContracts(
       amountWithoutVat: contract.totalCostWithoutVAT ?? null,
       cancelled: Boolean(contract.cancelled || contract.revoked),
       amendment: Boolean(contract.prevReferenceNo),
+      titledAmendment:
+        !contract.prevReferenceNo && titledAsAmendment(contract.title ?? ""),
       joint: members.length > 1,
     };
   });
@@ -216,6 +232,12 @@ async function loadContracts(
       amendments: items.length - counted.length,
       valueWithoutVat: value(false),
       jointValueWithoutVat: value(true),
+      titledAmendments: {
+        count: counted.filter((item) => item.titledAmendment).length,
+        valueWithoutVat: counted
+          .filter((item) => item.titledAmendment && !item.cancelled)
+          .reduce((sum, item) => sum + (item.amountWithoutVat ?? 0), 0),
+      },
       items,
     },
     names,
@@ -387,13 +409,17 @@ export function summarizeOverview(overview: CompanyOverview): string {
           ? `, plus ${joint} signed with other contractors worth ${euros(contracts.jointValueWithoutVat)} in all, which KIMDIS does not split`
           : ""
       }.${
+        contracts.titledAmendments.count
+          ? ` Of the contracts counted, ${contracts.titledAmendments.count} worth ${euros(contracts.titledAmendments.valueWithoutVat)} before VAT are titled as amendments of earlier ones, which KIMDIS does not link: counted, since some add money, but some only restate an earlier value.`
+          : ""
+      }${
         contracts.amendments
           ? ` Also ${contracts.amendments === 1 ? "1 amendment to a contract" : `${contracts.amendments} amendments to contracts`}, not counted: KIMDIS restates a contract's value in each, and an option they activate adds an amount these totals leave out.`
           : ""
       }`,
       ...largest.map(
         (item) =>
-          `- ${euros(item.amountWithoutVat ?? 0)}${item.joint ? " (joint)" : ""}: ${item.title ?? item.referenceNumber} (${item.authority ?? "unknown authority"}, signed ${item.signedDate ?? "undated"}, ΑΔΑΜ ${item.referenceNumber})`,
+          `- ${euros(item.amountWithoutVat ?? 0)}${item.joint ? " (joint)" : ""}${item.titledAmendment ? " (titled as an amendment)" : ""}: ${item.title ?? item.referenceNumber} (${item.authority ?? "unknown authority"}, signed ${item.signedDate ?? "undated"}, ΑΔΑΜ ${item.referenceNumber})`,
       ),
     );
   }

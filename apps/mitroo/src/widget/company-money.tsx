@@ -162,13 +162,19 @@ export function ContractsTable({
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
-                  {(item.cancelled || item.amendment || item.joint) && (
+                  {(item.cancelled ||
+                    item.amendment ||
+                    item.titledAmendment ||
+                    item.joint) && (
                     <div className="flex flex-wrap gap-1">
                       {item.cancelled && (
                         <Badge variant="destructive">Cancelled</Badge>
                       )}
                       {item.amendment && (
                         <Badge variant="secondary">Amendment</Badge>
+                      )}
+                      {item.titledAmendment && (
+                        <Badge variant="outline">Amendment?</Badge>
                       )}
                       {item.joint && <Badge variant="outline">Joint</Badge>}
                     </div>
@@ -214,12 +220,16 @@ export function ContractsTable({
           </Button>
         </div>
       )}
-      {(data.amendments > 0 || data.jointValueWithoutVat > 0) && (
+      {(data.amendments > 0 ||
+        data.jointValueWithoutVat > 0 ||
+        data.titledAmendments.count > 0) && (
         <p className="text-xs text-pretty text-muted-foreground">
           Totals count each contract once. Amendments restate an earlier
           contract&apos;s value, so they are listed but not added; contracts
           signed jointly with others count apart, as KIMDIS gives one value for
           all the contractors.
+          {data.titledAmendments.count > 0 &&
+            ` Those marked "Amendment?" (${formatEuros(data.titledAmendments.valueWithoutVat)}) are titled as changes to earlier contracts but not linked to them; they are counted, though some only restate an earlier value.`}
         </p>
       )}
     </div>

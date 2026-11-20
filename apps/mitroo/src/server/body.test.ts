@@ -7,6 +7,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { describe, expect, it } from "vitest";
 import type { BodyOverview } from "../shared/body";
 import { createMitrooServer } from "./server";
+import { likelyPerson } from "./body";
 import { createSources } from "./sources";
 
 // Made-up bodies and receivers; no real people.
@@ -189,5 +190,27 @@ describe("public_body", () => {
     });
     expect(text(listed)).toMatch(/Ask the person which one/);
     expect(text(listed)).toContain("uid 6136");
+  });
+});
+
+describe("likelyPerson", () => {
+  it("takes a name with no legal form and a personal tax ID for a person", () => {
+    expect(likelyPerson("ΔΟΚΙΜΑΣΤΙΚΟΣ ΓΕΩΡΓΙΟΣ", "035370100")).toBe(true);
+    expect(likelyPerson("ΔΟΚΙΜΑΣΤΙΚΟΣ ΓΕΩΡΓΙΟΣ ΤΟΥ ΝΙΚΟΛΑΟΥ", null)).toBe(true);
+  });
+
+  it("knows firms and public bodies by their form, words or tax ID", () => {
+    for (const [name, afm] of [
+      ["ΔΟΚΙΜΗ Α.Ε.", "035370100"],
+      ["ΔΟΚΙΜΗ ΜΟΝΟΠΡΟΣΩΠΗ ΙΚΕ", null],
+      ["Δοκιμή και Σια Ο.Ε.", null],
+      ["TEST TRADING LTD", null],
+      ["TEST GROUP PLC", null],
+      ["ΣΧΟΛΙΚΗ ΕΠΙΤΡΟΠΗ ΔΟΚΙΜΗΣ", null],
+      // Named after people, yet an entity, as its tax ID shows.
+      ["ΔΟΚΙΜΑΣΤΙΚΟΣ - ΔΟΚΙΜΑΣΤΙΚΗ", "803194930"],
+    ] as const) {
+      expect(likelyPerson(name, afm), name).toBe(false);
+    }
   });
 });

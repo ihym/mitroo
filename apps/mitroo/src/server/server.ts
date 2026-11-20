@@ -559,7 +559,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
     {
       title: "Read a public document",
       description:
-        "Get the text of a public document to read, quote or summarise: a Diavgeia decision by its ΑΔΑ (such as 9ΒΨΜ46ΜΠΤΜ-ΔΡΘ), a KIMDIS act by its ΑΔΑΜ (such as 26SYMV017126952 for a contract or 26PROC020113355 for a tender notice), or a GEMI filing by the company's GEMI number and the filing's ΚΑΚ, which is how to read a company's financial statements. Other tools' answers give these ids. Long documents come in parts; ask for the next with fromPage.",
+        "Get the text of a public document to read, quote or summarise: a Diavgeia decision by its ΑΔΑ (such as 9ΒΨΜ46ΜΠΤΜ-ΔΡΘ), a KIMDIS act by its ΑΔΑΜ (such as 26SYMV017126952 for a contract or 26PROC020113355 for a tender notice), or a GEMI filing by the company's GEMI number and the filing's ΚΑΚ, which is how to read a company's financial statements. Other tools' answers give these ids. Long documents come in parts; ask for the next with fromPage, or pass find to get only the pages about something.",
       inputSchema: z.object({
         ada: z.string().optional().describe("A Diavgeia decision's ΑΔΑ."),
         adam: z.string().optional().describe("A KIMDIS act's ΑΔΑΜ."),
@@ -573,6 +573,13 @@ export function createMitrooServer(options: ServerOptions): McpServer {
           .string()
           .optional()
           .describe("A GEMI filing's ΚΑΚ, with arGemi."),
+        find: z
+          .string()
+          .min(2)
+          .optional()
+          .describe(
+            "Only the pages containing this text, such as Κύκλος εργασιών or a name; case and accents are ignored. Saves reading a long report whole.",
+          ),
         fromPage: z
           .number()
           .int()
@@ -583,7 +590,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     async (
-      { ada, adam, arGemi, kak, fromPage = 1 },
+      { ada, adam, arGemi, kak, find, fromPage = 1 },
       ctx,
     ): Promise<CallToolResult> => {
       const id = ada?.trim().toUpperCase();
@@ -606,11 +613,10 @@ export function createMitrooServer(options: ServerOptions): McpServer {
         );
       }
       return text(
-        await readDocument(
-          sources.withSignal(ctx.mcpReq.signal),
-          document,
+        await readDocument(sources.withSignal(ctx.mcpReq.signal), document, {
           fromPage,
-        ),
+          find,
+        }),
       );
     },
   );

@@ -127,10 +127,16 @@ export function BodyView({
                           ) : (
                             <span>{receiver.name}</span>
                           )}
-                          {receiver.afm && (
-                            <span className="text-xs text-muted-foreground tabular-nums">
-                              ΑΦΜ {receiver.afm}
+                          {receiver.person ? (
+                            <span className="text-xs text-muted-foreground">
+                              Individual
                             </span>
+                          ) : (
+                            receiver.afm && (
+                              <span className="text-xs text-muted-foreground tabular-nums">
+                                ΑΦΜ {receiver.afm}
+                              </span>
+                            )
                           )}
                         </div>
                       </TableCell>

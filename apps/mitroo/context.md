@@ -101,6 +101,12 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
   the link is left out, and the text says so. Titles are no guide: "με
   δικαίωμα προαίρεσης" marks a new contract, and many linked amendments
   repeat the original title.
+- A contract with no link whose title says it changes an earlier one
+  (`titledAsAmendment`: τροποποίηση, τροπ., παράταση, υποκατάσταση,
+  συμπληρωματική, Σ.Σ.Ε.) still counts, since some carry new money, but is
+  marked "Amendment?" and its value given apart (`titledAmendments`; 8 of
+  OTE's 244 contracts, 28,9 million euros). Greek word edges are matched
+  with letter lookarounds: JavaScript's `\b` knows only Latin letters.
 - A contract signed with other contractors counts as a contract, but its
   value goes to `jointValueWithoutVat`, apart from what the company signed
   alone, since KIMDIS gives one value for all of them (as Diavgeia's shared
@@ -277,6 +283,12 @@ GEMI_BASE_URL=http://127.0.0.1:4010/api/opendata/v1 pnpm start` points
   text and widget say how many were read and that the totals cover those.
 - Receivers can be sole traders, which Diavgeia publishes per payment. The
   tool ranks one body's receivers; it never follows a person across bodies.
+  A receiver with no legal form or kind of organization in its name and a
+  tax ID outside the legal-entity ranges (09…, 8…, 9…) is taken for a
+  person (`likelyPerson`): its tax ID is left out of the text and the data,
+  it is labelled an individual, and the widget does not open it as a
+  company. The rule leans towards a person, since mistaking a firm for one
+  only hides the firm's tax ID.
 - Contracts by the body are not included yet: KIMDIS filters by its own
   organization keys, which Diavgeia's ids do not map to.
 
@@ -307,6 +319,9 @@ GEMI_BASE_URL=http://127.0.0.1:4010/api/opendata/v1 pnpm start` points
   Extracted text is kept in memory for the process, the 50 most recent
   documents. Files over 20 MB are refused; GEMI's are 0.1 to 34 MB, and the
   largest are scans.
+- `find` returns only the pages containing a term, folded like names, so
+  a question about one figure does not read a 58-page report whole; a trial
+  question cost 1,23 dollars reading five 30,000-character parts.
 - A download gets 40 seconds; GEMI's took nearly a minute while it was
   overloaded. Past that the tool says it is still downloading and the
   download goes on, so the next call (which joins it if still running)

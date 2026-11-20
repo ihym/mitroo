@@ -77,9 +77,11 @@ const WORKS = [
 function contracts(count: number, cancelledAt = -1): ContractItem[] {
   return Array.from({ length: count }, (_, n) => {
     const amendment = n % 5 === 4;
+    // Every seventh says it changes a contract, though nothing links them.
+    const titledAmendment = !amendment && n % 7 === 6;
     return {
       referenceNumber: `26SYMV${String(990_000_000 + n).padStart(9, "0")}`,
-      title: `${amendment ? "1η τροποποίηση: " : ""}${pick(WORKS, n)} (${n + 1})`,
+      title: `${amendment ? "1η τροποποίηση: " : titledAmendment ? "Παράταση: " : ""}${pick(WORKS, n)} (${n + 1})`,
       // An amendment repeats its contract's older signing date.
       signedDate: date(-12 - n * 23 - (amendment ? 400 : 0)),
       filedDate: date(-12 - n * 23),
@@ -88,6 +90,7 @@ function contracts(count: number, cancelledAt = -1): ContractItem[] {
       amountWithoutVat: n === 3 ? null : 18_500 + ((n * 37_123) % 410_000),
       cancelled: n === cancelledAt,
       amendment,
+      titledAmendment,
       joint: n % 6 === 2,
     };
   });
@@ -159,6 +162,12 @@ function moneyFor(contractItems: ContractItem[], paymentItems: PaymentItem[]) {
       amendments: contractItems.filter((item) => item.amendment).length,
       valueWithoutVat: contractValue(contractItems, false),
       jointValueWithoutVat: contractValue(contractItems, true),
+      titledAmendments: {
+        count: contractItems.filter((item) => item.titledAmendment).length,
+        valueWithoutVat: contractItems
+          .filter((item) => item.titledAmendment && !item.cancelled)
+          .reduce((sum, item) => sum + (item.amountWithoutVat ?? 0), 0),
+      },
       items: contractItems,
     },
     payments: {
@@ -557,6 +566,7 @@ function receivers(count: number): BodyReceiver[] {
     amount: Math.round(640_000 / (n + 1)),
     count: Math.max(1, 24 - n * 2),
     largestAda: `ΨΕΚ${n}46ΜΤΛΒ-ΔΟΚ`,
+    person: n === 5,
   }));
 }
 

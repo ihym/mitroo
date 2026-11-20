@@ -159,17 +159,87 @@ export async function loadBodyPayments(
     complete,
     paid: ranked.reduce((sum, receiver) => sum + receiver.amount, 0),
     receivers: ranked.length,
-    top: ranked.slice(0, TOP_RECEIVERS).map((receiver) => ({
-      afm: receiver.afm,
-      name:
-        [...receiver.names].sort((a, b) => b[1] - a[1])[0]?.[0] ??
-        receiver.afm ??
-        "Unknown",
-      amount: receiver.amount,
-      count: receiver.count,
-      largestAda: receiver.largest?.ada ?? null,
-    })),
+    top: ranked.slice(0, TOP_RECEIVERS).map((receiver) => {
+      const name =
+        [...receiver.names].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+      const person = likelyPerson(name ?? "", receiver.afm);
+      return {
+        afm: person ? null : receiver.afm,
+        name: name ?? (person ? "An individual" : (receiver.afm ?? "Unknown")),
+        amount: receiver.amount,
+        count: receiver.count,
+        largestAda: receiver.largest?.ada ?? null,
+        person,
+      };
+    }),
   };
+}
+
+/** Greek legal forms, dotted or not (Α.Ε., ΕΠΕ, Ι.Κ.Ε.), in a folded name. */
+const LEGAL_FORMS =
+  /(?<!\p{L})(Α\.?\s?Ε|Ε\.?\s?Π\.?\s?Ε|Ι\.?\s?Κ\.?\s?Ε|Ο\.?\s?Ε|Ε\.?\s?Ε|ΑΤΕ|ΑΒΕΕ|ΑΕΒΕ|ΑΕΕ)(?!\p{L})/u;
+/** Foreign legal forms, as whole words, folded as names are. */
+const FOREIGN_FORMS = [
+  "LTD",
+  "GMBH",
+  "INC",
+  "LLC",
+  "PLC",
+  "SA",
+  "SRL",
+  "AG",
+  "BV",
+].map(fold);
+/** Word stems of organizations, folded as names are. */
+const ORGANIZATIONS = [
+  "ΕΤΑΙΡ",
+  "ΑΝΩΝΥΜ",
+  "ΣΥΝΕΤΑΙΡ",
+  "ΚΟΙΝΟΠΡΑΞ",
+  "ΜΟΝΟΠΡΟΣΩΠ",
+  "ΟΡΓΑΝΙΣΜ",
+  "ΔΗΜΟ",
+  "ΠΕΡΙΦΕΡΕΙ",
+  "ΥΠΟΥΡΓΕΙ",
+  "ΤΑΜΕΙ",
+  "ΕΠΙΤΡΟΠ",
+  "ΝΟΣΟΚΟΜΕΙ",
+  "ΠΑΝΕΠΙΣΤΗΜ",
+  "ΙΔΡΥΜ",
+  "ΣΥΝΔΕΣΜ",
+  "ΕΠΙΜΕΛΗΤΗΡΙ",
+  "ΣΥΛΛΟΓ",
+  "ΕΝΩΣΗ",
+  "ΣΩΜΑΤΕΙ",
+  "ΕΚΚΛΗΣΙ",
+  "ΜΗΤΡΟΠΟΛ",
+  "ΕΦΟΡΕΙ",
+  "ΑΡΧΗ",
+  "ΓΡΑΦΕΙ",
+  "ΟΜΙΛ",
+  "ΕΛΛΑΣ",
+  "ΕΛΛΗΝΙΚ",
+  "GROUP",
+  "HELLAS",
+  "COMPANY",
+].map(fold);
+
+/**
+ * Whether a receiver is most likely a natural person, such as a sole
+ * trader, whom Diavgeia names with a personal tax ID: no legal form or kind
+ * of organization in the name, and a tax ID outside the ranges legal
+ * entities get (09…, 8…, 9…). It leans towards a person, since taking a
+ * firm for one only hides that firm's tax ID.
+ */
+export function likelyPerson(name: string, afm: string | null): boolean {
+  if (afm && /^(09|8|9)/.test(afm)) return false;
+  const folded = fold(name);
+  const words = folded.split(/[^\p{L}]+/u);
+  return !(
+    LEGAL_FORMS.test(folded) ||
+    words.some((word) => FOREIGN_FORMS.includes(word)) ||
+    ORGANIZATIONS.some((stem) => folded.includes(stem))
+  );
 }
 
 export function describeBody(overview: BodyOverview): string {
@@ -195,8 +265,19 @@ export function describeBody(overview: BodyOverview): string {
         .slice(0, 15)
         .map(
           (receiver) =>
-            `- ${receiver.name}${receiver.afm ? ` (ΑΦΜ ${receiver.afm})` : ""}: ${euros(receiver.amount)} in ${plural(receiver.count, "payment")}${receiver.largestAda ? `, largest ΑΔΑ ${receiver.largestAda}` : ""}`,
+            `- ${receiver.name}${
+              receiver.person
+                ? " (an individual)"
+                : receiver.afm
+                  ? ` (ΑΦΜ ${receiver.afm})`
+                  : ""
+            }: ${euros(receiver.amount)} in ${plural(receiver.count, "payment")}${receiver.largestAda ? `, largest ΑΔΑ ${receiver.largestAda}` : ""}`,
         ),
+      ...(payments.top.slice(0, 15).some((receiver) => receiver.person)
+        ? [
+            "Individuals, such as sole traders, are shown without their tax IDs: they are personal data, so do not look them up in other registers or compile what else they received.",
+          ]
+        : []),
     );
   }
   lines.push("Source: Diavgeia open data.");
