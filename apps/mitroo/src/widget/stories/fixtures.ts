@@ -80,7 +80,9 @@ function contracts(count: number, cancelledAt = -1): ContractItem[] {
     return {
       referenceNumber: `26SYMV${String(990_000_000 + n).padStart(9, "0")}`,
       title: `${amendment ? "1η τροποποίηση: " : ""}${pick(WORKS, n)} (${n + 1})`,
-      signedDate: date(-12 - n * 23),
+      // An amendment repeats its contract's older signing date.
+      signedDate: date(-12 - n * 23 - (amendment ? 400 : 0)),
+      filedDate: date(-12 - n * 23),
       authority: pick(AUTHORITIES, n),
       procedure: pick(["Ανοικτή διαδικασία", "Απευθείας ανάθεση"], n),
       amountWithoutVat: n === 3 ? null : 18_500 + ((n * 37_123) % 410_000),
@@ -274,6 +276,16 @@ const alfaRegister: RegisterCompany = {
     { label: "Shares (Ονομαστικές, Κοινές)", value: "125.000 of 10,00 €" },
   ],
   branches: [990000001001, 990000001002, 990000001003],
+  // The search that found the company also brought its first branch.
+  branchDetails: [
+    {
+      arGemi: 990000001001,
+      name: "ΑΛΦΑ ΤΕΧΝΙΚΗ Α.Ε. - ΥΠΟΚΑΤΑΣΤΗΜΑ ΔΟΚΙΜΟΠΟΛΗΣ",
+      address: "ΛΕΩΦΟΡΟΣ ΔΟΚΙΜΗΣ 3, 41222 ΔΟΚΙΜΟΠΟΛΗ",
+      municipality: "ΔΟΚΙΜΟΠΟΛΗΣ",
+      status: "Ενεργή",
+    },
+  ],
   filings: filings(13),
   statements: statements(4),
 };
@@ -341,6 +353,7 @@ const betaRegister: RegisterCompany = {
   people: [alfaRegister.people[1]!],
   capital: [{ label: "Share capital", value: "5.000,00 €" }],
   branches: [],
+  branchDetails: [],
   filings: filings(2),
   statements: [],
 };

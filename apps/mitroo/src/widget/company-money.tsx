@@ -116,6 +116,12 @@ export function ContractsTable({
   onOpen: (url: string) => void;
 }) {
   const [shown, setShown] = useState(PAGE);
+  // Amendments restate earlier contracts; they crowd the list (195 of
+  // OTE's 439 acts in a year), so they wait until asked for.
+  const [amendments, setAmendments] = useState(data.contracts === 0);
+  const items = amendments
+    ? data.items
+    : data.items.filter((item) => !item.amendment);
   if (!data.items.length) {
     return (
       <NothingFound
@@ -129,16 +135,16 @@ export function ContractsTable({
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="w-24">Signed</TableHead>
+            <TableHead className="w-24">Filed</TableHead>
             <TableHead>Contract</TableHead>
             <TableHead className="text-right">Before VAT</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {data.items.slice(0, shown).map((item) => (
+          {items.slice(0, shown).map((item) => (
             <TableRow key={item.referenceNumber}>
               <TableCell className="align-top tabular-nums">
-                {item.signedDate ? formatDate(item.signedDate) : "—"}
+                {item.filedDate ? formatDate(item.filedDate) : "—"}
               </TableCell>
               <TableCell className="whitespace-normal">
                 <div className="flex flex-col gap-0.5">
@@ -185,10 +191,29 @@ export function ContractsTable({
       </Table>
       <MoreRows
         shown={shown}
-        read={data.items.length}
-        total={data.total}
+        read={items.length}
+        total={amendments ? data.total : items.length}
         onMore={() => setShown(shown + PAGE)}
       />
+      {data.amendments > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <span>
+            {amendments
+              ? `Including ${data.amendments.toLocaleString("el-GR")} amendments.`
+              : `${data.amendments.toLocaleString("el-GR")} amendments hidden.`}
+            {!amendments &&
+              !data.complete &&
+              ` KIMDIS has ${(data.total - data.items.length).toLocaleString("el-GR")} more acts that were not read.`}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setAmendments(!amendments)}
+          >
+            {amendments ? "Hide amendments" : "Show amendments"}
+          </Button>
+        </div>
+      )}
       {(data.amendments > 0 || data.jointValueWithoutVat > 0) && (
         <p className="text-xs text-pretty text-muted-foreground">
           Totals count each contract once. Amendments restate an earlier

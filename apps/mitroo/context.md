@@ -113,8 +113,11 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
   entries carrying this company's tax ID (`diavgeiaReceiverShare` reads the
   field each decision type uses). An award or contract shared by several
   contractors has one total and no split, so it shows no amount.
-- The name is GEMI's when the register is connected, else the commonest
-  spelling public bodies used, since each body types it by hand.
+- The name is GEMI's when the register is connected, else the spelling
+  KIMDIS contracts and Diavgeia decisions use most, counted together
+  (`commonest`). Authorities type it by hand, and one may attach another
+  firm's name to the tax ID: with GEMI down, OTE once showed as a
+  partnership named after people, taken from its first contract.
 - Without `GEMI_API_KEY` the register section reports `no-key` and
   `find_company` searches KIMDIS contractors instead, which misses companies
   without a public contract in roughly the last six months (KIMDIS cuts
@@ -200,7 +203,24 @@ emptied. Never log cached URLs or bodies. `cacheHints` separately tell
   filings could be read.
 - Branches are a GEMI request each, so they load only when the Branches tab
   opens, through `company_branches`: an app-only tool
-  (`visibility: ["app"]`) that hosts hide from the model.
+  (`visibility: ["app"]`) that hosts hide from the model. The overview's
+  search by tax ID already brings some branch records (4 of OTE's 18), kept
+  as `branchDetails` and shown at once; the rest load 8 at a time, a
+  minute of quota each, as they arrive, and past 24 the person asks for
+  more. The panel says GEMI's limit is why it is slow.
+- Overviews wait for GEMI at most 40 seconds (`registerWithin`). Overloaded,
+  it took over 40 seconds an attempt and the retries left the whole view
+  blank for minutes; now the other registers show and the register section
+  says GEMI did not answer. The deadline aborts rather than times out, so
+  the retries stop, and waits for the quota or an in-flight slot give up
+  with it (`Sources.withSignal` adds a signal to the caller's).
+- Headline amounts in cards are compact (17,3 εκ. €, `formatEurosShort`),
+  exact on hover; tables keep them exact.
+- Contracts list in filing order, which the period is counted by: an
+  amendment repeats its contract's older signing date. Amendments are hidden
+  until asked for, unless they are all there is.
+- Open tenders can set direct awards aside with one button, since they are
+  most notices and may be closed to all but invited firms.
 - Map links are OpenStreetMap searches (`mapUrl`), opened through the host.
 - Checked against the real API on 19 November 2026. `pnpm fake-gemi`
   serves a fake GEMI in the real answers' shapes from

@@ -10,6 +10,7 @@ import {
   type OverviewPeriod,
   type PaymentItem,
   type PaymentsData,
+  type RegisterSection,
   type Section,
 } from "../shared/overview";
 import { describeError } from "./errors";
@@ -73,6 +74,38 @@ export function overviewPeriod(
   return { from: `${year}-01-01`, to: end < to ? end : to, year };
 }
 
+/**
+ * How long an overview waits for GEMI. Overloaded, it took 43 seconds or
+ * more an attempt (checked 20 November 2026), and with retries the whole
+ * overview stood blank for minutes while the other registers had answered.
+ */
+const GEMI_DEADLINE_MS = 40_000;
+
+/** The GEMI section, or why it is missing, within `deadlineMs`. */
+export async function registerWithin(
+  sources: Sources,
+  afm: string,
+  deadlineMs: number,
+): Promise<RegisterSection> {
+  // Aborted rather than timed out, so the retries stop there too.
+  const deadline = new AbortController();
+  const timer = setTimeout(() => deadline.abort(), deadlineMs);
+  try {
+    const section = await loadRegister(
+      sources.withSignal(deadline.signal),
+      afm,
+    );
+    return deadline.signal.aborted && section.status === "error"
+      ? {
+          status: "error",
+          message: `GEMI did not answer within ${deadlineMs / 1000} seconds`,
+        }
+      : section;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** The registers an overview reads, in the order progress names them. */
 export const OVERVIEW_REGISTERS = ["GEMI", "KIMDIS", "Diavgeia"] as const;
 
@@ -88,7 +121,7 @@ export async function loadCompanyOverview(
     pending: Promise<T>,
   ) => pending.finally(() => onRead?.(register));
   const [register, contracts, payments] = await Promise.all([
-    read("GEMI", loadRegister(sources, afm)),
+    read("GEMI", registerWithin(sources, afm, GEMI_DEADLINE_MS)),
     read(
       "KIMDIS",
       settle(() => loadContracts(sources, afm, period)),
@@ -100,8 +133,7 @@ export async function loadCompanyOverview(
   ]);
   const name =
     (register.status === "found" ? register.company.name : null) ??
-    contracts.name ??
-    payments.name;
+    commonest(contracts.names, payments.names);
 
   return {
     view: "company",
@@ -118,7 +150,7 @@ async function loadContracts(
   sources: Sources,
   afm: string,
   period: OverviewPeriod,
-): Promise<{ data: ContractsData; name: string | null }> {
+): Promise<{ data: ContractsData; names: Map<string, number> }> {
   const lists = await inQuarters(period, PARALLEL_QUARTERS, (quarter) =>
     sources.kimdis.listContracts(
       { vatNumber: afm, dateFrom: quarter.from, dateTo: quarter.to },
@@ -132,17 +164,20 @@ async function loadContracts(
     within(contract.submissionDate ?? contract.contractSignedDate, period),
   );
 
-  let name: string | null = null;
+  // Authorities type the contractor's name by hand, and one may attach
+  // another firm's name to this tax ID, so count the spellings.
+  const names = new Map<string, number>();
   const items = contracts.map((contract): ContractItem => {
     const members =
       contract.contractingDataDetails?.contractingMembersDataList ?? [];
     const member = members.find((entry) => entry.vatNumber === afm);
-    // Authorities type names by hand, stray spaces included.
-    name ??= member?.name?.replace(/\s+/g, " ").trim() || null;
+    const spelling = member?.name?.replace(/\s+/g, " ").trim();
+    if (spelling) names.set(spelling, (names.get(spelling) ?? 0) + 1);
     return {
       referenceNumber: contract.referenceNumber,
       title: contract.title ?? null,
       signedDate: contract.contractSignedDate?.slice(0, 10) ?? null,
+      filedDate: contract.submissionDate?.slice(0, 10) ?? null,
       authority: contract.organization?.value ?? null,
       procedure: contract.procedureType?.value ?? null,
       amountWithoutVat: contract.totalCostWithoutVAT ?? null,
@@ -151,6 +186,8 @@ async function loadContracts(
       joint: members.length > 1,
     };
   });
+  // Quarters arrive in parallel, so put the list back in filing order.
+  items.sort((a, b) => (b.filedDate ?? "").localeCompare(a.filedDate ?? ""));
   const complete = lists.every((list) => list.complete);
   // Each contract once: amendments restate an earlier contract's value (or,
   // activating an option, add to it), so only original contracts count.
@@ -172,7 +209,7 @@ async function loadContracts(
       jointValueWithoutVat: value(true),
       items,
     },
-    name,
+    names,
   };
 }
 
@@ -180,7 +217,7 @@ async function loadPayments(
   sources: Sources,
   afm: string,
   period: OverviewPeriod,
-): Promise<{ data: PaymentsData; name: string | null }> {
+): Promise<{ data: PaymentsData; names: Map<string, number> }> {
   const [lists, labels] = await Promise.all([
     inQuarters(period, PARALLEL_QUARTERS, (quarter) =>
       sources.diavgeia.listByReceiver(
@@ -277,20 +314,31 @@ async function loadPayments(
         .slice(0, 10),
       items,
     },
-    name: [...names.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null,
+    names,
   };
 }
 
+/** The spelling used most, across every register's counts. */
+function commonest(...counts: Map<string, number>[]): string | null {
+  const total = new Map<string, number>();
+  for (const names of counts) {
+    for (const [name, count] of names) {
+      total.set(name, (total.get(name) ?? 0) + count);
+    }
+  }
+  return [...total].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+
 async function settle<T>(
-  load: () => Promise<{ data: T; name: string | null }>,
-): Promise<{ section: Section<T>; name: string | null }> {
+  load: () => Promise<{ data: T; names: Map<string, number> }>,
+): Promise<{ section: Section<T>; names: Map<string, number> }> {
   try {
-    const { data, name } = await load();
-    return { section: { status: "ok", ...data }, name };
+    const { data, names } = await load();
+    return { section: { status: "ok", ...data }, names };
   } catch (error) {
     return {
       section: { status: "error", message: describeError(error) },
-      name: null,
+      names: new Map(),
     };
   }
 }

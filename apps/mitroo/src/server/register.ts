@@ -28,7 +28,9 @@ export async function loadRegister(
   const gemi = sources.gemi;
   if (!gemi) return { status: "no-key" };
   try {
-    const { searchResults } = await gemi.searchCompanies({ afm, size: 10 });
+    // A full page: the search also brings some of the company's branches
+    // as records of their own (4 of OTE's 18), saving a request each.
+    const { searchResults } = await gemi.searchCompanies({ afm });
     const company =
       searchResults.find((result) => !result.isBranch) ?? searchResults[0];
     if (!company) return { status: "not-found" };
@@ -36,7 +38,16 @@ export async function loadRegister(
     const documents = await gemi
       .getCompanyDocuments(company.arGemi)
       .catch(() => ({ decision: [], publication: [] }));
-    return { status: "found", company: registerCompany(company, documents) };
+    const branches = new Set(company.branch ?? []);
+    return {
+      status: "found",
+      company: {
+        ...registerCompany(company, documents),
+        branchDetails: searchResults
+          .filter((result) => result.isBranch && branches.has(result.arGemi))
+          .map(branchOf),
+      },
+    };
   } catch (error) {
     return { status: "error", message: describeError(error) };
   }
@@ -108,6 +119,7 @@ export function registerCompany(
       ),
     capital: capitalFacts(company),
     branches: company.branch ?? [],
+    branchDetails: [],
     filings: filings(documents),
     statements: statements(documents),
   };

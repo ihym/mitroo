@@ -29,6 +29,13 @@ export function TendersView({
 }) {
   const [shown, setShown] = useState(PAGE);
   const [pending, setPending] = useState(false);
+  // Direct awards are most notices and may be closed to all but invited
+  // firms, so someone looking to bid can set them aside.
+  const [openOnly, setOpenOnly] = useState(false);
+  const restricted = search.items.filter((item) => item.restricted).length;
+  const items = openOnly
+    ? search.items.filter((item) => !item.restricted)
+    : search.items;
   const { filters } = search;
   // Read once per render; the widget re-renders when a new result arrives.
   const [now] = useState(() => Date.now());
@@ -77,6 +84,19 @@ export function TendersView({
             Closing by {formatDate(filters.closingBy)}
           </Badge>
         </div>
+        {restricted > 0 && restricted < search.items.length && (
+          <div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setOpenOnly(!openOnly)}
+            >
+              {openOnly
+                ? `Show ${restricted} direct awards`
+                : `Hide ${restricted} direct awards`}
+            </Button>
+          </div>
+        )}
       </header>
 
       {search.items.length ? (
@@ -90,7 +110,7 @@ export function TendersView({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {search.items.slice(0, shown).map((item) => (
+              {items.slice(0, shown).map((item) => (
                 <TableRow key={item.referenceNumber}>
                   <TableCell className="align-top">
                     <div className="flex flex-col gap-0.5 tabular-nums">
@@ -145,8 +165,8 @@ export function TendersView({
           </Table>
           <MoreRows
             shown={shown}
-            read={search.items.length}
-            total={search.items.length}
+            read={items.length}
+            total={items.length}
             onMore={() => setShown(shown + PAGE)}
           />
         </div>

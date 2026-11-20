@@ -103,13 +103,21 @@ const SOLE = {
   },
 };
 
-/** An amendment of an older contract, restating its whole value. */
+/**
+ * An amendment of an older contract, restating its whole value, whose
+ * authority typed another firm's name against the company's tax ID.
+ */
 const AMENDMENT = {
   ...SOLE,
   referenceNumber: "26SYMV000000003",
   title: "1η τροποποίηση σύμβασης συντήρησης",
   prevReferenceNo: "25SYMV000000009",
   totalCostWithoutVAT: 5000,
+  contractingDataDetails: {
+    contractingMembersDataList: [
+      { vatNumber: AFM, name: "ΑΛΛΗ ΔΟΚΙΜΑΣΤΙΚΗ Ο.Ε.", greekVatNumber: true },
+    ],
+  },
 };
 
 /** Requests the fake registers have answered, by host. */
@@ -135,7 +143,8 @@ async function fakeFetch(url: string, init?: RequestInit): Promise<Response> {
       );
     }
     return Response.json({
-      content: [CONTRACT, SOLE, AMENDMENT],
+      // The misnamed one first, as KIMDIS may list it.
+      content: [AMENDMENT, CONTRACT, SOLE],
       totalElements: 3,
       totalPages: 1,
       number: 0,

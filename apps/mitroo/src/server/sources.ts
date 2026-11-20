@@ -22,8 +22,9 @@ export interface Sources {
    */
   fetchDocument(url: string): Promise<Uint8Array | null>;
   /**
-   * The same registers with every request tied to `signal`, so a tool call
-   * the client cancels stops fetching. The label cache is shared.
+   * The same registers with every request also tied to `signal`, so a tool
+   * call the client cancels, or a lookup past its deadline, stops fetching,
+   * waits included. The label cache is shared.
    */
   withSignal(signal: AbortSignal): Sources;
 }
@@ -129,7 +130,8 @@ export function createSources(options: {
         }
         return new Uint8Array(await response.arrayBuffer());
       },
-      withSignal: build,
+      withSignal: (next) =>
+        build(signal ? AbortSignal.any([signal, next]) : next),
     };
   }
 
@@ -177,7 +179,10 @@ export function paceByQuota(
         taken = quota;
         break;
       }
-      await sleep(quota.resetAt - now());
+      await Promise.race([
+        sleep(quota.resetAt - now()),
+        whenAborted(init?.signal),
+      ]);
     }
     const response = await fetch(url, init);
     const remaining = Number(response.headers.get("ratelimit-remaining"));
@@ -221,7 +226,18 @@ function limitPerHost(fetch: FetchLike): FetchLike {
       hosts.set(host, slots);
     }
     if (slots.active >= MAX_IN_FLIGHT) {
-      await new Promise<void>((resolve) => slots.waiting.push(resolve));
+      let turn!: () => void;
+      const queued = new Promise<void>((resolve) => {
+        turn = resolve;
+        slots.waiting.push(resolve);
+      });
+      try {
+        await Promise.race([queued, whenAborted(init?.signal)]);
+      } catch (error) {
+        // Given up: leave the queue rather than take a place later.
+        slots.waiting.splice(slots.waiting.indexOf(turn), 1);
+        throw error;
+      }
     }
     slots.active++;
     try {
@@ -231,4 +247,17 @@ function limitPerHost(fetch: FetchLike): FetchLike {
       slots.waiting.shift()?.();
     }
   };
+}
+
+/** Rejects when `signal` aborts, so a wait ends with the request it is for. */
+function whenAborted(signal?: AbortSignal | null): Promise<never> {
+  const stop = new Promise<never>((_, reject) => {
+    if (signal?.aborted) reject(signal.reason);
+    signal?.addEventListener("abort", () => reject(signal.reason), {
+      once: true,
+    });
+  });
+  // Raced against a wait that usually wins, so never left unhandled.
+  stop.catch(() => {});
+  return stop;
 }

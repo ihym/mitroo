@@ -446,27 +446,31 @@ function Statements({ app, company }: { app: App; company: RegisterCompany }) {
   );
 }
 
+/**
+ * Branches loaded so far. Each is a GEMI request and GEMI answers 8 a
+ * minute, so they come in batches and show as they arrive.
+ */
 export type BranchesState =
-  | { status: "idle" | "loading" }
-  | { status: "ready"; branches: Branch[] }
-  | { status: "error"; message: string };
+  | { status: "idle" }
+  | {
+      status: "loading" | "ready" | "error";
+      branches: Branch[];
+      /** All the company's branches, loaded or not. */
+      total: number;
+      message?: string;
+    };
 
 export function BranchesPanel({
   app,
   state,
+  onMore,
 }: {
   app: App;
   state: BranchesState;
+  /** Loads the next batch; given while branches are left to load. */
+  onMore?: () => void;
 }) {
-  if (state.status === "error") {
-    return (
-      <Alert variant="destructive">
-        <AlertTitle>Couldn't load the branches</AlertTitle>
-        <AlertDescription>{state.message}</AlertDescription>
-      </Alert>
-    );
-  }
-  if (state.status !== "ready") {
+  if (state.status === "idle") {
     return (
       <div className="grid gap-3 sm:grid-cols-2" aria-busy="true">
         <Skeleton className="h-24" />
@@ -474,38 +478,63 @@ export function BranchesPanel({
       </div>
     );
   }
+  const left = state.total - state.branches.length;
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {state.branches.map((branch) => (
-        <Card key={branch.arGemi} size="sm">
-          <CardHeader>
-            <CardTitle className="text-pretty">
-              {branch.name ?? `ΓΕΜΗ ${branch.arGemi}`}
-            </CardTitle>
-            <CardDescription className="flex flex-col gap-1">
-              <span className="tabular-nums">ΓΕΜΗ {branch.arGemi}</span>
-              {branch.address && <span>{branch.address}</span>}
-              <span className="flex flex-wrap items-center gap-2">
-                {branch.status && (
-                  <Badge
-                    variant={
-                      isActive(branch.status) ? "secondary" : "destructive"
-                    }
-                  >
-                    {branch.status}
-                  </Badge>
-                )}
-                {branch.address && (
-                  <MapButton
-                    app={app}
-                    parts={[branch.address, branch.municipality]}
-                  />
-                )}
-              </span>
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      ))}
+    <div className="flex flex-col gap-3">
+      {state.status === "error" && (
+        <Alert variant="destructive">
+          <AlertTitle>Couldn't load every branch</AlertTitle>
+          <AlertDescription>{state.message}</AlertDescription>
+        </Alert>
+      )}
+      <div
+        className="grid gap-3 sm:grid-cols-2"
+        aria-busy={state.status === "loading"}
+      >
+        {state.branches.map((branch) => (
+          <Card key={branch.arGemi} size="sm">
+            <CardHeader>
+              <CardTitle className="text-pretty">
+                {branch.name ?? `ΓΕΜΗ ${branch.arGemi}`}
+              </CardTitle>
+              <CardDescription className="flex flex-col gap-1">
+                <span className="tabular-nums">ΓΕΜΗ {branch.arGemi}</span>
+                {branch.address && <span>{branch.address}</span>}
+                <span className="flex flex-wrap items-center gap-2">
+                  {branch.status && (
+                    <Badge
+                      variant={
+                        isActive(branch.status) ? "secondary" : "destructive"
+                      }
+                    >
+                      {branch.status}
+                    </Badge>
+                  )}
+                  {branch.address && (
+                    <MapButton
+                      app={app}
+                      parts={[branch.address, branch.municipality]}
+                    />
+                  )}
+                </span>
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        ))}
+        {state.status === "loading" && <Skeleton className="h-24" />}
+      </div>
+      {left > 0 && (
+        <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          {state.status === "loading"
+            ? `Loading ${left} more branches from GEMI, which answers 8 requests a minute, so this can take a while.`
+            : `${left} more branches not loaded yet.`}
+          {state.status !== "loading" && onMore && (
+            <Button variant="outline" size="sm" onClick={onMore}>
+              Load more
+            </Button>
+          )}
+        </p>
+      )}
     </div>
   );
 }

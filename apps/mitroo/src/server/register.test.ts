@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import type { Branch, CompanyOverview } from "../shared/overview";
 import { FAKE_GEMI_AFM, fakeGemi } from "./fake-gemi";
 import { createMitrooServer } from "./server";
+import { registerWithin } from "./overview";
 import { createSources } from "./sources";
 
 /** GEMI from the fake; KIMDIS and Diavgeia with nothing to report. */
@@ -164,5 +165,29 @@ describe("the GEMI register in a company overview", () => {
 
     expect(text(result)).toContain("Matches from the GEMI register");
     expect(text(result)).toContain(`ΑΦΜ ${FAKE_GEMI_AFM}`);
+  });
+});
+
+describe("registerWithin", () => {
+  it("goes on without GEMI when it does not answer in time", async () => {
+    const sources = createSources({
+      gemiApiKey: "test",
+      // Answers only when given up, as an overloaded GEMI may.
+      fetch: (_url, init) =>
+        new Promise((_, reject) =>
+          init?.signal?.addEventListener("abort", () =>
+            reject(init.signal!.reason),
+          ),
+        ),
+    });
+
+    const started = Date.now();
+    const section = await registerWithin(sources, FAKE_GEMI_AFM, 50);
+
+    expect(section).toEqual({
+      status: "error",
+      message: "GEMI did not answer within 0.05 seconds",
+    });
+    expect(Date.now() - started).toBeLessThan(2_000);
   });
 });

@@ -13,6 +13,23 @@ export function formatEuros(amount: number): string {
   return euros.format(amount);
 }
 
+const compactEuros = new Intl.NumberFormat("el-GR", {
+  style: "currency",
+  currency: "EUR",
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+/**
+ * A headline amount, read at a glance: 17,3 εκ. € rather than
+ * 17.332.172,21 €. Below 10.000 € it is shown in full.
+ */
+export function formatEurosShort(amount: number): string {
+  return Math.abs(amount) < 10_000
+    ? euros.format(amount)
+    : compactEuros.format(amount);
+}
+
 /** Formats a YYYY-MM-DD date the Greek way, 31/12/2025. */
 export function formatDate(date: string): string {
   const value = new Date(`${date.slice(0, 10)}T00:00:00Z`);

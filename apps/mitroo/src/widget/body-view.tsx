@@ -20,7 +20,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { BodyOverview } from "@/shared/body";
-import { formatDate, formatEuros } from "./format";
+import { formatDate, formatEuros, formatEurosShort } from "./format";
 import { DataAge, MoreRows, NothingFound, PAGE } from "./parts";
 
 export function BodyView({
@@ -85,7 +85,11 @@ export function BodyView({
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Stat label="Paid" value={formatEuros(payments.paid)} />
+            <Stat
+              label="Paid"
+              value={formatEurosShort(payments.paid)}
+              full={formatEuros(payments.paid)}
+            />
             <Stat
               label="Finalised payments"
               value={payments.read.toLocaleString("el-GR")}
@@ -175,12 +179,23 @@ export function BodyView({
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({
+  label,
+  value,
+  full,
+}: {
+  label: string;
+  value: string;
+  /** The value in full, on hover, when `value` shortens it. */
+  full?: string;
+}) {
   return (
     <Card size="sm">
       <CardHeader>
         <CardDescription>{label}</CardDescription>
-        <CardTitle className="tabular-nums">{value}</CardTitle>
+        <CardTitle className="tabular-nums" title={full}>
+          {value}
+        </CardTitle>
       </CardHeader>
       <CardContent />
     </Card>

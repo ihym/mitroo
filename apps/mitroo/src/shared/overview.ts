@@ -56,6 +56,8 @@ export interface RegisterCompany {
   capital: { label: string; value: string }[];
   /** GEMI numbers of the company's branches; the widget loads them on demand. */
   branches: number[];
+  /** Branches the overview's search already brought, so none is asked again. */
+  branchDetails: Branch[];
   /** Assembly decisions and founding documents, newest first. */
   filings: Filing[];
   /** Filings of financial statements, newest first; not cut like `filings`. */
@@ -132,7 +134,10 @@ export interface ContractsData {
 export interface ContractItem {
   referenceNumber: string;
   title: string | null;
+  /** An amendment repeats the original's, so lists sort by `filedDate`. */
   signedDate: string | null;
+  /** When it was filed with KIMDIS, which the period is counted by. */
+  filedDate: string | null;
   authority: string | null;
   procedure: string | null;
   amountWithoutVat: number | null;

@@ -41,10 +41,14 @@ import {
   RegisterUnavailable,
   type BranchesState,
 } from "./company-register";
-import { formatDate, formatEuros, isActive } from "./format";
+import { formatDate, formatEuros, formatEurosShort, isActive } from "./format";
 import { DataAge } from "./parts";
 
 const RECENT = "recent";
+/** Branches per request: one minute of GEMI's quota. */
+const BRANCH_BATCH = 8;
+/** Branches loaded at a time without asking: three minutes of quota. */
+const AUTO_BRANCHES = 24;
 
 interface CompanyViewProps {
   app: App;
@@ -94,25 +98,41 @@ export function CompanyView({
     }
   }
 
-  /** Branch records cost a GEMI request each, so they load when opened. */
-  async function loadBranches() {
-    if (!company || branches.status !== "idle") return;
-    setBranches({ status: "loading" });
-    try {
-      const result = await app.callServerTool({
-        name: "company_branches",
-        arguments: { arGemi: company.branches.slice(0, 20) },
-      });
-      const loaded = (result.structuredContent as { branches?: Branch[] })
-        ?.branches;
-      setBranches(
-        !result.isError && loaded
-          ? { status: "ready", branches: loaded }
-          : { status: "error", message: "GEMI did not answer." },
-      );
-    } catch (error) {
-      setBranches({ status: "error", message: String(error) });
+  /**
+   * Branch records cost a GEMI request each, so they load when opened, a
+   * minute's quota at a time, after those the overview already has. Past
+   * `AUTO_BRANCHES` the person asks for more.
+   */
+  async function loadBranches(from: Branch[] = company?.branchDetails ?? []) {
+    if (!company) return;
+    const total = company.branches.length;
+    let loaded = from;
+    const missing = company.branches.filter(
+      (number) => !loaded.some((branch) => branch.arGemi === number),
+    );
+    const stop = loaded.length + AUTO_BRANCHES;
+    while (missing.length && loaded.length < stop) {
+      setBranches({ status: "loading", branches: loaded, total });
+      try {
+        const result = await app.callServerTool({
+          name: "company_branches",
+          arguments: { arGemi: missing.splice(0, BRANCH_BATCH) },
+        });
+        const batch = (result.structuredContent as { branches?: Branch[] })
+          ?.branches;
+        if (result.isError || !batch) throw new Error("GEMI did not answer.");
+        loaded = [...loaded, ...batch];
+      } catch (error) {
+        setBranches({
+          status: "error",
+          branches: loaded,
+          total,
+          message: error instanceof Error ? error.message : String(error),
+        });
+        return;
+      }
     }
+    setBranches({ status: "ready", branches: loaded, total });
   }
 
   return (
@@ -172,7 +192,9 @@ export function CompanyView({
               ? yearsSince(company.incorporationDate)
               : register.status === "no-key"
                 ? "GEMI not connected"
-                : "Not in GEMI"
+                : register.status === "error"
+                  ? "GEMI did not answer"
+                  : "Not in GEMI"
           }
         />
         <SectionFigure
@@ -181,14 +203,15 @@ export function CompanyView({
           value={(data) => data.contracts.toLocaleString("el-GR")}
           detail={(data) =>
             data.jointValueWithoutVat
-              ? `${formatEuros(data.valueWithoutVat)} alone, ${formatEuros(data.jointValueWithoutVat)} jointly, before VAT`
-              : `${formatEuros(data.valueWithoutVat)} before VAT`
+              ? `${formatEurosShort(data.valueWithoutVat)} alone, ${formatEurosShort(data.jointValueWithoutVat)} jointly, before VAT`
+              : `${formatEurosShort(data.valueWithoutVat)} before VAT`
           }
         />
         <SectionFigure
           label="Payments received"
           section={payments}
-          value={(data) => formatEuros(data.paid)}
+          value={(data) => formatEurosShort(data.paid)}
+          full={(data) => formatEuros(data.paid)}
           detail={(data) => {
             const count =
               data.byType.find((type) => type.typeId === PAYMENT_TYPE_ID)
@@ -201,7 +224,7 @@ export function CompanyView({
           section={payments}
           value={(data) => data.topPayers[0]?.name ?? "None"}
           detail={(data) =>
-            data.topPayers[0] ? formatEuros(data.topPayers[0].amount) : "—"
+            data.topPayers[0] ? formatEurosShort(data.topPayers[0].amount) : "—"
           }
           truncate
         />
@@ -210,7 +233,9 @@ export function CompanyView({
       <Tabs
         defaultValue="payments"
         onValueChange={(value) => {
-          if (value === "branches") void loadBranches();
+          if (value === "branches" && branches.status === "idle") {
+            void loadBranches();
+          }
         }}
       >
         {/* Six tabs can be wider than the chat, so the row scrolls. */}
@@ -269,7 +294,15 @@ export function CompanyView({
               <HistoryPanel app={app} company={company} />
             </TabsContent>
             <TabsContent value="branches">
-              <BranchesPanel app={app} state={branches} />
+              <BranchesPanel
+                app={app}
+                state={branches}
+                onMore={
+                  branches.status === "idle"
+                    ? undefined
+                    : () => void loadBranches(branches.branches)
+                }
+              />
             </TabsContent>
           </>
         )}
@@ -384,11 +417,14 @@ function RegisterBadges({ register }: { register: RegisterSection }) {
 function Figure({
   label,
   value,
+  full,
   detail,
   truncate = false,
 }: {
   label: string;
   value: string;
+  /** The value in full, on hover, when `value` shortens it. */
+  full?: string;
   detail: string;
   truncate?: boolean;
 }) {
@@ -398,7 +434,7 @@ function Figure({
         <CardDescription>{label}</CardDescription>
         <CardTitle
           className={truncate ? "truncate" : "tabular-nums"}
-          title={truncate ? value : undefined}
+          title={truncate ? value : full}
         >
           {value}
         </CardTitle>
@@ -413,17 +449,24 @@ function Figure({
 function SectionFigure<T>({
   section,
   value,
+  full,
   detail,
   ...props
 }: {
   label: string;
   section: Section<T>;
   value: (data: T) => string;
+  full?: (data: T) => string;
   detail: (data: T) => string;
   truncate?: boolean;
 }) {
   return section.status === "ok" ? (
-    <Figure {...props} value={value(section)} detail={detail(section)} />
+    <Figure
+      {...props}
+      value={value(section)}
+      full={full?.(section)}
+      detail={detail(section)}
+    />
   ) : (
     <Figure
       {...props}

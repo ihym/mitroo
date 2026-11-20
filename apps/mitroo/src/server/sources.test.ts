@@ -129,6 +129,26 @@ describe("paceByQuota", () => {
     expect(sent).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
   });
 
+  it("stops waiting for the quota when its request is given up", async () => {
+    const clock = { now: 0 };
+    const { fetch } = register(1, 60_000, clock);
+    // Waits for real; the abort below must end it long before a minute.
+    const paced = paceByQuota(
+      fetch,
+      (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      () => clock.now,
+    );
+    await paced("https://gemi.example/companies");
+
+    const controller = new AbortController();
+    const waiting = paced("https://gemi.example/companies", {
+      signal: controller.signal,
+    });
+    controller.abort();
+
+    await expect(waiting).rejects.toMatchObject({ name: "AbortError" });
+  });
+
   it("does not slow a register that reports no quota", async () => {
     const sleep = vi.fn(async () => {});
     const paced = paceByQuota(async () => Response.json([]), sleep);
