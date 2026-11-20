@@ -206,23 +206,30 @@ function filings(documents: GemiDocumentSet): Filing[] {
 }
 
 function statements(documents: GemiDocumentSet): StatementsFiling[] {
-  return (documents.decision ?? [])
-    .flatMap((decision): StatementsFiling[] => {
-      if (!decision.kak) return [];
-      if (!GEMI_STATEMENT_SUBJECTS.has(decision.decisionSubjectID ?? "")) {
-        return [];
-      }
-      const meeting = Number(decision.dateAssemblyDecided?.slice(0, 4));
-      return [
-        {
-          year: meeting ? meeting - 1 : null,
-          date: decision.dateRegistrated ?? decision.dateAnnounced ?? null,
-          kak: decision.kak,
-          url: decision.assemblyDecisionUrl ?? null,
-        },
-      ];
-    })
-    .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+  return (
+    (documents.decision ?? [])
+      .flatMap((decision): StatementsFiling[] => {
+        if (!decision.kak) return [];
+        if (!GEMI_STATEMENT_SUBJECTS.has(decision.decisionSubjectID ?? "")) {
+          return [];
+        }
+        const meeting = Number(decision.dateAssemblyDecided?.slice(0, 4));
+        return [
+          {
+            year: meeting ? meeting - 1 : null,
+            date: decision.dateRegistrated ?? decision.dateAnnounced ?? null,
+            kak: decision.kak,
+            url: decision.assemblyDecisionUrl ?? null,
+          },
+        ];
+      })
+      // Several years can be filed the same day; the latest year first.
+      .sort(
+        (a, b) =>
+          (b.date ?? "").localeCompare(a.date ?? "") ||
+          (b.year ?? 0) - (a.year ?? 0),
+      )
+  );
 }
 
 export function describeRegister(register: RegisterSection): string[] {

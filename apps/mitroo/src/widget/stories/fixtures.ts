@@ -430,6 +430,7 @@ export const searchInGemi: CompanySearch = {
   view: "search",
   query: "δοκιμ",
   source: "gemi",
+  gemiError: null,
   matches: [
     { name: alfa.name!, afm: AFM.alfa, detail: "Ενεργή, ΔΟΚΙΜΗΣ" },
     { name: beta.name!, afm: AFM.beta, detail: "Ενεργή, ΔΟΚΙΜΗΣ" },
@@ -443,6 +444,12 @@ export const searchInKimdis: CompanySearch = {
   matches: searchInGemi.matches
     .slice(0, 2)
     .map((match) => ({ ...match, detail: null })),
+};
+
+/** GEMI too slow, so the search fell back to KIMDIS. */
+export const searchWhenGemiIsSlow: CompanySearch = {
+  ...searchInKimdis,
+  gemiError: "GEMI did not answer within 25 seconds",
 };
 
 export const searchWithoutMatches: CompanySearch = {

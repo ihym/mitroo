@@ -27,3 +27,77 @@ const LOOKALIKES: Record<string, string> = {
   Y: "Υ",
   Z: "Ζ",
 };
+
+const GREEK_IN_LATIN: Record<string, string> = {
+  Α: "a",
+  Β: "v",
+  Γ: "g",
+  Δ: "d",
+  Ε: "e",
+  Ζ: "z",
+  Η: "i",
+  // A digit, so the "h" rule below cannot touch it.
+  Θ: "8",
+  Ι: "i",
+  Κ: "k",
+  Λ: "l",
+  Μ: "m",
+  Ν: "n",
+  Ξ: "x",
+  Ο: "o",
+  Π: "p",
+  Ρ: "r",
+  Σ: "s",
+  Τ: "t",
+  Υ: "i",
+  Φ: "f",
+  Χ: "x",
+  Ψ: "ps",
+  Ω: "o",
+};
+
+/** Greeklish spellings of one sound, folded to one form, longest first. */
+const SOUNDS: [RegExp, string][] = [
+  [/th/g, "8"],
+  [/ch|kh|ks/g, "x"],
+  [/ph/g, "f"],
+  [/ou/g, "u"],
+  [/ei|oi/g, "i"],
+  [/ai/g, "e"],
+  [/c/g, "k"],
+  [/[hy]/g, "i"],
+  [/w/g, "o"],
+  [/b/g, "v"],
+  [/(.)\1+/g, "$1"],
+];
+
+/**
+ * How a name reads in Latin letters, so "icon techniki" meets ICON TEXNIKH
+ * and "tria con" meets ΤΡΙΑ CON: Greek letters transliterated and Greeklish
+ * spellings of one sound made one (χ, ch, kh, x; η, ι, υ, ει, h, y). Latin
+ * letters that look Greek are read both ways, as registers use them for
+ * either; a match on any reading counts.
+ */
+export function readings(text: string): string[] {
+  const plain = text.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase();
+  const asGreek = plain.replace(
+    /[ABEHIKMNOPTXYZ]/g,
+    (letter) => LOOKALIKES[letter]!,
+  );
+  return [
+    ...new Set(
+      [plain, asGreek].map((variant) => {
+        // ΟΥ is one sound, not Ο and Υ, which would read as "oi".
+        let read = [...variant.replaceAll("ΟΥ", "u")]
+          .map((letter) => GREEK_IN_LATIN[letter] ?? letter.toLowerCase())
+          .join("")
+          .replace(/[^a-z0-9]+/g, " ")
+          .trim();
+        for (const [spelling, sound] of SOUNDS) {
+          read = read.replace(spelling, sound);
+        }
+        return read;
+      }),
+    ),
+  ];
+}

@@ -25,10 +25,22 @@ interface Extracted {
  */
 const extracted = new Map<string, Extracted>();
 
+/** Downloads under way, so asking again joins the one already running. */
+const downloading = new Map<string, Promise<Extracted | null>>();
+
+/**
+ * How long a call waits for a download. GEMI's files took nearly a minute
+ * while it was overloaded (checked 20 November 2026), about when a client
+ * gives up on a tool, so past this the download goes on and the next call
+ * finds it read.
+ */
+const DOWNLOAD_DEADLINE_MS = 40_000;
+
 export async function readDocument(
   sources: Sources,
   id: DocumentId,
   fromPage: number,
+  deadlineMs = DOWNLOAD_DEADLINE_MS,
 ): Promise<string> {
   const found = await locate(sources, id);
   if (typeof found === "string") return found;
@@ -36,15 +48,27 @@ export async function readDocument(
 
   let document = extracted.get(url);
   if (!document) {
-    const bytes = await sources.fetchDocument(url);
-    if (!bytes) {
+    let pending = downloading.get(url);
+    if (!pending) {
+      pending = download(sources, url).finally(() => downloading.delete(url));
+      downloading.set(url, pending);
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<"late">((resolve) => {
+      timer = setTimeout(() => resolve("late"), deadlineMs);
+    });
+    const result = await Promise.race([pending, late]).finally(() =>
+      clearTimeout(timer),
+    );
+    if (result === "late") {
+      // Still running; its failure, if any, is for the next call to meet.
+      pending.catch(() => {});
+      return `${label} is still downloading, as the register is slow; call read_document again in a minute and it will be ready.`;
+    }
+    if (!result) {
       return `${label} has no document: check the id, or open ${link}.`;
     }
-    document = { pages: await extractPages(bytes) };
-    extracted.set(url, document);
-    if (extracted.size > KEEP_DOCUMENTS) {
-      extracted.delete(extracted.keys().next().value!);
-    }
+    document = result;
   }
 
   const { pages } = document;
@@ -114,6 +138,21 @@ async function locate(
     label: `GEMI filing ΚΑΚ ${id.kak}${subject ? ` (${subject})` : ""}`,
     link: filing.assemblyDecisionUrl,
   };
+}
+
+/** Fetches and reads a document, keeping its text; null if there is none. */
+async function download(
+  sources: Sources,
+  url: string,
+): Promise<Extracted | null> {
+  const bytes = await sources.fetchDocument(url);
+  if (!bytes) return null;
+  const document = { pages: await extractPages(bytes) };
+  extracted.set(url, document);
+  if (extracted.size > KEEP_DOCUMENTS) {
+    extracted.delete(extracted.keys().next().value!);
+  }
+  return document;
 }
 
 async function extractPages(bytes: Uint8Array): Promise<string[]> {

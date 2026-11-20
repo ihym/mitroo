@@ -75,32 +75,35 @@ export function overviewPeriod(
 }
 
 /**
- * How long an overview waits for GEMI. Overloaded, it took 43 seconds or
- * more an attempt (checked 20 November 2026), and with retries the whole
- * overview stood blank for minutes while the other registers had answered.
+ * How long an overview waits for GEMI. Overloaded, its search took 43 to 56
+ * seconds (checked 20 November 2026), and with retries the whole overview
+ * stood blank for minutes while the other registers had answered.
  */
 const GEMI_DEADLINE_MS = 40_000;
 
-/** The GEMI section, or why it is missing, within `deadlineMs`. */
+/**
+ * The GEMI section, or why it is missing, within `deadlineMs`. The lookup is
+ * not cancelled at the deadline: its answer still reaches the cache, so the
+ * same question a minute later is answered at once.
+ */
 export async function registerWithin(
   sources: Sources,
   afm: string,
   deadlineMs: number,
 ): Promise<RegisterSection> {
-  // Aborted rather than timed out, so the retries stop there too.
-  const deadline = new AbortController();
-  const timer = setTimeout(() => deadline.abort(), deadlineMs);
-  try {
-    const section = await loadRegister(
-      sources.withSignal(deadline.signal),
-      afm,
-    );
-    return deadline.signal.aborted && section.status === "error"
-      ? {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<RegisterSection>((resolve) => {
+    timer = setTimeout(
+      () =>
+        resolve({
           status: "error",
           message: `GEMI did not answer within ${deadlineMs / 1000} seconds`,
-        }
-      : section;
+        }),
+      deadlineMs,
+    );
+  });
+  try {
+    return await Promise.race([loadRegister(sources, afm), late]);
   } finally {
     clearTimeout(timer);
   }
@@ -435,7 +438,7 @@ export function summarizeOverview(overview: CompanyOverview): string {
 
 /** For the model, which otherwise retries with refresh. */
 export const RETRY =
-  "A register failed to answer: call again in a minute, without refresh. The registers that answered are reused, while refresh would ask them all again, GEMI's 8 requests a minute included.";
+  "A register failed to answer: call again in a minute, without refresh. The registers that answered are reused, and a late answer from GEMI is kept for that call, while refresh would ask them all again, GEMI's 8 requests a minute included.";
 
 const euroFormat = new Intl.NumberFormat("el-GR", {
   style: "currency",

@@ -170,15 +170,15 @@ describe("the GEMI register in a company overview", () => {
 
 describe("registerWithin", () => {
   it("goes on without GEMI when it does not answer in time", async () => {
+    let answered = false;
     const sources = createSources({
       gemiApiKey: "test",
-      // Answers only when given up, as an overloaded GEMI may.
-      fetch: (_url, init) =>
-        new Promise((_, reject) =>
-          init?.signal?.addEventListener("abort", () =>
-            reject(init.signal!.reason),
-          ),
-        ),
+      // Slower than the deadline, as an overloaded GEMI is.
+      fetch: async (url, init) => {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        answered = true;
+        return fakeGemi(url, init);
+      },
     });
 
     const started = Date.now();
@@ -188,6 +188,9 @@ describe("registerWithin", () => {
       status: "error",
       message: "GEMI did not answer within 0.05 seconds",
     });
-    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(Date.now() - started).toBeLessThan(150);
+    // Not cancelled: the answer still arrives, for the cache.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(answered).toBe(true);
   });
 });

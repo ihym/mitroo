@@ -1,7 +1,7 @@
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { describe, expect, it } from "vitest";
-import { isGarbled, separateAmounts } from "./documents";
+import { isGarbled, readDocument, separateAmounts } from "./documents";
 import { createMitrooServer } from "./server";
 import { createSources } from "./sources";
 
@@ -135,6 +135,32 @@ describe("read_document", () => {
       "GEMI filing ΚΑΚ 4980000 (Έγκριση οικονομικών καταστάσεων), 2 pages",
     );
     expect(text(result)).toContain("Turnover 1.250.000");
+  });
+
+  it("keeps downloading a slow document for the next call", async () => {
+    let downloads = 0;
+    const sources = createSources({
+      fetch: async () => {
+        downloads++;
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        return new Response(pdf(["Slow but sure"]), {
+          headers: { "content-type": "application/pdf" },
+        });
+      },
+    });
+
+    const first = await readDocument(sources, { ada: "ΨΛΩΘ46ΜΤΛΒ-ΑΒΓ" }, 1, 50);
+    expect(first).toContain("is still downloading");
+    // Asking again joins the same download instead of starting another.
+    const second = await readDocument(
+      sources,
+      { ada: "ΨΛΩΘ46ΜΤΛΒ-ΑΒΓ" },
+      1,
+      1_000,
+    );
+
+    expect(second).toContain("Slow but sure");
+    expect(downloads).toBe(1);
   });
 
   it("says so when the company has no filing with that ΚΑΚ", async () => {

@@ -22,6 +22,11 @@ export const FromKimdis: Story = {
   args: { view: { kind: "search", search: fixtures.searchInKimdis } },
 };
 
+export const GemiTooSlow: Story = {
+  name: "From KIMDIS, GEMI too slow",
+  args: { view: { kind: "search", search: fixtures.searchWhenGemiIsSlow } },
+};
+
 export const NoMatches: Story = {
   name: "No matches",
   args: { view: { kind: "search", search: fixtures.searchWithoutMatches } },

@@ -25,7 +25,9 @@ export function SearchView({
   const source =
     search.source === "gemi"
       ? "From the GEMI business register."
-      : "From contractors in public contracts (KIMDIS). Companies that never signed one appear once GEMI is connected.";
+      : search.gemiError
+        ? "GEMI did not answer in time, so these are contractors in public contracts (KIMDIS). Companies that never signed one are missing; search again later for the full register."
+        : "From contractors in public contracts (KIMDIS). Companies that never signed one appear once GEMI is connected.";
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-1">

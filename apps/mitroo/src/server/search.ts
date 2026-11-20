@@ -5,23 +5,58 @@ import { normalizeAfm } from "@mitroo/sources/afm";
 import type { GemiClient } from "@mitroo/sources/gemi";
 import type { KimdisClient } from "@mitroo/sources/kimdis";
 import type { CompanyMatch, CompanySearch } from "../shared/search";
+import { describeError } from "./errors";
 import type { Sources } from "./sources";
-import { fold } from "./text";
+import { readings } from "./text";
 
 /** Enough to choose from in a list or an elicitation form. */
 const MAX_MATCHES = 10;
+
+/**
+ * How long a name search waits for GEMI before searching KIMDIS instead:
+ * overloaded, GEMI took 52 to 56 seconds (checked 20 November 2026), close
+ * to the time a client waits for a tool, and KIMDIS still needs a few. The
+ * GEMI search goes on, so its answer is cached for the next try.
+ */
+const GEMI_DEADLINE_MS = 25_000;
 
 export async function findCompanies(
   sources: Sources,
   name: string,
 ): Promise<CompanySearch> {
+  let gemiError: string | null = null;
+  if (sources.gemi) {
+    const gemi = findInGemi(sources.gemi, name);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<"late">((resolve) => {
+      timer = setTimeout(() => resolve("late"), GEMI_DEADLINE_MS);
+    });
+    try {
+      const matches = await Promise.race([gemi, late]);
+      if (matches !== "late") {
+        return {
+          view: "search",
+          query: name,
+          source: "gemi",
+          gemiError,
+          matches,
+        };
+      }
+      gemiError = `GEMI did not answer within ${GEMI_DEADLINE_MS / 1000} seconds`;
+      // Still running for the cache; its outcome no longer matters here.
+      gemi.catch(() => {});
+    } catch (error) {
+      gemiError = describeError(error);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   return {
     view: "search",
     query: name,
-    source: sources.gemi ? "gemi" : "kimdis",
-    matches: sources.gemi
-      ? await findInGemi(sources.gemi, name)
-      : await findInKimdis(sources.kimdis, name),
+    source: "kimdis",
+    gemiError,
+    matches: await findInKimdis(sources.kimdis, name),
   };
 }
 
@@ -29,7 +64,9 @@ export function describeSearch(search: CompanySearch): string {
   const origin =
     search.source === "gemi"
       ? "GEMI register"
-      : "KIMDIS contractors (GEMI search needs an API key, so companies without public contracts are missing)";
+      : search.gemiError
+        ? `KIMDIS contractors, since ${search.gemiError}; companies without public contracts are missing, so search again later for the full register`
+        : "KIMDIS contractors (GEMI search needs an API key, so companies without public contracts are missing)";
   if (!search.matches.length) {
     return `No company matches "${search.query}" in the ${origin}.`;
   }
@@ -50,7 +87,7 @@ async function findInGemi(
   // brings Σ.ΚΡΟΜΜΥΔΑΣ, ahead of Skroutz itself. Read a full page and rank
   // it here: whole name first, then names starting with it, then containing.
   const { searchResults } = await gemi.searchCompanies({ name });
-  const query = fold(name);
+  const queries = readings(name);
   const ranked = new Map<string, { match: CompanyMatch; rank: number }>();
   for (const company of searchResults) {
     // A branch has its company's tax ID and adds nothing to choose from.
@@ -61,16 +98,7 @@ async function findInGemi(
       ...(company.coNamesEn ?? []),
       ...(company.coTitlesEn ?? []),
     ];
-    const ranks: number[] = names.map((other) => {
-      const folded = fold(other);
-      return folded === query
-        ? 0
-        : folded.startsWith(query)
-          ? 1
-          : folded.includes(query)
-            ? 2
-            : 3;
-    });
+    const ranks: number[] = names.map((other) => matchRank(queries, other));
     const rank = Math.min(...ranks);
     // Say which name matched when it is not the legal one, or the model
     // cannot tell why the match came first.
@@ -103,6 +131,29 @@ async function findInGemi(
   return best.slice(0, MAX_MATCHES).map(({ match }) => match);
 }
 
+/**
+ * 0 for the whole name, 1 for a name starting with the query, 2 for one
+ * containing it (spaces aside), 3 for none, comparing Latin readings.
+ */
+function matchRank(queries: string[], name: string): number {
+  let best = 3;
+  for (const other of readings(name)) {
+    for (const query of queries) {
+      const rank =
+        other === query
+          ? 0
+          : other.startsWith(query)
+            ? 1
+            : other.includes(query) ||
+                other.replaceAll(" ", "").includes(query.replaceAll(" ", ""))
+              ? 2
+              : 3;
+      best = Math.min(best, rank);
+    }
+  }
+  return best;
+}
+
 async function findInKimdis(
   kimdis: KimdisClient,
   name: string,
@@ -111,14 +162,14 @@ async function findInKimdis(
   const page = await kimdis.searchContracts({
     contractorName: name.slice(0, 30),
   });
-  const query = fold(name);
+  const queries = readings(name);
   const found = new Map<string, CompanyMatch>();
   for (const contract of page.content) {
     // Joint contracts list every partner, so keep only the names that match.
     for (const member of contract.contractingDataDetails
       ?.contractingMembersDataList ?? []) {
       const afm = member.vatNumber && normalizeAfm(member.vatNumber);
-      if (afm && member.name && fold(member.name).includes(query)) {
+      if (afm && member.name && matchRank(queries, member.name) < 3) {
         found.set(afm, { name: member.name, afm, detail: null });
       }
     }

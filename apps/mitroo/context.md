@@ -124,12 +124,18 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
   undated searches; see the sources context).
 - With a key, `find_company` reads a full page of GEMI's fuzzy name matches
   and ranks them itself: whole name first, then names starting with the
-  query, then containing it; branches are dropped. A match found by a
-  trading or English name says so ("trades as …"), or the model drops it as
-  unrelated. Similar spellings that do not contain the query are kept only
-  when nothing does, marked as such: they bring in unrelated firms, sole
-  traders under their own names among them. `fold` reads Latin letters that
-  look Greek as Greek, since registers mix them (ΣKPOYTZ).
+  query, then containing it; branches are dropped. Names compare by their
+  Latin reading (`readings` in `text.ts`): Greek transliterated, Greeklish
+  spellings of one sound made one, and Latin letters that look Greek read
+  both ways, so "tria con" finds ΤΡΙΑ CON and "icon techniki" finds ICON
+  TEXNIKH (Greek written in Latin letters). A match found by a trading or
+  English name says so ("trades as …"), or the model drops it as
+  unrelated. Similar spellings that match no reading are kept only when
+  nothing does, marked as such: they bring in unrelated firms, sole traders
+  under their own names among them.
+- GEMI's name search gets 25 seconds; overloaded it took 52 to 56. Past
+  that `find_company` searches KIMDIS contractors instead and says why,
+  while the GEMI search goes on and caches its answer for the next try.
 - A Diavgeia payment that names no payer is paid by the body that issued
   it; its name and tax ID come from the list of bodies, read only when such
   a payment turns up, so one body is never ranked under a bare id.
@@ -209,11 +215,14 @@ emptied. Never log cached URLs or bodies. `cacheHints` separately tell
   minute of quota each, as they arrive, and past 24 the person asks for
   more. The panel says GEMI's limit is why it is slow.
 - Overviews wait for GEMI at most 40 seconds (`registerWithin`). Overloaded,
-  it took over 40 seconds an attempt and the retries left the whole view
+  its searches took 43 to 56 seconds and the retries left the whole view
   blank for minutes; now the other registers show and the register section
-  says GEMI did not answer. The deadline aborts rather than times out, so
-  the retries stop, and waits for the quota or an in-flight slot give up
-  with it (`Sources.withSignal` adds a signal to the caller's).
+  says GEMI did not answer. The lookup is not cancelled: it finishes in the
+  background and its answer reaches the cache, so asking again a minute
+  later answers at once (checked with two small companies). GEMI's attempts
+  may take 90 seconds (`withTimeout`), as 30 cut every one off. Waits for
+  the quota or an in-flight slot still give up with the caller's
+  cancellation (`Sources.withSignal` adds a signal to the caller's).
 - Headline amounts in cards are compact (17,3 εκ. €, `formatEurosShort`),
   exact on hover; tables keep them exact.
 - Contracts list in filing order, which the period is counted by: an
@@ -283,6 +292,10 @@ GEMI_BASE_URL=http://127.0.0.1:4010/api/opendata/v1 pnpm start` points
   Extracted text is kept in memory for the process, the 50 most recent
   documents. Files over 20 MB are refused; GEMI's are 0.1 to 34 MB, and the
   largest are scans.
+- A download gets 40 seconds; GEMI's took nearly a minute while it was
+  overloaded. Past that the tool says it is still downloading and the
+  download goes on, so the next call (which joins it if still running)
+  reads the kept text.
 
 ## Following a procurement
 

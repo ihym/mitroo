@@ -3,7 +3,11 @@ import {
   type DiavgeiaClient,
   type DiavgeiaOrganization,
 } from "@mitroo/sources/diavgeia";
-import { createGemiClient, type GemiClient } from "@mitroo/sources/gemi";
+import {
+  createGemiClient,
+  GEMI_BASE_URL,
+  type GemiClient,
+} from "@mitroo/sources/gemi";
 import { send, SourceHttpError, type FetchLike } from "@mitroo/sources/http";
 import { createKimdisClient, type KimdisClient } from "@mitroo/sources/kimdis";
 
@@ -42,7 +46,10 @@ export function createSources(options: {
 }): Sources {
   const network = limitPerHost(
     paceByQuota(
-      withTimeout(options.fetch ?? ((url, init) => fetch(url, init))),
+      withTimeout(
+        options.fetch ?? ((url, init) => fetch(url, init)),
+        new URL(options.gemiBaseUrl ?? GEMI_BASE_URL).hostname,
+      ),
       options.sleep,
     ),
   );
@@ -143,10 +150,20 @@ const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
 
 /** How long one attempt may take once it is sent. */
 const ATTEMPT_TIMEOUT_MS = 30_000;
+/**
+ * GEMI's, longer: overloaded, its searches took 43 to 56 seconds (checked
+ * 20 November 2026), so a 30-second limit cut off every attempt and its
+ * answer never came, not even for the cache.
+ */
+const GEMI_ATTEMPT_TIMEOUT_MS = 90_000;
 
-function withTimeout(fetch: FetchLike): FetchLike {
+function withTimeout(fetch: FetchLike, slowHost: string): FetchLike {
   return (url, init) => {
-    const timeout = AbortSignal.timeout(ATTEMPT_TIMEOUT_MS);
+    const timeout = AbortSignal.timeout(
+      new URL(url).hostname === slowHost
+        ? GEMI_ATTEMPT_TIMEOUT_MS
+        : ATTEMPT_TIMEOUT_MS,
+    );
     return fetch(url, {
       ...init,
       signal: init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout,

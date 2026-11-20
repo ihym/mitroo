@@ -5,6 +5,8 @@ export interface CompanySearch {
   query: string;
   /** KIMDIS only knows companies that signed a public contract. */
   source: "gemi" | "kimdis";
+  /** Why GEMI was not used although a key is set, such as a timeout. */
+  gemiError: string | null;
   matches: CompanyMatch[];
 }
 
