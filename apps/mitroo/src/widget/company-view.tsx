@@ -69,6 +69,15 @@ export function CompanyView({
   const { register, contracts, payments } = overview;
   const company = register.status === "found" ? register.company : null;
   const open = (url: string) => void app.openLink({ url });
+  // Open on what there is: a firm with no public money is all register.
+  const firstTab =
+    payments.status === "ok" && payments.items.length
+      ? "payments"
+      : contracts.status === "ok" && contracts.items.length
+        ? "contracts"
+        : company
+          ? "register"
+          : "payments";
 
   /** Calls the tool again for another period, or for the latest data. */
   async function reload({
@@ -231,7 +240,7 @@ export function CompanyView({
       </div>
 
       <Tabs
-        defaultValue="payments"
+        defaultValue={firstTab}
         onValueChange={(value) => {
           if (value === "branches" && branches.status === "idle") {
             void loadBranches();
