@@ -51,6 +51,18 @@ describe("createGemiClient", () => {
     expect(result.searchResults[0]?.persons?.[0]?.role).toBe("Πρόεδρος Δ.Σ.");
   });
 
+  it("reads the spaces GEMI puts in a legal entity's person name as none", async () => {
+    const fetch = vi.fn(async () => Response.json(company));
+    const gemi = createGemiClient({ apiKey: "test-key", fetch });
+
+    const record = await gemi.getCompany(143321901000);
+
+    expect(record?.persons?.[1]).toMatchObject({
+      personName: null,
+      businessName: "ΔΟΚΙΜΑΣΤΙΚΗ ΜΕΤΟΧΟΣ Α.Ε.",
+    });
+  });
+
   it("reads the GEMI number the API sends as a string", async () => {
     const fetch = vi.fn(async () => Response.json(company));
     const gemi = createGemiClient({ apiKey: "test-key", fetch });

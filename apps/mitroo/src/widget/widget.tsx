@@ -12,18 +12,28 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { BodyOverview } from "@/shared/body";
 import type { CompanyComparison } from "@/shared/compare";
 import type { CompanyOverview } from "@/shared/overview";
+import type { OwnershipGraph } from "@/shared/ownership";
 import type { CompanySearch } from "@/shared/search";
 import type { TenderSearch } from "@/shared/tenders";
 import { BodyView } from "./body-view";
 import { CompanyView } from "./company-view";
 import { CompareView } from "./compare-view";
+import { OwnershipView } from "./ownership-view";
 import { SearchView } from "./search-view";
 import { TendersView } from "./tenders-view";
 
 export type View =
   | { kind: "waiting"; label?: string }
   | { kind: "search"; search: CompanySearch }
-  | { kind: "company"; overview: CompanyOverview; back?: Back }
+  | {
+      kind: "company";
+      overview: CompanyOverview;
+      back?: Back;
+      /** The tab to show, and the ownership it loaded, coming back to it. */
+      tab?: string;
+      ownership?: OwnershipGraph;
+    }
+  | { kind: "ownership"; graph: OwnershipGraph; back?: Back }
   | { kind: "compare"; comparison: CompanyComparison }
   | { kind: "body"; overview: BodyOverview }
   | { kind: "tenders"; search: TenderSearch }
@@ -161,11 +171,35 @@ export function Screen({
           search={view.search}
           onResult={(result) => setView(viewOf(result))}
         />
+      ) : view.kind === "ownership" && app ? (
+        <OwnershipView
+          app={app}
+          graph={view.graph}
+          onResult={(result) => setView(viewOf(result, view.back))}
+          onOpen={(afm) => void openCompany(afm, { label: "Ownership", view })}
+          back={
+            view.back && {
+              label: view.back.label,
+              onBack: () => view.back && setView(view.back.view),
+            }
+          }
+        />
       ) : view.kind === "company" && app ? (
         <CompanyView
+          // Going back from one company to another starts the view afresh,
+          // on the tab it was left on; a new period keeps it.
+          key={view.overview.afm}
           app={app}
           overview={view.overview}
+          tab={view.tab}
+          ownership={view.ownership}
           onResult={(result) => setView(viewOf(result, view.back))}
+          onOpen={(afm, ownership) =>
+            void openCompany(afm, {
+              label: view.overview.name ?? `ΑΦΜ ${view.overview.afm}`,
+              view: { ...view, tab: "ownership", ownership },
+            })
+          }
           back={
             view.back && {
               label: view.back.label,
@@ -187,6 +221,7 @@ function viewOf(result: CallToolResult, back?: Back): View {
     | CompanyComparison
     | BodyOverview
     | TenderSearch
+    | OwnershipGraph
     | undefined;
   if (!result.isError) {
     switch (data?.view) {
@@ -200,6 +235,8 @@ function viewOf(result: CallToolResult, back?: Back): View {
         return { kind: "body", overview: data };
       case "tenders":
         return { kind: "tenders", search: data };
+      case "ownership":
+        return { kind: "ownership", graph: data, back };
     }
   }
   const text = result.content?.find((block) => block.type === "text");

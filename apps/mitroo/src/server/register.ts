@@ -15,6 +15,7 @@ import type {
   StatementsFiling,
 } from "../shared/overview";
 import { describeError } from "./errors";
+import { isCurrent, isPartner, shareOf } from "./ownership";
 import type { Sources } from "./sources";
 
 const MAX_FILINGS = 50;
@@ -94,21 +95,18 @@ export function registerCompany(
         return [
           {
             name: personName,
+            kind: person.personName ? "person" : "company",
+            partner: isPartner(person),
             role: person.role ?? null,
             since: person.dtFrom ?? null,
             until: person.dtTo ?? null,
-            // A board's end date is the end of its term, often years ahead.
-            current: !person.dtTo || person.dtTo >= today,
+            current: isCurrent(person, today),
             representation: person.isRepresentativeAlone
               ? "alone"
               : person.isRepresentativeInCommon
                 ? "jointly"
                 : null,
-            // GEMI writes "-" for no share.
-            share:
-              person.percentage && person.percentage !== "-"
-                ? person.percentage
-                : null,
+            share: shareOf(person),
           },
         ];
       })
@@ -279,10 +277,22 @@ export function describeRegister(register: RegisterSection): string[] {
     lines.push(
       `Current people: ${current
         .slice(0, 10)
-        .map((person) =>
-          person.role ? `${person.name} (${person.role})` : person.name,
-        )
+        .map((person) => {
+          const about = [
+            person.kind === "company" ? "a company" : null,
+            person.role,
+            person.share,
+          ].filter(Boolean);
+          return about.length
+            ? `${person.name} (${about.join(", ")})`
+            : person.name;
+        })
         .join("; ")}.`,
+    );
+  }
+  if (current.some((person) => person.kind === "company")) {
+    lines.push(
+      "Some partners are companies: company_ownership follows them to who owns them.",
     );
   }
   if (company.branches.length) {

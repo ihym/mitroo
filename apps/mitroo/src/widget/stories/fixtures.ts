@@ -16,6 +16,7 @@ import type {
   RegisterCompany,
   StatementsFiling,
 } from "@/shared/overview";
+import type { OwnedCompany, OwnershipGraph } from "@/shared/ownership";
 import type { CompanySearch } from "@/shared/search";
 import type { TenderItem, TenderSearch } from "@/shared/tenders";
 
@@ -57,6 +58,10 @@ export const AFM = {
   beta: fakeAfm(2),
   gamma: fakeAfm(3),
   delta: fakeAfm(4),
+  holding: fakeAfm(5),
+  zeta: fakeAfm(6),
+  epsilonOne: fakeAfm(7),
+  epsilonTwo: fakeAfm(8),
 };
 
 const AUTHORITIES = [
@@ -245,6 +250,8 @@ const alfaRegister: RegisterCompany = {
   people: [
     {
       name: "ΔΟΚΙΜΑΣΤΙΚΟ ΠΡΟΣΩΠΟ Α",
+      kind: "person",
+      partner: false,
       role: "Πρόεδρος Δ.Σ. και Διευθύνων Σύμβουλος",
       since: "2022-06-30",
       until: null,
@@ -254,6 +261,8 @@ const alfaRegister: RegisterCompany = {
     },
     {
       name: "ΔΟΚΙΜΑΣΤΙΚΟ ΠΡΟΣΩΠΟ Β",
+      kind: "person",
+      partner: false,
       role: "Αντιπρόεδρος Δ.Σ.",
       since: "2022-06-30",
       until: null,
@@ -263,6 +272,8 @@ const alfaRegister: RegisterCompany = {
     },
     {
       name: "ΔΟΚΙΜΑΣΤΙΚΗ ΣΥΜΜΕΤΟΧΩΝ Α.Ε.",
+      kind: "company",
+      partner: true,
       role: "Μέτοχος",
       since: "2012-03-14",
       until: null,
@@ -271,7 +282,31 @@ const alfaRegister: RegisterCompany = {
       share: "60%",
     },
     {
+      name: "ΕΨΙΛΟΝ ΣΥΜΜΕΤΟΧΕΣ Ι.Κ.Ε.",
+      kind: "company",
+      partner: true,
+      role: "Μέτοχος",
+      since: "2019-01-10",
+      until: null,
+      current: true,
+      representation: null,
+      share: "25%",
+    },
+    {
+      name: "ΔΟΚΙΜΑΣΤΙΚΟ ΠΡΟΣΩΠΟ Δ",
+      kind: "person",
+      partner: true,
+      role: "Μέτοχος",
+      since: "2012-03-14",
+      until: null,
+      current: true,
+      representation: null,
+      share: "15%",
+    },
+    {
       name: "ΔΟΚΙΜΑΣΤΙΚΟ ΠΡΟΣΩΠΟ Γ",
+      kind: "person",
+      partner: false,
       role: "Μέλος Δ.Σ.",
       since: "2012-03-14",
       until: "2022-06-30",
@@ -426,8 +461,166 @@ export const failing: CompanyOverview = {
   payments: { status: "error", message: "Diavgeia answered HTTP 500." },
 };
 
+// Ownership.
+
+const zetaOwned: OwnedCompany = {
+  name: "ΖΗΤΑ ΧΟΛΝΤΙΝΓΚ ΕΤΑΙΡΕΙΑ ΠΕΡΙΟΡΙΣΜΕΝΗΣ ΕΥΘΥΝΗΣ",
+  afm: AFM.zeta,
+  arGemi: 990000006000,
+  legalType: "ΕΠΕ",
+  status: "Ενεργή",
+  owners: [
+    {
+      name: "ΔΟΚΙΜΑΣΤΙΚΟ ΠΡΟΣΩΠΟ Ε",
+      roles: ["Εταίρος - Μέλος", "Διαχειριστής"],
+      share: "50%",
+      since: "2015-02-01",
+      holder: { kind: "person" },
+    },
+    {
+      name: "ΔΟΚΙΜΑΣΤΙΚΟ ΠΡΟΣΩΠΟ ΣΤ",
+      roles: ["Εταίρος - Μέλος"],
+      share: "50%",
+      since: "2015-02-01",
+      holder: { kind: "person" },
+    },
+  ],
+};
+
+const holdingOwned: OwnedCompany = {
+  name: "ΔΟΚΙΜΑΣΤΙΚΗ ΣΥΜΜΕΤΟΧΩΝ ΑΝΩΝΥΜΗ ΕΤΑΙΡΕΙΑ",
+  afm: AFM.holding,
+  arGemi: 990000005000,
+  legalType: "ΑΕ",
+  status: "Ενεργή",
+  owners: [
+    {
+      name: "ΖΗΤΑ ΧΟΛΝΤΙΝΓΚ Ε Π Ε",
+      roles: ["Μέτοχος"],
+      share: "70%",
+      since: "2011-06-01",
+      holder: { kind: "company", found: zetaOwned },
+    },
+    {
+      name: "ΔΟΚΙΜΑΣΤΙΚΗ ΕΠΕΝΔΥΤΙΚΗ LTD",
+      roles: ["Μέτοχος"],
+      share: "30%",
+      since: "2011-06-01",
+      holder: { kind: "company", unresolved: { reason: "not-in-gemi" } },
+    },
+  ],
+};
+
+/** A shareholder company with two levels above it, a name GEMI has twice, and a person. */
+export const alfaOwnership: OwnershipGraph = {
+  view: "ownership",
+  afm: AFM.alfa,
+  asOf,
+  result: {
+    status: "found",
+    root: {
+      name: alfaRegister.name,
+      afm: AFM.alfa,
+      arGemi: alfaRegister.arGemi,
+      legalType: "ΑΕ",
+      status: "Ενεργή",
+      owners: [
+        {
+          name: "ΔΟΚΙΜΑΣΤΙΚΗ ΣΥΜΜΕΤΟΧΩΝ Α.Ε.",
+          roles: ["Μέτοχος"],
+          share: "60%",
+          since: "2012-03-14",
+          holder: { kind: "company", found: holdingOwned },
+        },
+        {
+          name: "ΕΨΙΛΟΝ ΣΥΜΜΕΤΟΧΕΣ Ι.Κ.Ε.",
+          roles: ["Μέτοχος"],
+          share: "25%",
+          since: "2019-01-10",
+          holder: {
+            kind: "company",
+            unresolved: {
+              reason: "several",
+              candidates: [
+                {
+                  name: "ΕΨΙΛΟΝ ΣΥΜΜΕΤΟΧΕΣ Ι.Κ.Ε.",
+                  afm: AFM.epsilonOne,
+                  detail: "Ενεργή, ΔΟΚΙΜΗΣ",
+                },
+                {
+                  name: "ΕΨΙΛΟΝ ΣΥΜΜΕΤΟΧΕΣ Ι.Κ.Ε.",
+                  afm: AFM.epsilonTwo,
+                  detail: "Διαγραμμένη, ΔΟΚΙΜΟΠΟΛΗΣ",
+                },
+              ],
+            },
+          },
+        },
+        {
+          name: "ΔΟΚΙΜΑΣΤΙΚΟ ΠΡΟΣΩΠΟ Δ",
+          roles: ["Μέτοχος"],
+          share: "15%",
+          since: "2012-03-14",
+          holder: { kind: "person" },
+        },
+      ],
+    },
+  },
+};
+
+/** A company whose partners GEMI does not list, as for most ΑΕ. */
+export const noOwners: OwnershipGraph = {
+  view: "ownership",
+  afm: AFM.beta,
+  asOf,
+  result: {
+    status: "found",
+    root: {
+      name: "ΒΗΤΑ ΑΝΩΝΥΜΗ ΕΤΑΙΡΕΙΑ",
+      afm: AFM.beta,
+      arGemi: 990000002000,
+      legalType: "ΑΕ",
+      status: "Ενεργή",
+      owners: [],
+    },
+  },
+};
+
+export const ownershipFailing: OwnershipGraph = {
+  view: "ownership",
+  afm: AFM.alfa,
+  asOf,
+  result: {
+    status: "error",
+    message: "GEMI did not answer within 40 seconds",
+  },
+};
+
+const OWNERSHIP: Record<string, OwnershipGraph> = {
+  [AFM.alfa]: alfaOwnership,
+  [AFM.beta]: noOwners,
+};
+
+/** The shareholder above alfa, to open from its ownership graph. */
+const holding: CompanyOverview = {
+  ...beta,
+  afm: AFM.holding,
+  name: holdingOwned.name,
+  register: {
+    status: "found",
+    company: {
+      ...betaRegister,
+      arGemi: holdingOwned.arGemi,
+      name: holdingOwned.name,
+      legalType: "ΑΕ",
+      people: [],
+    },
+  },
+};
+
 const COMPANIES: Record<string, CompanyOverview> = {
   [AFM.alfa]: alfa,
+  [AFM.holding]: holding,
   [AFM.beta]: beta,
   [AFM.gamma]: gamma,
   [AFM.delta]: unknown,
@@ -731,6 +924,20 @@ export function answer(
             `Overview of ${overview.name ?? overview.afm}.`,
           )
         : failure(`No register knows ΑΦΜ ${String(args.afm)}.`);
+    }
+    case "company_ownership": {
+      const graph = OWNERSHIP[String(args.afm)];
+      return graph
+        ? result(graph, "Ownership.")
+        : result(
+            {
+              view: "ownership",
+              afm: String(args.afm),
+              asOf,
+              result: { status: "not-found" },
+            },
+            "Not in GEMI.",
+          );
     }
     case "company_branches": {
       const wanted = new Set(args.arGemi as number[]);

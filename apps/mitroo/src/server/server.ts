@@ -23,6 +23,7 @@ import type {
   CompanyOverview,
   OverviewPeriod,
 } from "../shared/overview";
+import type { OwnershipGraph } from "../shared/ownership";
 import type { CompanySearch } from "../shared/search";
 import type { TenderSearch } from "../shared/tenders";
 import { WIDGET_URI } from "../shared/widget";
@@ -41,6 +42,7 @@ import { forHost, pickOne, progress, type Waiting } from "./client";
 import { comparedCompany, describeComparison, MAX_COMPARED } from "./compare";
 import { readDocument, type DocumentId } from "./documents";
 import { describeError } from "./errors";
+import { describeOwnership, loadOwnership } from "./ownership";
 import { branchOf, MAX_BRANCHES } from "./register";
 import { describeSearch, findCompanies } from "./search";
 import { describeTenders, findOpenTenders, MAX_CLOSING_DAYS } from "./tenders";
@@ -53,7 +55,8 @@ const INSTRUCTIONS = `mitroo answers questions about Greek companies from public
 - Turnover, profit, equity and staff come from the financial statements filed with GEMI: company_overview lists them by year with their ΚΑΚ, and read_document reads one by arGemi and kak.
 - Overview and public body texts give contracts' ΑΔΑΜ and payments' ΑΔΑ: read_document opens either, and contract_chain follows a contract from request to payment.
 - When a register does not answer, tell the person and suggest asking again in a minute; do not call the same tool again straight away.
-- People named in GEMI are personal data. Answer questions about a company's management, but do not compile information about a person across companies.`;
+- company_ownership follows a company's partner companies up to the people who own them. It starts from a company only; there is no search by person.
+- People named in GEMI are personal data. Answer questions about a company's management and owners, but do not compile information about a person across companies.`;
 
 export interface ServerOptions {
   sources: Sources;
@@ -264,6 +267,51 @@ export function createMitrooServer(options: ServerOptions): McpServer {
         content: [{ type: "text", text: `${branches.length} branches.` }],
         structuredContent: { branches },
       };
+    },
+  );
+
+  // A widget, since the person browses the graph and opens its companies;
+  // the company view's Ownership tab calls it too.
+  registerAppTool(
+    server,
+    "company_ownership",
+    {
+      title: "Company ownership",
+      description:
+        "Who owns a Greek company, by tax ID (ΑΦΜ): its current partners and shareholders in GEMI, and for each partner that is a company, that company's own partners, up to three levels. It starts from a company and never from a person: people end a branch, and their other companies are not looked up. GEMI lists partners for ΙΚΕ, ΕΠΕ and partnerships; for an ΑΕ it usually lists only the board. Use find_company first if you only have a name.",
+      inputSchema: z.object({
+        afm: z
+          .string()
+          .describe("The company's nine-digit Greek tax ID (ΑΦΜ)."),
+        refresh: z
+          .boolean()
+          .optional()
+          .describe("Fetch everything again instead of using cached answers."),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: true },
+      _meta: { ui: { resourceUri: WIDGET_URI } },
+    },
+    async ({ afm: input, refresh = false }, ctx): Promise<CallToolResult> => {
+      const afm = normalizeAfm(input);
+      if (!afm) {
+        return failure(
+          `"${input}" is not a valid Greek tax ID (ΑΦΜ): its check digit does not match, so no register was asked.`,
+        );
+      }
+      const scoped = sources.withSignal(ctx.mcpReq.signal);
+      const { result, asOf } = await trackLookup(refresh, () =>
+        loadOwnership(scoped, afm, today().toISOString().slice(0, 10)),
+      );
+      const graph: OwnershipGraph = {
+        view: "ownership",
+        afm,
+        asOf: asOf.toISOString(),
+        result,
+      };
+      return forHost(server, ctx, {
+        content: [{ type: "text", text: describeOwnership(graph) }],
+        structuredContent: { ...graph },
+      });
     },
   );
 
@@ -666,7 +714,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
           role: "user",
           content: {
             type: "text",
-            text: `Write a short due diligence note on the Greek company "${company}". Call company_overview with it (as afm if it is a tax ID, otherwise as name) and cover: registration and status, public contracts (the largest and the main contracting authorities), public payments (the main payers), and anything unusual such as cancelled contracts. State the period covered and which registers each fact comes from.`,
+            text: `Write a short due diligence note on the Greek company "${company}". Call company_overview with it (as afm if it is a tax ID, otherwise as name) and cover: registration and status, who owns it (if its overview says some partners are companies, call company_ownership with its tax ID), public contracts (the largest and the main contracting authorities), public payments (the main payers), and anything unusual such as cancelled contracts. State the period covered and which registers each fact comes from.`,
           },
         },
       ],

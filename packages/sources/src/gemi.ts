@@ -19,11 +19,17 @@ const codeSchema = z.object({
   descr: z.string().nullish(),
 });
 
+/** GEMI fills a legal entity's personName with spaces; read as no name. */
+const nameSchema = z
+  .string()
+  .nullish()
+  .transform((name) => name?.trim() || null);
+
 const personSchema = z.object({
   /** Set for a natural person. */
-  personName: z.string().nullish(),
+  personName: nameSchema,
   /** Set for a legal entity. */
-  businessName: z.string().nullish(),
+  businessName: nameSchema,
   role: z.string().nullish(),
   dtFrom: z.string().nullish(),
   dtTo: z.string().nullish(),

@@ -79,6 +79,15 @@ The branches of a company in the GEMI register, by the GEMI numbers its overview
 
 Read-only. Called by the widget only; hosts hide it from the model.
 
+#### `company_ownership`
+
+Who owns a Greek company, by tax ID (ΑΦΜ): its current partners and shareholders in GEMI, and for each partner that is a company, that company's own partners, up to three levels. It starts from a company and never from a person: people end a branch, and their other companies are not looked up. GEMI lists partners for ΙΚΕ, ΕΠΕ and partnerships; for an ΑΕ it usually lists only the board. Use find_company first if you only have a name.
+
+- `afm` (string, required): The company's nine-digit Greek tax ID (ΑΦΜ).
+- `refresh` (boolean, optional): Fetch everything again instead of using cached answers.
+
+Read-only. Shows the mitroo widget in hosts that support MCP Apps.
+
 #### `compare_companies`
 
 Set 2 to 4 Greek companies side by side by tax ID (ΑΦΜ): GEMI registration, public contracts and their largest authority, finalised public payments and their largest payer. Covers the last 12 months unless a year is given. Use find_company first if you only have names.

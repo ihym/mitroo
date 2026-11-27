@@ -232,7 +232,14 @@ export function PeoplePanel({ company }: { company: RegisterCompany }) {
               key={`${person.name}-${person.role}-${person.since}`}
               className={person.current ? undefined : "text-muted-foreground"}
             >
-              <TableCell className="whitespace-normal">{person.name}</TableCell>
+              <TableCell className="whitespace-normal">
+                {person.name}
+                {person.kind === "company" && (
+                  <Badge variant="outline" className="ml-1.5">
+                    Company
+                  </Badge>
+                )}
+              </TableCell>
               <TableCell className="whitespace-normal">
                 {person.role ?? "—"}
                 {person.until &&

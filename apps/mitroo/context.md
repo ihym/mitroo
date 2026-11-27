@@ -27,7 +27,8 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
   `company_overview`, `search` when its name matched several companies and
   nobody could pick (each match opens an overview with a way back),
   `compare` for `compare_companies` (columns open an overview the same
-  way), `body` for `public_body` (receivers open an overview), and
+  way), `body` for `public_body` (receivers open an overview),
+  `ownership` for `company_ownership` (its companies open an overview), and
   `tenders` for `open_tenders`.
   Shared pieces (empty states, paging, the data-age line) live in
   `src/widget/parts.tsx`.
@@ -210,8 +211,9 @@ emptied. Never log cached URLs or bodies. `cacheHints` separately tell
   and a map link; status and legal form badges; then four key figures
   (registered, public contracts, payments received, largest payer). Tabs:
   Payments, Contracts and Register always; People, History and Branches
-  once GEMI answers for the company. Six tabs can be wider than the chat,
-  so the row scrolls sideways.
+  once GEMI answers for the company, and Ownership when it lists a partner,
+  a shareholder or a company among the people. Seven tabs can be wider
+  than the chat, so the row scrolls sideways.
 - Register data comes from one GEMI search plus one documents request
   (`register.ts`). Capital shows the share capital, any contributions
   outside capital or guarantee contributions, and the shares with their
@@ -259,6 +261,31 @@ emptied. Never log cached URLs or bodies. `cacheHints` separately tell
   branch, placeholder people), and `GEMI_API_KEY=fake
 GEMI_BASE_URL=http://127.0.0.1:4010/api/opendata/v1 pnpm start` points
   the server at it. The tests use the same fake.
+
+## Ownership
+
+- `company_ownership` starts from one company and follows its partner
+  companies up: the company's current partners and shareholders, and for
+  each that is a company, that company's own, three levels at most and 8
+  lookups (a minute of GEMI's quota) per call, within the 40 seconds an
+  overview waits. The company view's Ownership tab calls it when opened;
+  called by the model it renders the graph on its own.
+- It never starts from a person, and people end a branch: their other
+  companies are never looked up, and one name in two companies is never
+  merged into one node, since GEMI gives people no tax ID and a shared name
+  does not make one person. This keeps to the personal-data rule in the
+  server's instructions; a search by person stays out of mitroo.
+- Owners are the people GEMI lists as partners or shareholders (the
+  "Εταίροι" category, such a role, or a share), plus every company in any
+  role. Managers alone are left to the People tab. One record lists a
+  partner who also manages twice; within a company that is one owner.
+- A partner company comes without a tax ID, so it is found by GEMI's name
+  search and taken only when one record has the same name, legal form
+  aside (`withoutLegalForm`): the partner list writes "Ε Π Ε" where the
+  register has "Ε.Π.Ε", and may abbreviate a form the register spells out,
+  so a miss is searched again without the form. Several such records are
+  listed for the person to open and not followed; none means not in GEMI,
+  as for a company abroad. A company met twice is shown once.
 
 ## Compare companies
 

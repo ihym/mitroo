@@ -31,6 +31,7 @@ import {
   type RegisterSection,
   type Section,
 } from "@/shared/overview";
+import type { OwnershipGraph } from "@/shared/ownership";
 import { ContractsTable, PaymentsTable, SectionContent } from "./company-money";
 import {
   BranchesPanel,
@@ -42,6 +43,7 @@ import {
   type BranchesState,
 } from "./company-register";
 import { formatDate, formatEuros, formatEurosShort, isActive } from "./format";
+import { OwnershipPanel, type OwnershipState } from "./ownership-view";
 import { DataAge } from "./parts";
 
 const RECENT = "recent";
@@ -54,20 +56,38 @@ interface CompanyViewProps {
   app: App;
   overview: CompanyOverview;
   onResult: (result: CallToolResult) => void;
+  /** Opens a company from the ownership graph, which comes back with it. */
+  onOpen: (afm: string, ownership: OwnershipGraph) => void;
   /** Returns to the list the company was opened from. */
   back?: { label: string; onBack: () => void };
+  /** The tab to open on, coming back to this company. */
+  tab?: string;
+  /** Ownership already loaded, coming back from a company it opened. */
+  ownership?: OwnershipGraph;
 }
 
 export function CompanyView({
   app,
   overview,
   onResult,
+  onOpen,
   back,
+  tab,
+  ownership: loaded,
 }: CompanyViewProps) {
   const [pending, setPending] = useState(false);
   const [branches, setBranches] = useState<BranchesState>({ status: "idle" });
+  const [ownership, setOwnership] = useState<OwnershipState>(
+    loaded ? { status: "ready", graph: loaded } : { status: "idle" },
+  );
   const { register, contracts, payments } = overview;
   const company = register.status === "found" ? register.company : null;
+  // Partners, shareholders and companies in any role: whom the graph shows.
+  const owners =
+    company?.people.filter(
+      (person) =>
+        person.current && (person.partner || person.kind === "company"),
+    ).length ?? 0;
   const open = (url: string) => void app.openLink({ url });
   // Open on what there is: a firm with no public money is all register.
   const firstTab =
@@ -104,6 +124,30 @@ export function CompanyView({
       }
     } finally {
       setPending(false);
+    }
+  }
+
+  /** Follows partner companies up, a GEMI request each, once the tab opens. */
+  async function loadOwnership() {
+    setOwnership({ status: "loading" });
+    try {
+      const result = await app.callServerTool({
+        name: "company_ownership",
+        arguments: { afm: overview.afm },
+      });
+      const graph = result.structuredContent as OwnershipGraph | undefined;
+      if (result.isError || graph?.view !== "ownership") {
+        const text = result.content?.find((block) => block.type === "text");
+        throw new Error(
+          text?.type === "text" ? text.text : "GEMI did not answer.",
+        );
+      }
+      setOwnership({ status: "ready", graph });
+    } catch (error) {
+      setOwnership({
+        status: "error",
+        message: error instanceof Error ? error.message : String(error),
+      });
     }
   }
 
@@ -240,14 +284,17 @@ export function CompanyView({
       </div>
 
       <Tabs
-        defaultValue={firstTab}
+        defaultValue={tab ?? firstTab}
         onValueChange={(value) => {
           if (value === "branches" && branches.status === "idle") {
             void loadBranches();
           }
+          if (value === "ownership" && ownership.status === "idle") {
+            void loadOwnership();
+          }
         }}
       >
-        {/* Six tabs can be wider than the chat, so the row scrolls. */}
+        {/* Seven tabs can be wider than the chat, so the row scrolls. */}
         <div className="-mx-1 overflow-x-auto overflow-y-hidden px-1 py-0.5">
           <TabsList>
             <TabsTrigger value="payments">Payments</TabsTrigger>
@@ -263,6 +310,12 @@ export function CompanyView({
                     }
                   />
                 </TabsTrigger>
+                {owners > 0 && (
+                  <TabsTrigger value="ownership">
+                    Ownership
+                    <Count value={owners} />
+                  </TabsTrigger>
+                )}
                 <TabsTrigger value="history">
                   History
                   <Count value={company.filings.length} />
@@ -298,6 +351,15 @@ export function CompanyView({
           <>
             <TabsContent value="people">
               <PeoplePanel company={company} />
+            </TabsContent>
+            <TabsContent value="ownership">
+              <OwnershipPanel
+                state={ownership}
+                onOpen={(afm) =>
+                  ownership.status === "ready" && onOpen(afm, ownership.graph)
+                }
+                onRetry={() => void loadOwnership()}
+              />
             </TabsContent>
             <TabsContent value="history">
               <HistoryPanel app={app} company={company} />

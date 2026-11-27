@@ -80,6 +80,10 @@ export interface StatementsFiling {
 export interface RegisterPerson {
   /** A person's or a company's name, as GEMI records it. */
   name: string;
+  /** A company holds a role when GEMI names a business, not a person. */
+  kind: "person" | "company";
+  /** Listed among the partners or shareholders, not only in management. */
+  partner: boolean;
   role: string | null;
   since: string | null;
   /** When the role ended, or when a current term ends; often unset. */

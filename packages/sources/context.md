@@ -33,6 +33,12 @@ before spending a request on it.
   member's `dtTo` is the end of the term, often years ahead; `percentage` is
   "-" for none; a missing street number is "0". Records also carry `phone`
   and `fax`, which the spec leaves out.
+- A company among a company's people has its name in `businessName` and
+  three spaces in `personName` (checked 27 November 2026), so the client
+  reads a blank name as none. It comes without a tax ID, and a partner's
+  `percentage` is often empty, even for a sole partner; the "Εταίροι"
+  category marks partners more reliably. An ΑΕ lists its board, not its
+  shareholders.
 - Search needs at least one filter, returns at most 200 results per page, and
   has no "changed since" filter. Keeping a copy current therefore means
   re-reading companies; the sync design has to account for that.
