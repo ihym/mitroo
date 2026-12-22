@@ -10,6 +10,7 @@ import type {
   Branch,
   CompanyOverview,
   ContractItem,
+  DebtsSection,
   Filing,
   OverviewPeriod,
   PaymentItem,
@@ -358,6 +359,12 @@ export const BRANCHES: Branch[] = [
   },
 ];
 
+const debtsList = {
+  asOf: "2025-06-24",
+  url: "https://www.aade.gr/exypiretisi-enimerosi/dimosiopoiisi-ofeileton-parabaton",
+};
+const notListed: DebtsSection = { status: "not-listed", ...debtsList };
+
 /** A registered company with contracts, payments, people and branches. */
 export const alfa: CompanyOverview = {
   view: "company",
@@ -367,6 +374,24 @@ export const alfa: CompanyOverview = {
   period: lastTwelveMonths,
   register: { status: "found", company: alfaRegister },
   ...moneyFor(contracts(14, 6), payments(18, 2)),
+  debts: notListed,
+};
+
+/** The same company, on ΑΑΔΕ's list for debts to both creditors. */
+export const alfaIndebted: CompanyOverview = {
+  ...alfa,
+  debts: {
+    status: "listed",
+    ...debtsList,
+    name: "ΑΛΦΑ ΤΕΧΝΙΚΗ ΑΝΩΝΥΜΗ ΕΤΑΙΡΕΙΑ",
+    state: {
+      tax: 1_234_567.89,
+      customs: null,
+      surcharges: 456_789.01,
+      total: 1_691_356.9,
+    },
+    efka: { base: 210_400.55, surcharges: 98_765.43, total: 309_165.98 },
+  },
 };
 
 /** The same company while no GEMI key is configured, as today. */
@@ -410,6 +435,7 @@ export const beta: CompanyOverview = {
   period: lastTwelveMonths,
   register: { status: "found", company: betaRegister },
   ...moneyFor(contracts(3), payments(4)),
+  debts: notListed,
 };
 
 /** A company struck off the register, with nothing in the period. */
@@ -437,6 +463,7 @@ export const gamma: CompanyOverview = {
     },
   },
   ...moneyFor([], []),
+  debts: notListed,
 };
 
 /** A tax ID no register knows. */
@@ -448,6 +475,7 @@ export const unknown: CompanyOverview = {
   period: lastTwelveMonths,
   register: { status: "not-found" },
   ...moneyFor([], []),
+  debts: notListed,
 };
 
 /** Every register failing at once. */
@@ -459,6 +487,7 @@ export const failing: CompanyOverview = {
     message: "KIMDIS did not answer within 30 seconds.",
   },
   payments: { status: "error", message: "Diavgeia answered HTTP 500." },
+  debts: { status: "error", message: "ΑΑΔΕ answered HTTP 503" },
 };
 
 // Ownership.

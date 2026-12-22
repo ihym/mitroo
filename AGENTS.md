@@ -1,9 +1,9 @@
 # mitroo Engineering Rules
 
 mitroo collects Greek company data from public registers (GEMI, KIMDIS,
-Diavgeia) and serves it through an MCP server whose tools also render widgets
-in the chat (MCP Apps). The server and its widget live in `apps/mitroo`;
-shared code lives in `packages/`.
+Diavgeia, ΑΑΔΕ) and serves it through an MCP server whose tools also render
+widgets in the chat (MCP Apps). The server and its widget live in
+`apps/mitroo`; shared code lives in `packages/`.
 
 ## Context
 

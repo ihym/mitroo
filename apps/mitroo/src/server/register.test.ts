@@ -6,12 +6,13 @@ import {
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { describe, expect, it } from "vitest";
 import type { Branch, CompanyOverview } from "../shared/overview";
+import { fakeAade } from "./fake-aade";
 import { FAKE_GEMI_AFM, fakeGemi } from "./fake-gemi";
 import { createMitrooServer } from "./server";
 import { registerWithin, titledAsAmendment } from "./overview";
 import { createSources } from "./sources";
 
-/** GEMI from the fake; KIMDIS and Diavgeia with nothing to report. */
+/** GEMI and ΑΑΔΕ from the fakes; KIMDIS and Diavgeia with nothing to report. */
 async function connect() {
   const server = createMitrooServer({
     sources: createSources({
@@ -21,6 +22,7 @@ async function connect() {
         if (hostname === "opendata-api.businessportal.gr") {
           return fakeGemi(url, init);
         }
+        if (hostname === "www.aade.gr") return fakeAade(url);
         if (hostname === "cerpp.eprocurement.gov.gr") {
           return Response.json(
             { message: "No contracts found", status: 404 },

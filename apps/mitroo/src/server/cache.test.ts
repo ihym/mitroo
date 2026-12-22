@@ -270,6 +270,18 @@ describe("cachePolicy", () => {
     ).toBeNull();
     expect(cachePolicy("https://example.com/", "", NOW)).toBeNull();
   });
+
+  it("checks ΑΑΔΕ's page hourly for a new list, and keeps the list itself", () => {
+    const aade = "https://www.aade.gr";
+    expect(cachePolicy(`${aade}/exypiretisi-enimerosi/x`, "", NOW)).toEqual({
+      fresh: HOUR,
+      stale: 7 * DAY,
+      codeList: true,
+    });
+    expect(
+      cachePolicy(`${aade}/dl_assets/dos/ofeilnp2025_2.html`, "", NOW),
+    ).toEqual({ fresh: 7 * DAY, stale: 30 * DAY, codeList: true });
+  });
 });
 
 describe("cacheDir", () => {

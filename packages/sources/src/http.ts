@@ -78,11 +78,20 @@ export async function readJson(
   url: string,
   response: Response,
 ): Promise<unknown> {
+  return JSON.parse(await readText(source, url, response));
+}
+
+/** A successful response's body as text, or throws SourceHttpError. */
+export async function readText(
+  source: string,
+  url: string,
+  response: Response,
+): Promise<string> {
   const text = await response.text();
   if (!response.ok) {
     throw new SourceHttpError(source, response.status, url, text.slice(0, 500));
   }
-  return JSON.parse(text);
+  return text;
 }
 
 function isAbort(error: unknown): boolean {

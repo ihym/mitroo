@@ -13,6 +13,7 @@ import {
 import { describe, expect, it } from "vitest";
 import type { CompanyOverview } from "../shared/overview";
 import { WIDGET_URI } from "../shared/widget";
+import { fakeAade } from "./fake-aade";
 import { createMitrooServer } from "./server";
 import { createSources } from "./sources";
 
@@ -123,10 +124,11 @@ const AMENDMENT = {
 /** Requests the fake registers have answered, by host. */
 const requests = new Map<string, number>();
 
-/** Answers like KIMDIS and Diavgeia, filtering by the dates asked for. */
+/** Answers like KIMDIS, Diavgeia and ΑΑΔΕ, filtering by the dates asked for. */
 async function fakeFetch(url: string, init?: RequestInit): Promise<Response> {
   const { hostname, pathname, searchParams } = new URL(url);
   requests.set(hostname, (requests.get(hostname) ?? 0) + 1);
+  if (hostname === "www.aade.gr") return fakeAade(url);
   if (hostname === "cerpp.eprocurement.gov.gr") {
     const criteria = JSON.parse(String(init?.body)) as Record<string, string>;
     const day = CONTRACT.submissionDate.slice(0, 10);
@@ -313,7 +315,9 @@ describe("mitroo MCP server", () => {
         // The unnamed payer is the same body, so one entry, not two.
         topPayers: [{ afm: PAYER.afm, amount: 150, count: 2 }],
       },
+      debts: { status: "not-listed", asOf: "2025-06-24" },
     });
+    expect(text(result)).toContain("This does not mean it has no debts");
     expect(text(result)).toContain(
       "KIMDIS contracts: 2, worth 800,00\u00a0€ before VAT signed alone, plus 1 signed with other contractors worth 1.200,00\u00a0€ in all, which KIMDIS does not split. Also 1 amendment to a contract, not counted",
     );
@@ -356,7 +360,12 @@ describe("mitroo MCP server", () => {
       { onprogress: (update) => steps.push(update.message ?? "") },
     );
 
-    expect(steps.sort()).toEqual(["Diavgeia read", "GEMI read", "KIMDIS read"]);
+    expect(steps.sort()).toEqual([
+      "Diavgeia read",
+      "GEMI read",
+      "KIMDIS read",
+      "ΑΑΔΕ read",
+    ]);
   });
 
   it("fetches everything again when asked to refresh", async () => {

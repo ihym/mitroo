@@ -15,6 +15,11 @@ export const Registered: Story = {
   args: { view: { kind: "company", overview: fixtures.alfa } },
 };
 
+export const Indebted: Story = {
+  name: "On ΑΑΔΕ's list of debtors",
+  args: { view: { kind: "company", overview: fixtures.alfaIndebted } },
+};
+
 export const WithoutGemiKey: Story = {
   name: "Without a GEMI key",
   args: { view: { kind: "company", overview: fixtures.alfaWithoutKey } },

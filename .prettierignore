@@ -5,3 +5,5 @@ dist-storybook
 node_modules
 pnpm-lock.yaml
 *.tsbuildinfo
+# Keeps the shape of ΑΑΔΕ's own page.
+packages/sources/src/fixtures/*.html

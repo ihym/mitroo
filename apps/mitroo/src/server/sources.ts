@@ -1,3 +1,4 @@
+import { createAadeClient, type AadeDebtorList } from "@mitroo/sources/aade";
 import {
   createDiavgeiaClient,
   type DiavgeiaClient,
@@ -20,6 +21,12 @@ export interface Sources {
   decisionTypeLabels(): Promise<Map<string, string>>;
   /** Every active public body on Diavgeia, fetched once per process. */
   organizations(): Promise<DiavgeiaOrganization[]>;
+  /**
+   * ΑΑΔΕ's list of legal entities with large overdue debts, kept for a day.
+   * Not tied to a caller's signal: a download one call gives up on still
+   * serves the next.
+   */
+  debtors(): Promise<AadeDebtorList>;
   /**
    * A PDF from a register, with the same retries, limits and cancellation
    * as every other request. Null when the register has no such document.
@@ -45,6 +52,9 @@ export interface Sources {
 export const GEMI_SHORT_WAIT_MS = 3_000;
 /** How long short waits last after a miss. */
 const GEMI_RECOVERY_MS = 60_000;
+
+/** ΑΑΔΕ publishes about once a year; a long-running server checks daily. */
+const DEBTORS_TTL_MS = 24 * 60 * 60_000;
 
 export function createSources(options: {
   gemiApiKey?: string;
@@ -100,6 +110,23 @@ export function createSources(options: {
     return organizations;
   }
 
+  const aade = createAadeClient({
+    fetch: baseFetch,
+    sleep: options.sleep,
+    timeoutMs: 0,
+  });
+  let debtors: { list: Promise<AadeDebtorList>; since: number } | undefined;
+  function listDebtors() {
+    if (!debtors || Date.now() - debtors.since > DEBTORS_TTL_MS) {
+      const loading = { list: aade.getDebtorList(), since: Date.now() };
+      loading.list.catch(() => {
+        if (debtors === loading) debtors = undefined;
+      });
+      debtors = loading;
+    }
+    return debtors.list;
+  }
+
   function build(signal?: AbortSignal): Sources {
     const transport = {
       fetch: signal
@@ -128,6 +155,7 @@ export function createSources(options: {
       diavgeia: createDiavgeiaClient(transport),
       decisionTypeLabels,
       organizations: listOrganizations,
+      debtors: listDebtors,
       async fetchDocument(url) {
         const response = await send(
           url,

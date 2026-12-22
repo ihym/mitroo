@@ -13,6 +13,7 @@ export interface CompanyOverview {
   register: RegisterSection;
   contracts: Section<ContractsData>;
   payments: Section<PaymentsData>;
+  debts: DebtsSection;
 }
 
 export interface OverviewPeriod {
@@ -30,6 +31,38 @@ export type RegisterSection =
   | { status: "not-found" }
   | { status: "no-key" }
   | { status: "error"; message: string };
+
+/**
+ * Whether ΑΑΔΕ lists the company among legal entities with debts over
+ * 150.000 € overdue for more than a year. The figures are of one day, `asOf`,
+ * whatever the overview's period; `url` is where a person can check them.
+ */
+export type DebtsSection =
+  | ({ status: "listed"; asOf: string; url: string } & PublishedDebts)
+  | { status: "not-listed"; asOf: string; url: string }
+  /** A natural person's tax ID; ΑΑΔΕ lists them apart, and mitroo does not look. */
+  | { status: "individual" }
+  | { status: "error"; message: string };
+
+/**
+ * Amounts in euros as ΑΑΔΕ prints them; null is "none published", which is
+ * not zero, since smaller and newer debts are left out.
+ */
+export interface PublishedDebts {
+  /** The name ΑΑΔΕ lists it under. */
+  name: string;
+  state: {
+    tax: number | null;
+    customs: number | null;
+    surcharges: number | null;
+    total: number;
+  } | null;
+  efka: {
+    base: number | null;
+    surcharges: number | null;
+    total: number;
+  } | null;
+}
 
 export interface RegisterCompany {
   arGemi: number;

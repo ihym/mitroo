@@ -48,12 +48,13 @@ import { describeSearch, findCompanies } from "./search";
 import { describeTenders, findOpenTenders, MAX_CLOSING_DAYS } from "./tenders";
 import type { Sources } from "./sources";
 
-const INSTRUCTIONS = `mitroo answers questions about Greek companies from public registers: GEMI (the business register), KIMDIS (public contracts) and Diavgeia (decisions and payments of public bodies).
+const INSTRUCTIONS = `mitroo answers questions about Greek companies from public registers: GEMI (the business register), KIMDIS (public contracts), Diavgeia (decisions and payments of public bodies) and ΑΑΔΕ's published list of debtors.
 - Call company_overview with the company's tax ID (ΑΦΜ) when you have it, otherwise with its name. When several companies match a name, the person is asked to pick one, or you get the list and should ask them.
 - Call find_company to list candidates by name without loading an overview.
 - Payment totals count only finalised payments (Diavgeia type Β.2.2) and only this company's share. Other decision types repeat the same money as it moves from award to payment, so never add them together. When a text says only some decisions were read, its figures are a lower bound: do not rank companies by them.
 - Turnover, profit, equity and staff come from the financial statements filed with GEMI: company_overview lists them by year with their ΚΑΚ, and read_document reads one by arGemi and kak.
 - Overview and public body texts give contracts' ΑΔΑΜ and payments' ΑΔΑ: read_document opens either, and contract_chain follows a contract from request to payment.
+- company_overview says whether ΑΑΔΕ lists the company among legal entities with debts over 150.000 € to the State or e-ΕΦΚΑ, overdue for more than a year. When you mention it, give the amounts as they are, name ΑΑΔΕ as the source and say what day the figures are from, since the debt may have been paid or arranged since. A company that is not listed can still owe money: never say it has no debts. A listed debt is not a fine or a violation, and mitroo has no data on those.
 - When a register does not answer, tell the person and suggest asking again in a minute; do not call the same tool again straight away.
 - company_ownership follows a company's partner companies up to the people who own them. It starts from a company only; there is no search by person.
 - People named in GEMI are personal data. Answer questions about a company's management and owners, but do not compile information about a person across companies.`;
@@ -132,7 +133,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
     {
       title: "Company overview",
       description:
-        "Look up a Greek company by tax ID (ΑΦΜ) or name: its GEMI registration and the financial statements it filed (for turnover and profit, read one with read_document), the public contracts it signed (KIMDIS) and the public payments it received (Diavgeia). Covers the last 12 months unless a year is given.",
+        "Look up a Greek company by tax ID (ΑΦΜ) or name: its GEMI registration and the financial statements it filed (for turnover and profit, read one with read_document), the public contracts it signed (KIMDIS), the public payments it received (Diavgeia), and whether ΑΑΔΕ lists it with overdue debts over 150.000 € to the State or to e-ΕΦΚΑ (social security). Contracts and payments cover the last 12 months unless a year is given.",
       inputSchema: z.object({
         afm: z
           .string()
@@ -703,7 +704,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
     {
       title: "Due diligence note",
       description:
-        "A short note on a Greek company's registration, public contracts and public payments.",
+        "A short note on a Greek company's registration, public contracts, public payments and published debts.",
       argsSchema: z.object({
         company: z.string().describe("The company's tax ID (ΑΦΜ) or name."),
       }),
@@ -714,7 +715,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
           role: "user",
           content: {
             type: "text",
-            text: `Write a short due diligence note on the Greek company "${company}". Call company_overview with it (as afm if it is a tax ID, otherwise as name) and cover: registration and status, who owns it (if its overview says some partners are companies, call company_ownership with its tax ID), public contracts (the largest and the main contracting authorities), public payments (the main payers), and anything unusual such as cancelled contracts. State the period covered and which registers each fact comes from.`,
+            text: `Write a short due diligence note on the Greek company "${company}". Call company_overview with it (as afm if it is a tax ID, otherwise as name) and cover: registration and status, who owns it (if its overview says some partners are companies, call company_ownership with its tax ID), public contracts (the largest and the main contracting authorities), public payments (the main payers), published debts to the State and e-ΕΦΚΑ (with the date of ΑΑΔΕ's figures, and without calling a company that is not listed free of debts), and anything unusual such as cancelled contracts. State the period covered and which registers each fact comes from.`,
           },
         },
       ],
@@ -795,7 +796,8 @@ function isComplete(overview: CompanyOverview): boolean {
   return (
     overview.register.status !== "error" &&
     overview.contracts.status === "ok" &&
-    overview.payments.status === "ok"
+    overview.payments.status === "ok" &&
+    overview.debts.status !== "error"
   );
 }
 

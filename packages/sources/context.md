@@ -5,7 +5,7 @@ own options (base URL, key, `fetch`) and holds no state, so the application
 decides how often to call it and where to store the results. Responses are
 validated with Zod; fields the sources do not document are optional.
 
-All three go through [http.ts](src/http.ts), which retries 429 and 5xx
+All of them go through [http.ts](src/http.ts), which retries 429 and 5xx
 responses with backoff and honours `Retry-After`, and also retries dropped
 connections and timeouts (KIMDIS drops some under load) but never a caller's
 cancellation. Callers still pace their
@@ -121,3 +121,28 @@ before spending a request on it.
   `person[]` (checked 4 November 2026). `diavgeiaReceiverShare` reads them.
 - Decision types are codes such as `Β.2.2`, with Greek capital letters;
   `listDecisionTypes` returns their labels.
+
+## ΑΑΔΕ's list of debtors
+
+- ΑΑΔΕ publishes legal entities whose base debt to the State, or to e-ΕΦΚΑ,
+  is over 150.000 € and overdue for more than a year (ν. 3943/2011, art. 9).
+  Debts under a payment arrangement are left out. There is no API: the list
+  is one HTML page of 7 MB, linked from `AADE_DEBTORS_PAGE` at an address
+  that changes with each publication (checked 22 December 2026: 18.761
+  entities, figures of 24 June 2025, published 30 June 2025).
+- Individuals are on a list of their own beside it (`ofeilfp…`). Never read
+  it: they are personal data, whatever the size of the debt.
+- ΑΑΔΕ's terms of use allow reuse when the information is reproduced
+  faithfully and ΑΑΔΕ is always named as the source, and forbid selling or
+  altering it. So amounts are shown in full, never rounded, and anything
+  sold with mitroo needs ΑΑΔΕ's permission for this list first.
+- A "-" is "none published", not zero: a company listed for one creditor may
+  owe the other less than the limit. The client gives null.
+- Parsing throws on anything unexpected (headings, a short row, an odd
+  amount, no closing tag). A skipped row would read as "not on the list",
+  and a moved column as a debt to the wrong creditor.
+- The page's `<meta>` claims ISO-8859-7; it is UTF-8, as the header says.
+- Its violators' lists (fuel, alcohol, ν. 4177/2013) are not read: only the
+  last gives tax IDs, and a match by name could accuse the wrong company.
+  e-ΕΦΚΑ and the Labour Inspectorate publish no named list of violations
+  (checked 22 December 2026).

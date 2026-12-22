@@ -1,4 +1,4 @@
-// Builds a company overview from the three registers, then the text summary
+// Builds a company overview from the public registers, then the text summary
 // the model reads in place of the widget's data.
 
 import { diavgeiaPayer, diavgeiaReceiverShare } from "@mitroo/sources/diavgeia";
@@ -13,6 +13,7 @@ import {
   type RegisterSection,
   type Section,
 } from "../shared/overview";
+import { describeDebts, loadDebts } from "./debts";
 import { describeError } from "./errors";
 import { fold } from "./text";
 import { inQuarters, isoDate, unique, within } from "./periods";
@@ -130,7 +131,12 @@ export function titledAsAmendment(title: string): boolean {
 }
 
 /** The registers an overview reads, in the order progress names them. */
-export const OVERVIEW_REGISTERS = ["GEMI", "KIMDIS", "Diavgeia"] as const;
+export const OVERVIEW_REGISTERS = [
+  "GEMI",
+  "KIMDIS",
+  "Diavgeia",
+  "ΑΑΔΕ",
+] as const;
 
 export async function loadCompanyOverview(
   sources: Sources,
@@ -143,7 +149,7 @@ export async function loadCompanyOverview(
     register: (typeof OVERVIEW_REGISTERS)[number],
     pending: Promise<T>,
   ) => pending.finally(() => onRead?.(register));
-  const [register, contracts, payments] = await Promise.all([
+  const [register, contracts, payments, debts] = await Promise.all([
     read("GEMI", registerWithin(sources, afm, GEMI_DEADLINE_MS)),
     read(
       "KIMDIS",
@@ -153,10 +159,12 @@ export async function loadCompanyOverview(
       "Diavgeia",
       settle(() => loadPayments(sources, afm, period)),
     ),
+    read("ΑΑΔΕ", loadDebts(sources, afm)),
   ]);
   const name =
     (register.status === "found" ? register.company.name : null) ??
-    commonest(contracts.names, payments.names);
+    commonest(contracts.names, payments.names) ??
+    (debts.status === "listed" ? debts.name : null);
 
   return {
     view: "company",
@@ -166,6 +174,7 @@ export async function loadCompanyOverview(
     register,
     contracts: contracts.section,
     payments: payments.section,
+    debts,
   };
 }
 
@@ -375,7 +384,7 @@ async function settle<T>(
 }
 
 export function summarizeOverview(overview: CompanyOverview): string {
-  const { period, register, contracts, payments } = overview;
+  const { period, register, contracts, payments, debts } = overview;
   const lines = [
     `${overview.name ?? "Unknown name"} (ΑΦΜ ${overview.afm}), ${
       period.year === null ? "last 12 months" : period.year
@@ -475,15 +484,17 @@ export function summarizeOverview(overview: CompanyOverview): string {
     }
   }
 
+  lines.push(...describeDebts(debts));
+
   if (
-    [register, contracts, payments].some(
+    [register, contracts, payments, debts].some(
       (section) => section.status === "error",
     )
   ) {
     lines.push(RETRY);
   }
   lines.push(
-    "Sources: GEMI business register (ODC-BY 1.0), KIMDIS and Diavgeia open data.",
+    "Sources: GEMI business register (ODC-BY 1.0), KIMDIS and Diavgeia open data, ΑΑΔΕ's published list of debtors.",
   );
   return lines.join("\n");
 }

@@ -34,8 +34,8 @@ export interface Freshness {
    */
   stale: number;
   /**
-   * A list of codes or bodies: kept for weeks, and its age says nothing of
-   * how current a lookup is, so it is left out of "data as of".
+   * A list of codes, bodies or debtors: its age says nothing of how current
+   * a lookup is, so it is left out of "data as of".
    */
   codeList?: true;
 }
@@ -384,6 +384,14 @@ export function cachePolicy(
     return pathname.includes("/metadata/")
       ? CODE_LIST
       : { fresh: DAY, stale: 7 * DAY };
+  }
+  if (hostname === "www.aade.gr") {
+    // The page linking to the current list of debtors is checked hourly, so
+    // a maintenance page kept by mistake does not last. The list itself has
+    // a new address each time it is published.
+    return pathname.startsWith("/dl_assets/")
+      ? { fresh: 7 * DAY, stale: 30 * DAY, codeList: true }
+      : { fresh: HOUR, stale: 7 * DAY, codeList: true };
   }
   return null;
 }

@@ -1,7 +1,8 @@
 # mitroo
 
 An open-source MCP server for Greek company data from public registers: the
-GEMI business register, KIMDIS public contracts and Diavgeia public payments.
+GEMI business register, KIMDIS public contracts, Diavgeia public payments and
+ΑΑΔΕ's published list of companies with large overdue debts.
 Ask your assistant about a company by name or tax ID (ΑΦΜ). Hosts that support
 MCP Apps, such as Claude and ChatGPT, also show an interactive widget.
 
@@ -54,7 +55,7 @@ Use absolute paths, and the full path to `node` if the client cannot find it.
 
 #### `company_overview`
 
-Look up a Greek company by tax ID (ΑΦΜ) or name: its GEMI registration and the financial statements it filed (for turnover and profit, read one with read_document), the public contracts it signed (KIMDIS) and the public payments it received (Diavgeia). Covers the last 12 months unless a year is given.
+Look up a Greek company by tax ID (ΑΦΜ) or name: its GEMI registration and the financial statements it filed (for turnover and profit, read one with read_document), the public contracts it signed (KIMDIS), the public payments it received (Diavgeia), and whether ΑΑΔΕ lists it with overdue debts over 150.000 € to the State or to e-ΕΦΚΑ (social security). Contracts and payments cover the last 12 months unless a year is given.
 
 - `afm` (string, optional): The company's nine-digit Greek tax ID (ΑΦΜ), if known.
 - `name` (string, optional, at least 3 characters): Part of the company's name, when the tax ID is unknown.
@@ -148,7 +149,7 @@ Read-only.
 
 #### `due_diligence`
 
-A short note on a Greek company's registration, public contracts and public payments.
+A short note on a Greek company's registration, public contracts, public payments and published debts.
 
 - `company` (required): The company's tax ID (ΑΦΜ) or name.
 

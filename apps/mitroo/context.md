@@ -161,6 +161,15 @@ in the chat. Spec: https://modelcontextprotocol.io/extensions/apps/overview.
 - A Diavgeia payment that names no payer is paid by the body that issued
   it; its name and tax ID come from the list of bodies, read only when such
   a payment turns up, so one body is never ranked under a bare id.
+- Published debts (`debts.ts`) say whether ΑΑΔΕ lists the tax ID among legal
+  entities with large overdue debts, matched by tax ID only. The text and
+  the widget always give the date of the figures and name ΑΑΔΕ, never call
+  an unlisted company free of debts, and never call a debt a violation. The
+  section ignores the period, as the list is of one day. A natural person's
+  tax ID is not looked up. The sources context has the terms of reuse.
+- The overview waits 20 seconds for the list, then says ΑΑΔΕ did not answer
+  while the download goes on. Read, the list stays in memory for a day
+  (`debtors` in `sources.ts`), `refresh` or not: it changes about once a year.
 - When a register fails, the model's text says to call again in a minute
   without `refresh` (`RETRY`): failed overviews are not kept, the registers
   that answered come from the cache, and `refresh` would ask them all again,
@@ -186,9 +195,10 @@ The strategy, in order of how much it saves:
 2. **Freshness by age** (`cachePolicy`). A quarter that ended over 30 days ago
    is settled: fresh for a day, then servable for 30 days. Anything recent is
    fresh for an hour and servable for a day. GEMI records: a day and a week.
-   Code lists: 30 days and a year. Old records do change (a 2025 Diavgeia
-   decision revoked, 2024 KIMDIS contracts amended in 2026, checked 4
-   November 2026), so settled data is still checked daily.
+   Code lists: 30 days and a year. ΑΑΔΕ's list of debtors: a week and 30 days,
+   and the page that links to it an hour and a week. Old records do change (a
+   2025 Diavgeia decision revoked, 2024 KIMDIS contracts amended in 2026,
+   checked 4 November 2026), so settled data is still checked daily.
 3. **Stale while revalidate.** Past "fresh" but within "servable", the cached
    answer goes back at once and one background request per key refreshes it
    for next time, without the caller's abort signal.
@@ -197,7 +207,8 @@ The strategy, in order of how much it saves:
 5. **Visible age.** `trackLookup` records when the oldest answer a lookup used
    was fetched; overviews carry it as `asOf` and say it in the text. Code
    lists (`codeList` in `cachePolicy`) are left out: kept for a month, they
-   made an overview fresh from the registers read as weeks old.
+   made an overview fresh from the registers read as weeks old. So is the
+   list of debtors, which states its own date.
 
 Upkeep: rows past "servable" are deleted at startup (at most daily), bodies
 beyond 250 MB are evicted least recently used, and the file is `0600` in a
@@ -209,7 +220,9 @@ emptied. Never log cached URLs or bodies. `cacheHints` separately tell
 
 - A header with the name, other names, tax ID, GEMI number, municipality
   and a map link; status and legal form badges; then four key figures
-  (registered, public contracts, payments received, largest payer). Tabs:
+  (registered, public contracts, payments received, largest payer). Under
+  them, a notice with the amounts when ΑΑΔΕ lists the company as a debtor,
+  and one quiet line when it does not. Tabs:
   Payments, Contracts and Register always; People, History and Branches
   once GEMI answers for the company, and Ownership when it lists a partner,
   a shareholder or a company among the people. Seven tabs can be wider

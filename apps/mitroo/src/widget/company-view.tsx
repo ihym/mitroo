@@ -32,6 +32,7 @@ import {
   type Section,
 } from "@/shared/overview";
 import type { OwnershipGraph } from "@/shared/ownership";
+import { PublishedDebts } from "./company-debts";
 import { ContractsTable, PaymentsTable, SectionContent } from "./company-money";
 import {
   BranchesPanel,
@@ -283,6 +284,8 @@ export function CompanyView({
         />
       </div>
 
+      <PublishedDebts app={app} debts={overview.debts} />
+
       <Tabs
         defaultValue={tab ?? firstTab}
         onValueChange={(value) => {
@@ -390,9 +393,9 @@ export function CompanyView({
         <p className="text-pretty">
           {formatDate(overview.period.from)} to {formatDate(overview.period.to)}
           . Sources: GEMI business register (ODC-BY 1.0), KIMDIS and Diavgeia
-          open data. Payment amounts count only this company's share of each
-          decision; revoked decisions and cancelled contracts are listed but not
-          counted.
+          open data, ΑΑΔΕ's published list of debtors. Payment amounts count
+          only this company's share of each decision; revoked decisions and
+          cancelled contracts are listed but not counted.
         </p>
       </footer>
     </div>
