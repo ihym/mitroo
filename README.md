@@ -182,8 +182,9 @@ a week and are deleted the next time mitroo cleans up at startup.
 ## Development
 
 `pnpm verify` runs every check CI does: the repository's rules, lint, format,
-typecheck, tests and the build. [AGENTS.md](AGENTS.md) has the few rules the
-checks cannot hold you to.
+typecheck, tests and the build. [AGENTS.md](AGENTS.md) and
+[CODING_STANDARDS.md](CODING_STANDARDS.md) have the few rules the checks cannot
+hold you to.
 `pnpm --filter mitroo preview` opens a local test host,
 `pnpm --filter mitroo storybook` shows every widget view and state,
 `pnpm --filter mitroo fake-gemi` stands in for GEMI while you have no key,

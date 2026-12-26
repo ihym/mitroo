@@ -1,10 +1,8 @@
-# mitroo
+People (directors, shareholders, sole traders) are personal data even when a
+register publishes them: never log them, follow one across companies or public
+bodies, or offer them as a bulk export.
 
-Work is done when `pnpm verify` passes. What it cannot check:
+Before changing what a tool or the widget says or shows, read
+[CODING_STANDARDS.md](CODING_STANDARDS.md).
 
-- People (directors, shareholders, sole traders) are personal data even when a
-  register publishes them. Never log them, follow one person across companies
-  or public bodies, or offer them as a bulk export.
-- Never copy data, text or design from a commercial competitor.
-- Tool output: before writing or changing what an MCP tool returns, read
-  [CODING_STANDARDS.md](CODING_STANDARDS.md).
+Finish with `pnpm verify`.

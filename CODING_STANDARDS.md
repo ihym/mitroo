@@ -1,9 +1,5 @@
 # Coding standards
 
-## Tool output
-
-The model sees only a tool's text; `structuredContent` reaches only the widget.
-In that text:
-
-- A figure from a partial read says so.
-- "None" is only for a register that answered; one that failed says so.
+- A register that failed, or was read only in part, says so in the tool's text
+  and in the widget. Empty means the register answered "none".
+- Never copy data, text or design from a commercial competitor.
