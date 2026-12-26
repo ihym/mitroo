@@ -157,12 +157,11 @@ A short note on a Greek company's registration, public contracts, public payment
 
 ## Cache
 
-mitroo keeps the registers' answers in a local SQLite file, so repeat lookups
-are instant and the registers see fewer requests. Answers about recent weeks
-are checked hourly and older periods daily; every reply says how current its
-data is, and asking for the latest (`refresh`) skips the cache. Nothing leaves
-your machine, the file is readable only by you, and GEMI records are deleted
-within a week of last use.
+mitroo saves the registers' answers in a file on your computer, so asking again
+is faster. A saved answer can be out of date, so every reply says when its data
+was fetched. Ask for the latest data to skip the saved copy. Only your user
+account can read the file. Company records, which can name people, expire after
+a week and are deleted the next time mitroo cleans up at startup.
 
 - It lives in `~/Library/Caches/mitroo` on macOS, `~/.cache/mitroo` on Linux
   and `%LOCALAPPDATA%\mitroo\Cache` on Windows; `MITROO_CACHE_DIR` moves it.
