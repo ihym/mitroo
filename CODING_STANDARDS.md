@@ -1,8 +1,9 @@
 # Coding standards
 
-## Tool results
+## Tool output
 
-- Put everything the model needs in the tool's text; `structuredContent` is for
-  the widget.
+The model sees only a tool's text; `structuredContent` reaches only the widget.
+In that text:
+
 - A figure from a partial read says so.
-- A register that failed reads as failed, never as "none".
+- "None" is only for a register that answered; one that failed says so.
