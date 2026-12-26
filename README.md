@@ -181,10 +181,9 @@ within a week of last use.
 
 ## Development
 
-`pnpm verify` runs lint, format, typecheck, tests and the build. Read
-[AGENTS.md](AGENTS.md) for the rules, [apps/mitroo/context.md](apps/mitroo/context.md)
-for the server and widget, and
-[packages/sources/context.md](packages/sources/context.md) for the registers.
+`pnpm verify` runs every check CI does: the repository's rules, lint, format,
+typecheck, tests and the build. [AGENTS.md](AGENTS.md) has the few rules the
+checks cannot hold you to.
 `pnpm --filter mitroo preview` opens a local test host,
 `pnpm --filter mitroo storybook` shows every widget view and state,
 `pnpm --filter mitroo fake-gemi` stands in for GEMI while you have no key,

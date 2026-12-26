@@ -1,7 +1,9 @@
 // Client for the GEMI OpenData API, the Greek business register. Schemas
 // follow the API's published Swagger 2.0 spec at
 // https://opendata-api.businessportal.gr/api-docs, corrected where real
-// answers differ; see ../context.md.
+// answers differ. A key may make 8 requests a minute; its public site is
+// behind a reCAPTCHA and is not to be crawled instead. The spec's test key
+// (api-docs-key) is refused; support@uhc.gr raises a key's limit.
 
 import { z } from "zod";
 import { readJson, send, type TransportOptions } from "./http";
@@ -179,7 +181,11 @@ export const GEMI_STATEMENT_SUBJECTS: ReadonlySet<string> = new Set([
 export interface GemiCompanySearch {
   arGemi?: number;
   afm?: string;
-  /** Matches part of the name or the distinctive title. */
+  /**
+   * Matches part of the name or the distinctive title, loosely: ΣΚΡΟΥΤΖ also
+   * finds Σ.ΚΡΟΜΜΥΔΑΣ. Results come in GEMI number order, branches among
+   * them, so rank them yourself.
+   */
   name?: string;
   legalTypes?: readonly number[];
   gemiOffices?: readonly number[];

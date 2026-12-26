@@ -1,7 +1,7 @@
 // A local cache of register responses in SQLite, on by default: repeat
 // lookups are fast, the registers (and the user's GEMI quota) see fewer
 // requests, and a recent answer survives an outage. It sits under the source
-// clients as a `fetch`, so every tool benefits. Strategy: ../../context.md.
+// clients as a `fetch`, so every tool benefits.
 //
 // Node's built-in node:sqlite means nothing compiles at install. It loads
 // only when the cache opens, so `mitroo --help` never touches it.

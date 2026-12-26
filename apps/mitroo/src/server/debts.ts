@@ -5,6 +5,7 @@
 import type { DebtsSection } from "../shared/overview";
 import { describeError } from "./errors";
 import type { Sources } from "./sources";
+import { euros } from "./text";
 
 /**
  * How long an overview waits for the list, 7 MB that took 2 seconds (checked
@@ -104,13 +105,4 @@ function parts(amounts: [label: string, amount: number | null][]): string {
     .filter(([, amount]) => amount !== null)
     .map(([label, amount]) => `${label} ${euros(amount ?? 0)}`)
     .join(", ");
-}
-
-const euroFormat = new Intl.NumberFormat("el-GR", {
-  style: "currency",
-  currency: "EUR",
-});
-
-function euros(amount: number): string {
-  return euroFormat.format(amount);
 }

@@ -1,4 +1,4 @@
-import { mkdtemp, rm, stat } from "node:fs/promises";
+import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -210,6 +210,37 @@ describe("createResponseCache", () => {
       }
     },
   );
+});
+
+it("bumps the schema version whenever the tables change", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "mitroo-schema-"));
+  try {
+    createResponseCache({ dir }).close();
+    const { DatabaseSync } = await import("node:sqlite");
+    const [file] = (await readdir(dir)).filter((name) =>
+      /db$|sqlite/.test(name),
+    );
+    const db = new DatabaseSync(join(dir, file!));
+    const version = db.prepare("PRAGMA user_version").get();
+    const tables = db
+      .prepare("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL")
+      .all()
+      .map((row) => String(row.sql).replace(/\s+/g, " "));
+    db.close();
+    // Changed the tables? Bump SCHEMA_VERSION too, or older files break.
+    expect({ ...version, tables }).toMatchInlineSnapshot(`
+      {
+        "tables": [
+          "CREATE TABLE responses ( key TEXT PRIMARY KEY, status INTEGER NOT NULL, body TEXT NOT NULL, content_type TEXT, size INTEGER NOT NULL, stored_at INTEGER NOT NULL, fresh_until INTEGER NOT NULL, stale_until INTEGER NOT NULL, used_at INTEGER NOT NULL )",
+          "CREATE INDEX responses_used_at ON responses (used_at)",
+          "CREATE TABLE meta (name TEXT PRIMARY KEY, value INTEGER NOT NULL)",
+        ],
+        "user_version": 2,
+      }
+    `);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 describe("cachePolicy", () => {

@@ -101,3 +101,17 @@ export function readings(text: string): string[] {
     ),
   ];
 }
+
+const euroFormat = new Intl.NumberFormat("el-GR", {
+  style: "currency",
+  currency: "EUR",
+});
+
+/** An amount as every tool writes it: 1.234,50 €. */
+export function euros(amount: number): string {
+  return euroFormat.format(amount);
+}
+
+export function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}

@@ -15,7 +15,7 @@ import {
 } from "../shared/overview";
 import { describeDebts, loadDebts } from "./debts";
 import { describeError } from "./errors";
-import { fold } from "./text";
+import { euros, fold } from "./text";
 import { inQuarters, isoDate, unique, within } from "./periods";
 import { describeRegister, loadRegister } from "./register";
 import type { Sources } from "./sources";
@@ -503,11 +503,6 @@ export function summarizeOverview(overview: CompanyOverview): string {
 export const RETRY =
   "A register failed to answer. Tell the person, and suggest asking again in a minute rather than calling again now: the registers that answered are then reused, with GEMI's late answer if it came, while refresh would ask them all again, GEMI's 8 requests a minute included.";
 
-const euroFormat = new Intl.NumberFormat("el-GR", {
-  style: "currency",
-  currency: "EUR",
-});
-
 const athensFormat = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -516,8 +511,4 @@ const athensFormat = new Intl.DateTimeFormat("en-GB", {
 
 export function athensTime(iso: string): string {
   return athensFormat.format(new Date(iso));
-}
-
-function euros(amount: number): string {
-  return euroFormat.format(amount);
 }

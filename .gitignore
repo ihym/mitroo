@@ -11,6 +11,12 @@ test-results/
 *.pem
 *.key
 .DS_Store
+# Reports written with mitroo name real companies and the people in them.
+/reports/
+# Claude Code's per-machine files.
+.claude/worktrees/
+.claude/launch.json
+.claude/settings.local.json
 # Packing: the README and licence are copied in for npm, and tarballs land
 # in .pack.
 apps/mitroo/README.md
