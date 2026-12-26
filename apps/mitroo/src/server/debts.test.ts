@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { describeDebts, loadDebts } from "./debts";
 import { fakeAade, FAKE_DEBTOR_AFM } from "./fake-aade";
 import { createSources } from "./sources";

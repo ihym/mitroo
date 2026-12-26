@@ -4,7 +4,7 @@ import {
   RESOURCE_MIME_TYPE,
 } from "@modelcontextprotocol/ext-apps/server";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { Branch, CompanyOverview } from "../shared/overview";
 import { fakeAade } from "./fake-aade";
 import { FAKE_GEMI_AFM, fakeGemi } from "./fake-gemi";

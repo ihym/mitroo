@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { renderReference, withReference } from "./docs";
 
 it("keeps the README's tool reference in step with the server", async () => {

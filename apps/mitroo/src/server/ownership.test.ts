@@ -5,7 +5,7 @@ import {
 } from "@modelcontextprotocol/ext-apps/server";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import type { FetchLike } from "@mitroo/sources/http";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { OwnedCompany, OwnershipGraph } from "../shared/ownership";
 import {
   describeOwnership,

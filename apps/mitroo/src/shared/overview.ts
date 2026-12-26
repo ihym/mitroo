@@ -24,7 +24,8 @@ export interface OverviewPeriod {
 }
 
 export type Section<T> =
-  ({ status: "ok" } & T) | { status: "error"; message: string };
+  | ({ status: "ok" } & T)
+  | { status: "error"; message: string };
 
 export type RegisterSection =
   | { status: "found"; company: RegisterCompany }

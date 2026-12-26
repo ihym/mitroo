@@ -6,7 +6,19 @@ allowBuilds:
   esbuild: true
   lightningcss: true
 
-# The newest glob this Storybook plugin allows has a known vulnerability. Drop
-# this once Storybook takes a later plugin, which no longer uses glob.
+# Vite+ and the Vite it brings. `vp migrate` moves both to a new release.
+catalog:
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  vite-plus: 1.11.1
+
 overrides:
+  # The newest glob this Storybook plugin allows has a known vulnerability.
+  # Drop this once Storybook takes a later plugin, which no longer uses glob.
   "@joshwooding/vite-plugin-react-docgen-typescript>glob": 14.0.9
+  # Storybook and the Vite plugins use the Vite that Vite+ brings.
+  "vite@*": "catalog:"
+
+# Storybook 10 names only Vite+ 0.x; Storybook 11 lifts that.
+peerDependencyRules:
+  allowedVersions:
+    "storybook>vite-plus": "1"

@@ -13,7 +13,9 @@ const MAX_CHARS = 30_000;
 const KEEP_DOCUMENTS = 50;
 
 export type DocumentId =
-  { ada: string } | { adam: string } | { arGemi: number; kak: string };
+  | { ada: string }
+  | { adam: string }
+  | { arGemi: number; kak: string };
 
 interface Extracted {
   pages: string[];

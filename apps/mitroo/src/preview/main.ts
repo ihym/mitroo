@@ -175,7 +175,7 @@ async function show(
     return {};
   };
   bridge.oninitialized = async () => {
-    bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolInput({ arguments: args });
     const result = await mcp.callTool({ name: tool, arguments: args });
     model.textContent = textOf(result.content);
     await bridge.sendToolResult(result);

@@ -295,6 +295,7 @@ export function createResponseCache({
  * so that one warning is dropped rather than shown to every user.
  */
 function loadSqlite(): typeof import("node:sqlite") {
+  // oxlint-disable-next-line typescript/unbound-method -- called on `process` below.
   const emitWarning = process.emitWarning;
   process.emitWarning = ((warning: string | Error, ...rest: unknown[]) => {
     if (String(warning).includes("SQLite is an experimental feature")) return;

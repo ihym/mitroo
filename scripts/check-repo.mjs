@@ -78,22 +78,39 @@ export function unknownHosts(path, text) {
     );
 }
 
+const EXACT =
+  /^(\d+\.\d+\.\d+([-+][\w.-]+)?|workspace:\*|npm:.+@\d+\.\d+\.\d+)$/;
+
+/** The versions `catalog:` stands for, from pnpm-workspace.yaml. */
+function catalog(text) {
+  const block = /^catalog:\n((?:[ \t]+.*\n?|\n)*)/m.exec(text)?.[1] ?? "";
+  return [
+    ...block.matchAll(/^[ \t]+["']?([^"'\s#]+?)["']?:[ \t]+["']?([^"'\s]+)/gm),
+  ].map(([, name, version]) => [name, version]);
+}
+
 /** Dependencies are pinned, so an install never changes under anyone. */
 export function unpinned(path, text) {
+  if (path === "pnpm-workspace.yaml") {
+    return catalog(text)
+      .filter(([, version]) => !EXACT.test(version))
+      .map(
+        ([name, version]) =>
+          `${path}: ${name} is "${version}"; pin an exact version.`,
+      );
+  }
   if (!/(^|\/)package\.json$/.test(path)) return [];
   const manifest = JSON.parse(text);
-  return ["dependencies", "devDependencies", "optionalDependencies"]
-    .flatMap((field) => Object.entries(manifest[field] ?? {}))
-    .filter(
-      ([, version]) =>
-        !/^(\d+\.\d+\.\d+([-+][\w.-]+)?|workspace:\*|npm:.+@\d+\.\d+\.\d+)$/.test(
-          version,
-        ),
-    )
-    .map(
-      ([name, version]) =>
-        `${path}: ${name} is "${version}"; pin an exact version.`,
-    );
+  return (
+    ["dependencies", "devDependencies", "optionalDependencies"]
+      .flatMap((field) => Object.entries(manifest[field] ?? {}))
+      // pnpm-workspace.yaml holds the exact version behind "catalog:".
+      .filter(([, version]) => version !== "catalog:" && !EXACT.test(version))
+      .map(
+        ([name, version]) =>
+          `${path}: ${name} is "${version}"; pin an exact version.`,
+      )
+  );
 }
 
 /** Whether a changed file ends up in what people install. */

@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig } from "vite-plus";
 
 // Builds the server into dist/server/mitroo.js, the package's `mitroo`
 // command. Workspace packages such as @mitroo/sources are bundled in; npm

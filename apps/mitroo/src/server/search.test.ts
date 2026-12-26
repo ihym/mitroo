@@ -1,6 +1,6 @@
 import type { GemiCompany, GemiCompanySearch } from "@mitroo/sources/gemi";
 import { SourceHttpError } from "@mitroo/sources/http";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { describeSearch, findCompanies } from "./search";
 import type { Sources } from "./sources";
 

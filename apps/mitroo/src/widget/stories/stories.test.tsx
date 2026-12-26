@@ -4,7 +4,7 @@
 import { composeStories, setProjectAnnotations } from "@storybook/react-vite";
 import type { ComponentType } from "react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import preview from "../../../.storybook/preview";
 
 setProjectAnnotations(preview);

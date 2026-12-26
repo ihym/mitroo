@@ -39,6 +39,12 @@ test("wants exact versions", () => {
   assert.equal(unpinned("package.json", manifest("latest")).length, 1);
   assert.deepEqual(unpinned("package.json", manifest("1.0.0")), []);
   assert.deepEqual(unpinned("package.json", manifest("workspace:*")), []);
+  assert.deepEqual(unpinned("package.json", manifest("catalog:")), []);
+  const workspace = (version) =>
+    `overrides:\n  vite@*: "catalog:"\ncatalog:\n  # note\n  b: 1.0.0\n  a: ${version}\n`;
+  const file = "pnpm-workspace.yaml";
+  assert.equal(unpinned(file, workspace("^1.0.0")).length, 1);
+  assert.deepEqual(unpinned(file, workspace("npm:@x/b@1.0.0")), []);
 });
 
 test("wants a changeset with code that ships, and only then", () => {

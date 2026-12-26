@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import company from "./fixtures/gemi-company.json";
 import { createGemiClient, gemiSearchParams } from "./gemi";
 

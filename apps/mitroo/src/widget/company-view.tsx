@@ -428,7 +428,7 @@ function PeriodSelect({
   pending: boolean;
   onChange: (value: string | null) => void;
 }) {
-  const current = new Date().getFullYear();
+  const [current] = useState(() => new Date().getFullYear());
   const items = [
     { value: RECENT, label: "Last 12 months" },
     ...Array.from({ length: 6 }, (_, index) => {

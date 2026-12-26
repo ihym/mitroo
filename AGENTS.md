@@ -12,4 +12,3 @@ to do. These rules are the ones no check can catch:
 - A tool's text is all the model sees; `structuredContent` reaches only the
   widget. A figure from a partial read says so, and a register that failed
   never reads as "none".
-- Push rewritten history only with `--force-with-lease`.

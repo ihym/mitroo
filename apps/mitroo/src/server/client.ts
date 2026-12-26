@@ -29,7 +29,8 @@ function clientCapabilities(
   const envelope = ctx.mcpReq.envelope as Record<string, unknown> | undefined;
   return (
     (envelope?.[CLIENT_CAPABILITIES_META_KEY] as
-      ClientCapabilities | undefined) ?? server.server.getClientCapabilities()
+      | ClientCapabilities
+      | undefined) ?? server.server.getClientCapabilities()
   );
 }
 

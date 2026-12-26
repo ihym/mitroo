@@ -10,7 +10,7 @@ import {
   EXTENSION_ID,
   RESOURCE_MIME_TYPE,
 } from "@modelcontextprotocol/ext-apps/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { CompanyOverview } from "../shared/overview";
 import { WIDGET_URI } from "../shared/widget";
 import { fakeAade } from "./fake-aade";

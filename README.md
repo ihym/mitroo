@@ -8,7 +8,8 @@ MCP Apps, such as Claude and ChatGPT, also show an interactive widget.
 
 ## Getting started
 
-mitroo runs on your own machine. It needs Node.js 22.13 or later and pnpm.
+mitroo runs on your own machine. To run it from source you need pnpm and
+Node.js 22.18, 24.11 or 26, or a later release of one of these.
 
 ```bash
 git clone https://github.com/ihym/mitroo.git && cd mitroo

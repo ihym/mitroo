@@ -3,7 +3,7 @@
 
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { WIDGET_URI } from "../shared/widget";
 import { createMitrooServer } from "./server";
 import { createSources } from "./sources";

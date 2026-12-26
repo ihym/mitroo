@@ -4,7 +4,7 @@ import {
   RESOURCE_MIME_TYPE,
 } from "@modelcontextprotocol/ext-apps/server";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { TenderSearch } from "../shared/tenders";
 import { createMitrooServer } from "./server";
 import { createSources } from "./sources";

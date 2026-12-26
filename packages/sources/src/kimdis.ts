@@ -125,7 +125,11 @@ export type KimdisNoticePage = z.infer<typeof noticePageSchema>;
 export type KimdisAct = z.infer<typeof kimdisActSchema>;
 export type KimdisChain = z.infer<typeof chainSchema>;
 export type KimdisActKind =
-  "request" | "notice" | "auction" | "contract" | "payment";
+  | "request"
+  | "notice"
+  | "auction"
+  | "contract"
+  | "payment";
 
 /** A subset of the API's ContractSearchCriteria. Dates are YYYY-MM-DD. */
 export interface KimdisContractSearch {

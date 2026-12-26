@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import contracts from "./fixtures/kimdis-contracts.json";
 import {
   createKimdisClient,

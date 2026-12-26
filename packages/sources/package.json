@@ -12,8 +12,7 @@
     "./http": "./src/http.ts"
   },
   "scripts": {
-    "test": "vitest run",
-    "typecheck": "tsc6 -p tsconfig.json --noEmit"
+    "test": "vp test run"
   },
   "dependencies": {
     "zod": "4.6.7"
@@ -21,6 +20,6 @@
   "devDependencies": {
     "@types/node": "25.9.1",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "vitest": "4.1.12"
+    "vite-plus": "catalog:"
   }
 }
