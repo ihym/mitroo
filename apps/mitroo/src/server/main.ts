@@ -60,6 +60,7 @@ const env = z
 const dir = cacheDir();
 const args = process.argv.slice(2);
 
+/* eslint-disable no-console -- these commands print and exit; no MCP client listens. */
 if (args.includes("--help") || args.includes("-h")) {
   console.log(USAGE);
 } else if (args.includes("--version") || args.includes("-v")) {
@@ -81,6 +82,8 @@ function runCacheCommand(action: string | undefined) {
     process.exitCode = 1;
   }
 }
+
+/* eslint-enable no-console */
 
 function start() {
   const responses = dir ? createResponseCache({ dir }) : null;

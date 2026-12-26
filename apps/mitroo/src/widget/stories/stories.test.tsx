@@ -20,3 +20,11 @@ describe.each(Object.entries(files))("%s", (_file, stories) => {
     expect(renderToString(<Story />)).toContain("<main");
   });
 });
+
+it("has stories for every view", () => {
+  const views = Object.keys(import.meta.glob("../*-view.tsx")).map((path) =>
+    path.replace(/^\.\.\/(.+)-view\.tsx$/, "./$1.stories.tsx"),
+  );
+  expect(views.length).toBeGreaterThan(0);
+  expect(Object.keys(files)).toEqual(expect.arrayContaining(views));
+});

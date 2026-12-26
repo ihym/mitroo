@@ -6,7 +6,7 @@ import { diavgeiaDocumentUrl } from "@mitroo/sources/diavgeia";
 import { kimdisAttachmentUrl } from "@mitroo/sources/kimdis";
 import { diavgeiaDecisionUrl } from "../shared/overview";
 import type { Sources } from "./sources";
-import { fold } from "./text";
+import { fold, plural } from "./text";
 
 /** About 8,000 words: enough to work with, small enough for any context. */
 const MAX_CHARS = 30_000;
@@ -213,8 +213,4 @@ export function separateAmounts(page: string): string {
     /(\d,\d{2})(?=-?\d{1,3}(?:\.\d{3})*,\d{2}(?!\d)|\p{L})/gu,
     "$1 ",
   );
-}
-
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }

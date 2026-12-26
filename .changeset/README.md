@@ -1,5 +1,12 @@
 # Changesets
 
 Each file here is a pending release note, added with `pnpm changeset`.
-[apps/mitroo/context.md](../apps/mitroo/context.md#releasing) explains the
-release flow.
+
+On every push to main, `.github/workflows/release.yml` gathers them into a
+"chore: version packages" pull request. Merge it with rebase or squash. While
+`apps/mitroo` is `private`, that only bumps the version and the changelog.
+
+To start publishing to npm: remove `private`, publish the first version by
+hand, then add the trusted publisher on npmjs.com (repository `ihym/mitroo`,
+workflow `release.yml`, environment `npm`). Its first publish must follow
+within two days or npm drops it.

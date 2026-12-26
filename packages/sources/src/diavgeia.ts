@@ -1,5 +1,6 @@
 // Client for the Diavgeia OpenData API, where public bodies publish their
-// decisions and payments. No key is needed. See ../context.md for its quirks.
+// decisions and payments. No key is needed. It answers wrong queries with
+// fewer results rather than an error, so the checks below throw instead.
 
 import { z } from "zod";
 import { readJson, send, type TransportOptions } from "./http";

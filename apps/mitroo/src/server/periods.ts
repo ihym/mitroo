@@ -1,5 +1,5 @@
 // Periods as the registers are asked about them: whole calendar quarters,
-// trimmed to the period afterwards. See "Caching" in ../../context.md.
+// trimmed to the period afterwards, so the cache can answer them again.
 
 import type { OverviewPeriod } from "../shared/overview";
 

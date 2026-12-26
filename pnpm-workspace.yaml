@@ -5,3 +5,8 @@ packages:
 allowBuilds:
   esbuild: true
   lightningcss: true
+
+# The newest glob this Storybook plugin allows has a known vulnerability. Drop
+# this once Storybook takes a later plugin, which no longer uses glob.
+overrides:
+  "@joshwooding/vite-plugin-react-docgen-typescript>glob": 14.0.9

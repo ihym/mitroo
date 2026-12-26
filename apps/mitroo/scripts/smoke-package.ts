@@ -4,8 +4,8 @@
 // dependencies. Usage: tsx scripts/smoke-package.ts <folder with the .tgz>
 
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { existsSync, readFileSync } from "node:fs";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
@@ -56,6 +56,33 @@ try {
       existsSync(join(installed, "LICENSE")) &&
       !existsSync(join(installed, "src")),
     "the package holds the README, the licence and the build, not the sources",
+  );
+
+  // Everything the bundle does not import is a devDependency, or whoever
+  // installs mitroo downloads it for nothing.
+  const bundle = await readFile(
+    join(installed, "dist", "server", "mitroo.js"),
+    "utf8",
+  );
+  const manifest = (name: string) =>
+    JSON.parse(
+      readFileSync(join(folder, "node_modules", name, "package.json"), "utf8"),
+    ) as { peerDependencies?: Record<string, string> };
+  const dependencies = Object.keys(packageJson.dependencies);
+  const imported = dependencies.filter((name) =>
+    new RegExp(`["']${name}(/[^"']*)?["']`).test(bundle),
+  );
+  const peers = new Set(
+    imported.flatMap((name) =>
+      Object.keys(manifest(name).peerDependencies ?? {}),
+    ),
+  );
+  const unused = dependencies.filter(
+    (name) => !imported.includes(name) && !peers.has(name),
+  );
+  check(
+    !unused.length,
+    `every dependency is needed at run time${unused.length ? `, not ${unused.join(", ")}` : ""}`,
   );
 
   const env = {

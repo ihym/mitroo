@@ -5,6 +5,7 @@
 import type { KimdisAct, KimdisChain } from "@mitroo/sources/kimdis";
 import { describeError } from "./errors";
 import type { Sources } from "./sources";
+import { euros } from "./text";
 
 /** A procurement rarely has more; the rest are named but not looked up. */
 const MAX_ACTS = 20;
@@ -98,13 +99,4 @@ function describeStep({ label, referenceNumber, act }: Step): string {
   return `- ${act.submissionDate?.slice(0, 10) ?? "undated"} ${label} ${referenceNumber}: ${act.title?.trim() ?? "untitled"}${
     facts.length ? ` (${facts.join(", ")})` : ""
   }`;
-}
-
-const euroFormat = new Intl.NumberFormat("el-GR", {
-  style: "currency",
-  currency: "EUR",
-});
-
-function euros(amount: number): string {
-  return euroFormat.format(amount);
 }

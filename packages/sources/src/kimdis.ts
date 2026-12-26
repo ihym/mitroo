@@ -40,6 +40,7 @@ export const kimdisContractSchema = z.object({
   prevReferenceNo: z.string().nullish(),
   totalCostWithoutVAT: z.number().nullish(),
   totalCostWithVAT: z.number().nullish(),
+  /** Several contractors share the one value above; KIMDIS gives no split. */
   contractingDataDetails: z
     .object({ contractingMembersDataList: z.array(contractorSchema).nullish() })
     .nullish(),
@@ -130,8 +131,10 @@ export type KimdisActKind =
 export interface KimdisContractSearch {
   /** The contractor's tax ID. */
   vatNumber?: string;
+  /** At most 30 characters. */
   contractorName?: string;
   title?: string;
+  /** KIMDIS's own keys, which Diavgeia's ids do not map to. */
   organizations?: readonly string[];
   cpvItems?: readonly string[];
   dateFrom?: string;

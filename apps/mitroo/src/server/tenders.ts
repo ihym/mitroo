@@ -4,9 +4,9 @@
 import type { KimdisNotice } from "@mitroo/sources/kimdis";
 import type { TenderItem, TenderSearch } from "../shared/tenders";
 import type { Sources } from "./sources";
-import { fold } from "./text";
+import { euros, fold } from "./text";
 
-/** KIMDIS silently cuts longer deadline ranges; see the sources context. */
+/** KIMDIS silently cuts longer deadline ranges. */
 export const MAX_CLOSING_DAYS = 90;
 /** Up to 200 notices read per search. */
 const MAX_PAGES = 4;
@@ -270,15 +270,7 @@ const dateTime = new Intl.DateTimeFormat("en-GB", {
   timeStyle: "short",
   timeZone: "Europe/Athens",
 });
-const euroFormat = new Intl.NumberFormat("el-GR", {
-  style: "currency",
-  currency: "EUR",
-});
 
 function athensDateTime(iso: string): string {
   return dateTime.format(new Date(iso));
-}
-
-function euros(amount: number): string {
-  return euroFormat.format(amount);
 }

@@ -1,6 +1,10 @@
 // Client for the list ΑΑΔΕ publishes of legal entities with large overdue
 // debts to the State and to e-ΕΦΚΑ. It is a web page, not an API, so parsing
-// is strict: see ../context.md for why, and for the terms of reuse.
+// throws on anything unexpected: a skipped row would read as "not listed", a
+// moved column as a debt to the wrong creditor. ΑΑΔΕ allows reuse when it is
+// named as the source and the figures are unaltered, so never round them,
+// and forbids selling the list. Its lists of violators are not read: most give
+// no tax ID, and a match by name could accuse the wrong company.
 
 import { readText, send, type TransportOptions } from "./http";
 

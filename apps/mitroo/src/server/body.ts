@@ -10,7 +10,7 @@ import type { BodyOverview, BodyPayments, PublicBody } from "../shared/body";
 import { PAYMENT_TYPE_ID, type OverviewPeriod } from "../shared/overview";
 import { inQuarters, isoDate, unique, within } from "./periods";
 import type { Sources } from "./sources";
-import { fold } from "./text";
+import { euros, fold, plural } from "./text";
 
 /** Up to 1,000 payments read per quarter; large bodies make more. */
 const MAX_PAGES_PER_QUARTER = 10;
@@ -282,17 +282,4 @@ export function describeBody(overview: BodyOverview): string {
   }
   lines.push("Source: Diavgeia open data.");
   return lines.join("\n");
-}
-
-const euroFormat = new Intl.NumberFormat("el-GR", {
-  style: "currency",
-  currency: "EUR",
-});
-
-function euros(amount: number): string {
-  return euroFormat.format(amount);
-}
-
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }

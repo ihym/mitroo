@@ -3,6 +3,7 @@
 import type { CompanyComparison, ComparedCompany } from "../shared/compare";
 import { PAYMENT_TYPE_ID, type CompanyOverview } from "../shared/overview";
 import { athensTime, RETRY } from "./overview";
+import { euros } from "./text";
 
 /** Enough to read across in a chat-sized table. */
 export const MAX_COMPARED = 4;
@@ -120,13 +121,4 @@ export function describeComparison(comparison: CompanyComparison): string {
     "Contracts count each once: amendments are left out, since KIMDIS restates a contract's value in each, and contracts signed with other contractors count but add no value. Payments count only each company's share of finalised payments (Β.2.2); revoked decisions and cancelled contracts are left out. Sources: GEMI (ODC-BY 1.0), KIMDIS and Diavgeia open data.",
   );
   return lines.join("\n");
-}
-
-const euroFormat = new Intl.NumberFormat("el-GR", {
-  style: "currency",
-  currency: "EUR",
-});
-
-function euros(amount: number): string {
-  return euroFormat.format(amount);
 }

@@ -2,7 +2,7 @@ name: Release
 
 # Changesets on main become a "Version Packages" pull request; merging it
 # publishes the new version to npm with trusted publishing. While a package is
-# private, only the pull request happens. See apps/mitroo/context.md.
+# private, only the pull request happens. See .changeset/README.md.
 
 on:
   push:
