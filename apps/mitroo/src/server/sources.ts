@@ -157,9 +157,19 @@ export function createSources(options: {
       organizations: listOrganizations,
       debtors: listDebtors,
       async fetchDocument(url) {
+        // GEMI wants the key for its files too; no other register may see it.
+        const gemiFile =
+          new URL(url).origin ===
+          new URL(options.gemiBaseUrl ?? GEMI_BASE_URL).origin;
         const response = await send(
           url,
-          { headers: { accept: "application/pdf" } },
+          {
+            headers: {
+              accept: "application/pdf",
+              ...(gemiFile &&
+                options.gemiApiKey && { api_key: options.gemiApiKey }),
+            },
+          },
           transport,
         );
         if (response.status === 404) {

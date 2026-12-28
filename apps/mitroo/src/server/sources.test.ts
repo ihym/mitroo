@@ -1,3 +1,4 @@
+import { GEMI_BASE_URL } from "@mitroo/sources/gemi";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { createSources, GEMI_SHORT_WAIT_MS, paceByQuota } from "./sources";
 
@@ -172,4 +173,18 @@ describe("paceByQuota", () => {
 
     expect(sleep).not.toHaveBeenCalled();
   });
+});
+
+it("sends the GEMI key for GEMI's files and to no other register", async () => {
+  const keys: (string | null)[] = [];
+  const sources = createSources({
+    gemiApiKey: "test-key",
+    fetch: async (_url, init) => {
+      keys.push(new Headers(init?.headers).get("api_key"));
+      return new Response("%PDF");
+    },
+  });
+  await sources.fetchDocument(`${GEMI_BASE_URL}/downloadFile?elementId=1`);
+  await sources.fetchDocument("https://diavgeia.gov.gr/doc/1");
+  expect(keys).toEqual(["test-key", null]);
 });
