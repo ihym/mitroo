@@ -12,14 +12,14 @@ mitroo is unofficial: none of these registers runs or endorses it.
 
 ## What you can ask
 
-- «Τι δημόσιες συμβάσεις υπέγραψε φέτος η εταιρεία με ΑΦΜ …;»
-- «Ποιους πλήρωσε περισσότερο ο Δήμος … πέρυσι;»
-- «Ποιοι διαγωνισμοί για υπηρεσίες καθαρισμού στην Κρήτη λήγουν μέσα στον μήνα;»
-- «Σύγκρινε αυτές τις τρεις εταιρείες: …»
-- «Σε ποιους ανήκει η εταιρεία …;» (needs a [GEMI key](#gemi-key))
-- «Σε ποιες εταιρείες εμφανίζεται ο/η …;» (needs a [GEMI key](#gemi-key))
+- "What public contracts did the company with tax ID … sign this year?"
+- "Who did the Municipality of … pay the most last year?"
+- "Which tenders for cleaning services in Crete close this month?"
+- "Compare these three companies: …"
+- "Who owns …?" (needs a [GEMI key](#gemi-key))
+- "Which companies is … involved in?" (needs a [GEMI key](#gemi-key))
 
-Questions in English work too.
+Questions in Greek work too.
 
 ## Getting started
 
