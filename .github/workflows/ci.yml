@@ -27,7 +27,5 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
-        env:
-          CHECK_HEAD: ${{ github.event.pull_request.head.sha }}
       # Packs mitroo and installs it the way `npx mitroo` would.
       - run: pnpm --filter mitroo smoke

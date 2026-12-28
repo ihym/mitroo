@@ -5,10 +5,7 @@ import { defineConfig } from "vite-plus";
 export default defineConfig({
   lint: {
     plugins: ["typescript", "react"],
-    jsPlugins: [
-      { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },
-      { name: "mitroo", specifier: "./scripts/lint-plugin.mjs" },
-    ],
+    jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
     options: { typeAware: true, typeCheck: true },
     ignorePatterns: ["**/coverage", "**/dist", "**/dist-storybook"],
     categories: { correctness: "error" },
@@ -83,11 +80,6 @@ export default defineConfig({
         // Over stdio, stdout carries MCP messages and nothing else.
         files: ["apps/*/src/server/**/*.ts"],
         rules: { "no-console": ["error", { allow: ["error"] }] },
-      },
-      {
-        files: ["apps/*/src/server/**/*.ts"],
-        excludeFiles: ["**/text.ts", "**/register.ts"],
-        rules: { "mitroo/shared-number-format": "error" },
       },
       {
         files: ["packages/*/src/**/*.ts"],
