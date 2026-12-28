@@ -169,6 +169,9 @@ export function Screen({
           app={app}
           search={view.search}
           onAgain={() => void openPerson(view.search.query, view.back)}
+          onName={(name) =>
+            void openPerson(name, { label: view.search.query, view })
+          }
           onOpen={(afm) =>
             void openCompany(afm, { label: view.search.query, view })
           }

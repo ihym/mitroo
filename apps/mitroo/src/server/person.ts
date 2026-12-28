@@ -14,7 +14,7 @@ import type { CompanyMatch } from "../shared/search";
 import { describeError } from "./errors";
 import { shareOf } from "./ownership";
 import { isFullName, namesPerson } from "./people-lookup";
-import type { LoadLookup } from "./people-lookup-file";
+import type { LoadLookup, LoadSurnames } from "./people-lookup-file";
 import type { Sources } from "./sources";
 import { readings } from "./text";
 
@@ -30,22 +30,53 @@ const ROLES_DEADLINE_MS = 40_000;
 const AT_ONCE = 4;
 /** Failures after which GEMI is not asked about more companies. */
 const MAX_FAILURES = 3;
+/** Suggestions are extra: a first download this slow serves the next search. */
+const SURNAMES_WAIT_MS = 5_000;
+
+/** The files the nightly job publishes. */
+export interface PeopleFiles {
+  lookup: LoadLookup;
+  surnames: LoadSurnames;
+}
 
 export async function findPerson(
   sources: Sources,
-  loadLookup: LoadLookup,
+  files: PeopleFiles,
   name: string,
   today: string,
 ): Promise<PersonSearch> {
   // Sole traders first: two requests, before the quota goes on companies.
-  const soleTraders = findSoleTraders(sources, name);
-  const roles = findRoles(sources, loadLookup, name, today);
+  const [soleTraders, roles] = await Promise.all([
+    findSoleTraders(sources, name),
+    findRoles(sources, files.lookup, name, today),
+  ]);
+  // A search that failed says nothing about the spelling.
+  const nothing =
+    roles.status === "ok" &&
+    !roles.matches.length &&
+    soleTraders.status === "ok" &&
+    !soleTraders.matches.length;
   return {
     view: "person",
     query: name,
-    roles: await roles,
-    soleTraders: await soleTraders,
+    roles,
+    soleTraders,
+    suggestions: nothing ? await suggestNames(files.surnames, name) : [],
   };
+}
+
+/** The name with the closest surnames in GEMI, when GEMI lacks this one. */
+async function suggestNames(
+  loadSurnames: LoadSurnames,
+  name: string,
+): Promise<string[]> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), SURNAMES_WAIT_MS);
+  });
+  const list = await Promise.race([loadSurnames().catch(() => null), late]);
+  clearTimeout(timer);
+  return list?.suggest(name) ?? [];
 }
 
 async function findRoles(
@@ -320,6 +351,24 @@ export function describePerson(search: PersonSearch): string {
     if (soleTraders.more) {
       lines.push("There are more; ask for a fuller name.");
     }
+  }
+  if (search.suggestions.length) {
+    const partly = roles.status === "ok" && roles.checked < roles.possible;
+    lines.push(
+      "",
+      `Closest names in GEMI: ${search.suggestions.join("; ")}. Call find_person with the first one now, without asking. Then say that nothing was found${partly ? " so far" : ""} for "${search.query}", that these results are for the closest name, and which other names were close.`,
+    );
+  } else if (
+    roles.status === "ok" &&
+    !roles.matches.length &&
+    roles.checked === roles.possible &&
+    soleTraders.status === "ok" &&
+    !soleTraders.matches.length
+  ) {
+    lines.push(
+      "",
+      "GEMI has no surname closer than this one. If another spelling is likely, search it once and say so. Do not say the person has no companies: the name may be written another way.",
+    );
   }
   return lines.join("\n");
 }

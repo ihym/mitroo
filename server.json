@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.ihym/mitroo",
   "title": "mitroo",
-  "description": "Greek companies in public registers: GEMI, contracts (KIMDIS), payments (Diavgeia), ΑΑΔΕ debts",
+  "description": "Greek companies in public registers: GEMI, contracts (KIMDIS), payments (Diavgeia), AADE debts",
   "repository": {
     "url": "https://github.com/ihym/mitroo",
     "source": "github",

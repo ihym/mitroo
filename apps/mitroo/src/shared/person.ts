@@ -27,6 +27,11 @@ export interface PersonSearch {
     | { status: "ok"; matches: CompanyMatch[]; more: boolean }
     | { status: "no-key" }
     | { status: "error"; message: string };
+  /**
+   * The name with the closest surnames in GEMI, closest first, when nothing
+   * was found and the surname looks misspelled.
+   */
+  suggestions: string[];
 }
 
 /** One name in one company; the same name elsewhere may be someone else. */

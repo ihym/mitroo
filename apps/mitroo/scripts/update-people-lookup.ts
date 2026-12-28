@@ -2,6 +2,7 @@
 // `pnpm --filter mitroo people:update <folder> [pages]`. The folder keeps the
 // published file, or while the first reading is under way, an encrypted one:
 // until most companies are in, too few names share a code to hide behind.
+// Beside it goes the surname list, which each part adds to.
 // Prints counts only; see src/server/people-register.ts.
 
 import {
@@ -26,6 +27,11 @@ import {
 } from "../src/server/people-lookup";
 import { readPart } from "../src/server/people-register";
 import { createSources } from "../src/server/sources";
+import {
+  encodeSurnames,
+  readSurnames,
+  SURNAMES_ASSET,
+} from "../src/server/surnames";
 
 /** A seventh of the register, about 70 minutes, and a little to spare. */
 const PAGES = 420;
@@ -37,6 +43,7 @@ if (!key) throw new Error("Set GEMI_API_KEY.");
 
 const finished = join(folder, LOOKUP_ASSET);
 const unfinished = join(folder, "unfinished.enc");
+const surnameFile = join(folder, SURNAMES_ASSET);
 
 try {
   mkdirSync(folder, { recursive: true });
@@ -48,7 +55,7 @@ try {
   const last = file && decodeLookup(file);
   const { gemi } = createSources({ gemiApiKey: key });
   let page = 0;
-  const { header, entries } = await readPart({
+  const { header, entries, surnames } = await readPart({
     gemi: gemi!,
     last: last && { header: last.header, entries: last.entries() },
     pages: Number(pages),
@@ -63,9 +70,17 @@ try {
   } else {
     writeFileSync(unfinished, encrypt(bytes));
   }
+  const known = existsSync(surnameFile)
+    ? readSurnames(readFileSync(surnameFile))
+    : [];
+  const surnameBytes = encodeSurnames([...known, ...surnames]);
+  writeFileSync(surnameFile, surnameBytes);
   console.log(
     `${entries.codes.length} entries, ${(bytes.length / 1e6).toFixed(1)} MB; ` +
       (header.completeAsOf ? "ready to publish" : "first reading not finished"),
+  );
+  console.log(
+    `${readSurnames(surnameBytes).length} shared surnames, ${known.length} before`,
   );
 } catch (error) {
   // Never the error itself: it could quote a record, and so a name.

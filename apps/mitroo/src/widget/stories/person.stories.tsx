@@ -29,3 +29,8 @@ export const NotFound: Story = {
   name: "Nobody by that name",
   args: { view: { kind: "person", search: fixtures.personNotFound } },
 };
+
+export const Misspelled: Story = {
+  name: "Misspelled surname",
+  args: { view: { kind: "person", search: fixtures.personMisspelled } },
+};

@@ -19,8 +19,9 @@ import {
   LOOKUP_ASSET,
   namesPerson,
 } from "./people-lookup";
-import { createLookupLoader } from "./people-lookup-file";
+import { createLookupLoader, createSurnamesLoader } from "./people-lookup-file";
 import { type LookupPart, readPart } from "./people-register";
+import { encodeSurnames, SURNAMES_ASSET } from "./surnames";
 
 const HEADER = {
   next: 0,
@@ -182,6 +183,16 @@ describe("reading the register", () => {
     expect(found(await read(more, whole, 1))).toContain(6000);
   });
 
+  it("gives the surnames people share, and no other name", async () => {
+    const first = ["ΓΕΩΡΓΙΟΣ", "ΜΑΡΙΑ", "ΠΕΤΡΟΣ", "ΕΛΕΝΗ", "ΙΩΑΝΝΗΣ"];
+    const { surnames } = await read(
+      first.map((name, n) =>
+        company(n + 1, `ΔΟΚΙΜΑΣΤΙΚΟΣ ${name}`, `ΣΠΑΝΙΟΣ${name} ${name}`),
+      ),
+    );
+    expect(surnames).toEqual(["ΔΟΚΙΜΑΣΤΙΚΟΣ"]);
+  });
+
   it("refuses a register that lost its people or its order", async () => {
     const whole = await read(five);
     await expect(
@@ -245,7 +256,21 @@ describe("getting the published file", () => {
     expect((await load()).candidates(name)).toEqual([2000]);
   });
 
-  it("goes by the name the workflow publishes", () => {
+  it("keeps the surname list the same way, until the cache is cleared", async () => {
+    const fetch = vi.fn(
+      async () =>
+        new Response(new Uint8Array(encodeSurnames(["ΔΟΚΙΜΑΣΤΙΚΟΣ"]))),
+    );
+    await createSurnamesLoader({ dir, fetch })();
+    const again = await createSurnamesLoader({ dir, fetch })();
+    expect(again.suggest("Δοκιμαστκός Γεώργιος")).toHaveLength(1);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    clearCache(dir);
+    await createSurnamesLoader({ dir, fetch })();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("goes by the names the workflow publishes", () => {
     const workflow = readFileSync(
       new URL(
         "../../../../.github/workflows/people-lookup.yml",
@@ -254,6 +279,7 @@ describe("getting the published file", () => {
       "utf8",
     );
     expect(workflow).toContain(`ASSET: ${LOOKUP_ASSET}\n`);
+    expect(workflow).toContain(`SURNAMES: ${SURNAMES_ASSET}\n`);
     rmSync(dir, { recursive: true, force: true });
   });
 });

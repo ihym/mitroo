@@ -52,6 +52,9 @@ a `.env` file at the repository root, as `GEMI_API_KEY=your-key`.
 
 `find_person` depends on a file that `.github/workflows/people-lookup.yml`
 publishes every night as the release `people-lookup`. It holds codes and GEMI
-numbers, never names: keep names out of the workflow's logs and artifacts too,
-since anyone can read them. The workflow needs the secret `GEMI_API_KEY`, and
-one run by hand with "whole" ticked, about 8 hours, before the nights take over.
+numbers, never names. A second file there lists surnames alone, only those that
+at least five people in five companies share, to suggest one for a typo; each
+night adds the ones from its part of the register. Keep every other name out of
+the workflow's logs and artifacts, since anyone can read them. The workflow
+needs the secret `GEMI_API_KEY`, and one run by hand with "whole" ticked, about
+8 hours, before the nights take over.

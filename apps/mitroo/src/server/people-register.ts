@@ -1,7 +1,8 @@
-// Reads GEMI's register into the people lookup, a part at a time. The job in
-// .github/workflows/people-lookup.yml runs it every night; mitroo itself only
-// downloads the result. Names stay in memory: they are never written down or
-// logged, since anyone can read that job's logs and files.
+// Reads GEMI's register into the people lookup and the surname list, a part at
+// a time. The job in .github/workflows/people-lookup.yml runs it every night;
+// mitroo itself only downloads the result. People's names stay in memory: they
+// are never written down or logged, since anyone can read that job's logs and
+// files. Surnames that several people share are the one exception.
 
 import {
   GEMI_SOLE_TRADER,
@@ -13,6 +14,7 @@ import {
   type LookupEntries,
   type LookupHeader,
 } from "./people-lookup";
+import { sharedSurnames } from "./surnames";
 
 /** GEMI allows 8 requests a minute; 6 leave some for whoever has the key. */
 const PAGE_EVERY_MS = 10_000;
@@ -43,7 +45,7 @@ export async function readPart({
   onPage?: (read: number, total: number) => void;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
-}): Promise<LookupPart> {
+}): Promise<LookupPart & { surnames: string[] }> {
   // A sole trader lists no people: the company's name is the person's, and
   // GEMI searches those itself. They are two thirds of the register.
   const legalTypes = (await gemi.listMetadata("legalTypes"))
@@ -129,7 +131,7 @@ export async function readPart({
   if (last && entries.codes.length < last.entries.codes.length * 0.9) {
     throw new Error("The lookup lost over a tenth of its entries.");
   }
-  return { header, entries };
+  return { header, entries, surnames: sharedSurnames(read) };
 }
 
 /**

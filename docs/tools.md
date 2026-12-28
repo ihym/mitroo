@@ -30,7 +30,7 @@ Read-only.
 
 Find the Greek companies whose GEMI record names a person, as director, manager, partner or sole trader, now or in the past. Namesakes cannot be told apart. Needs a GEMI key. Each company is checked in GEMI, 8 a minute, so a common name may take more than one call.
 
-- `name` (string, required, at least 4 characters): The person's surname and first name, both whole and as official records write them, so Γεώργιος rather than Γιώργος; Greek or Latin letters, in any order. The father's name narrows a common name down.
+- `name` (string, required, at least 4 characters): The person's name as a Greek register writes it: surname, then official first name, both whole, in the nominative and in Greek letters. "giorgos dokimastikos" becomes Δοκιμαστικός Γεώργιος. Put Greeklish, nicknames and plain typos right first. Foreign names stay in Latin letters. The father's name narrows a common name down.
 
 Read-only. Shows the mitroo widget in hosts that support MCP Apps.
 

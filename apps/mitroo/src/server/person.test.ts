@@ -4,6 +4,7 @@ import { GEMI_KEY_URL } from "../shared/gemi-key";
 import { decodeLookup, encodeLookup, entriesOf } from "./people-lookup";
 import { describePerson, findPerson } from "./person";
 import type { Sources } from "./sources";
+import { decodeSurnames, encodeSurnames } from "./surnames";
 
 const TODAY = "2026-12-28";
 const NAME = "Γεώργιος Δοκιμαστικός";
@@ -59,9 +60,12 @@ function setUp(
   return {
     getCompany,
     find: (name = NAME, load = async () => lookup) =>
-      findPerson(sources, load, name, TODAY),
+      findPerson(sources, { lookup: load, surnames }, name, TODAY),
   };
 }
+
+const surnames = async () =>
+  decodeSurnames(encodeSurnames(["ΔΟΚΙΜΑΣΤΙΚΟΣ", "ΠΑΡΑΔΕΙΓΜΑΤΙΔΗΣ"]));
 
 function traders(...searchResults: unknown[]) {
   return {
@@ -232,5 +236,43 @@ describe("sole traders", () => {
       }),
     }).find();
     expect(describePerson(more)).toContain("There are more");
+  });
+});
+
+describe("a misspelled surname", () => {
+  const TYPO = "Δοκιμαστκός Γεώργιος";
+
+  it("comes back with the closest name to search next", async () => {
+    const search = await setUp([]).find(TYPO);
+    expect(search.suggestions).toEqual(["ΔΟΚΙΜΑΣΤΙΚΟΣ ΓΕΩΡΓΙΟΣ"]);
+    const text = describePerson(search);
+    expect(text).toContain("ΔΟΚΙΜΑΣΤΙΚΟΣ ΓΕΩΡΓΙΟΣ");
+    expect(text).toContain("Call find_person with the first one now");
+    expect(text).toContain(`nothing was found for "${TYPO}"`);
+  });
+
+  it("says so when only some companies were checked", async () => {
+    const search = await setUp([]).find(TYPO);
+    const roles = { ...search.roles, possible: 8, checked: 3 };
+    const text = describePerson({ ...search, roles } as typeof search);
+    expect(text).toContain(`nothing was found so far for "${TYPO}"`);
+  });
+
+  it("suggests nothing for someone found, or a surname GEMI has", async () => {
+    const rare = [company(1, person("ΔΟΚΙΜΑΣΤΚΟΣ ΓΕΩΡΓΙΟΣ"))];
+    expect((await setUp(rare).find(TYPO)).suggestions).toEqual([]);
+    const known = await setUp([]).find();
+    expect(known.suggestions).toEqual([]);
+    expect(describePerson(known)).toContain("another spelling is likely");
+  });
+
+  it("does not take a failed search for a misspelling", async () => {
+    const failed = await setUp([], {
+      searchCompanies: async () => {
+        throw new Error("GEMI is down");
+      },
+    }).find(TYPO);
+    expect(failed.suggestions).toEqual([]);
+    expect(describePerson(failed)).not.toContain("spelling");
   });
 });

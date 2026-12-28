@@ -1,13 +1,16 @@
-// Gets the published people lookup: downloaded on the first search for a
-// person, kept in the cache folder, and checked for a newer one once a day.
+// Gets the files the nightly job publishes, the people lookup and the surname
+// list: each downloaded when first needed, kept in the cache folder, and
+// checked for a newer one once a day.
 
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { SourceHttpError, type FetchLike } from "@mitroo/sources/http";
 import { decodeLookup, LOOKUP_ASSET, type PeopleLookup } from "./people-lookup";
+import { decodeSurnames, SURNAMES_ASSET, type SurnameList } from "./surnames";
 
-const LOOKUP_URL = `https://github.com/ihym/mitroo/releases/download/people-lookup/${LOOKUP_ASSET}`;
+const RELEASE_URL =
+  "https://github.com/ihym/mitroo/releases/download/people-lookup";
 const FRESH_MS = 24 * 60 * 60_000;
 /** After a failed download, the copy at hand serves this long. */
 const RETRY_MS = 5 * 60_000;
@@ -15,23 +18,38 @@ const RETRY_MS = 5 * 60_000;
 const NEWER_WAIT_MS = 10_000;
 const DOWNLOAD_TIMEOUT_MS = 60_000;
 
-/** The lookup, however old; rejects only when there is no copy at all. */
-export type LoadLookup = () => Promise<PeopleLookup>;
+/** The file, however old; rejects only when there is no copy at all. */
+type Load<T> = () => Promise<T>;
+export type LoadLookup = Load<PeopleLookup>;
+export type LoadSurnames = Load<SurnameList>;
 
-export function createLookupLoader({
-  dir,
-  fetch = (url, init) => globalThis.fetch(url, init),
-  now = Date.now,
-}: {
+export interface LoaderOptions {
   /** Null keeps it in memory only. */
   dir: string | null;
   fetch?: FetchLike;
   now?: () => number;
-}): LoadLookup {
-  const file = dir && join(dir, LOOKUP_ASSET);
-  let held: { lookup: PeopleLookup; since: number } | null = null;
+}
+
+export const createLookupLoader = (options: LoaderOptions): LoadLookup =>
+  createLoader(LOOKUP_ASSET, decodeLookup, options);
+
+export const createSurnamesLoader = (options: LoaderOptions): LoadSurnames =>
+  createLoader(SURNAMES_ASSET, decodeSurnames, options);
+
+function createLoader<T>(
+  asset: string,
+  decode: (bytes: Uint8Array) => T,
+  {
+    dir,
+    fetch = (url, init) => globalThis.fetch(url, init),
+    now = Date.now,
+  }: LoaderOptions,
+): Load<T> {
+  const url = `${RELEASE_URL}/${asset}`;
+  const file = dir && join(dir, asset);
+  let held: { value: T; since: number } | null = null;
   let failedAt = Number.NEGATIVE_INFINITY;
-  let download: Promise<PeopleLookup> | null = null;
+  let download: Promise<T> | null = null;
 
   async function fromDisk() {
     if (!file) return null;
@@ -40,32 +58,32 @@ export function createLookupLoader({
         readFile(file),
         stat(file),
       ]);
-      return { lookup: decodeLookup(bytes), since: mtimeMs };
+      return { value: decode(bytes), since: mtimeMs };
     } catch {
       // Missing, damaged or of another format: download it again.
       return null;
     }
   }
 
-  async function fromNetwork(): Promise<PeopleLookup> {
-    const response = await fetch(LOOKUP_URL, {
+  async function fromNetwork(): Promise<T> {
+    const response = await fetch(url, {
       signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
     });
     if (!response.ok) {
       await response.body?.cancel();
-      throw new SourceHttpError("GitHub", response.status, LOOKUP_URL, "");
+      throw new SourceHttpError("GitHub", response.status, url, "");
     }
     const bytes = new Uint8Array(await response.arrayBuffer());
-    const lookup = decodeLookup(bytes);
-    held = { lookup, since: now() };
+    const value = decode(bytes);
+    held = { value, since: now() };
     if (dir && file) await save(dir, file, bytes).catch(() => {});
-    return lookup;
+    return value;
   }
 
   return async () => {
     held ??= await fromDisk();
-    if (held && now() - held.since < FRESH_MS) return held.lookup;
-    if (held && now() - failedAt < RETRY_MS) return held.lookup;
+    if (held && now() - held.since < FRESH_MS) return held.value;
+    if (held && now() - failedAt < RETRY_MS) return held.value;
 
     // One download at a time, whoever asks; a late one serves the next call.
     download ??= fromNetwork()
@@ -78,12 +96,12 @@ export function createLookupLoader({
       });
     if (!held) return download;
 
-    const { lookup } = held;
+    const { value } = held;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const waited = new Promise<PeopleLookup>((resolve) => {
-      timer = setTimeout(() => resolve(lookup), NEWER_WAIT_MS);
+    const waited = new Promise<T>((resolve) => {
+      timer = setTimeout(() => resolve(value), NEWER_WAIT_MS);
     });
-    return Promise.race([download.catch(() => lookup), waited]).finally(() =>
+    return Promise.race([download.catch(() => value), waited]).finally(() =>
       clearTimeout(timer),
     );
   };

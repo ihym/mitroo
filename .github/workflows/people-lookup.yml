@@ -1,9 +1,10 @@
 name: People lookup
 
-# Keeps the file find_person uses to know which companies to ask GEMI about.
-# It holds codes and GEMI numbers, never names; see
-# apps/mitroo/src/server/people-lookup.ts. Each night reads a seventh of the
-# register and the newest companies. Start it once by hand with "whole" ticked
+# Keeps the two files find_person uses. One says which companies to ask GEMI
+# about, in codes and GEMI numbers, never names (people-lookup.ts). The other
+# lists the surnames several people share, to suggest one for a typo
+# (surnames.ts, both in apps/mitroo/src/server). Each night reads a seventh of
+# the register and the newest companies. Start it once by hand with "whole" ticked
 # to read all of it, in about 8 hours: until then the nights do nothing.
 # Needs the secret GEMI_API_KEY. GitHub pauses the schedule after 60 days
 # without a commit; the Actions tab turns it on again.
@@ -25,6 +26,7 @@ concurrency:
 
 env:
   ASSET: people-lookup-1.bin
+  SURNAMES: surnames-1.gz
 
 jobs:
   night:
@@ -45,6 +47,11 @@ jobs:
         run: |
           if gh release download people-lookup --pattern "$ASSET" --dir people; then
             echo "found=true" >> "$GITHUB_OUTPUT"
+            # Starting the list over loses a week, so only when there is none.
+            assets=$(gh release view people-lookup --json assets --jq '.assets[].name')
+            if grep -qx "$SURNAMES" <<< "$assets"; then
+              gh release download people-lookup --pattern "$SURNAMES" --dir people
+            fi
           else
             echo "::warning::No people lookup yet. Run this workflow with \"whole\" ticked."
           fi
@@ -136,14 +143,16 @@ jobs:
               --title "People lookup" --notes "$NOTES"
           # Replacing deletes the old file first, so do not give up at once.
           for wait in 5 30 120 0; do
-            gh release upload people-lookup "people/$ASSET" --clobber && exit 0
+            gh release upload people-lookup "people/$ASSET" "people/$SURNAMES" --clobber && exit 0
             sleep "$wait"
           done
           exit 1
         env:
           NOTES: >-
             Tells mitroo which companies to ask GEMI about when looking for a
-            person. It holds codes and GEMI numbers, not names, and is updated
-            every night. Contains information from the GEMI business register
+            person, and which surnames to suggest for a misspelled one. The
+            first file holds codes and GEMI numbers, not names; the second only
+            surnames that several people share, without first names or
+            companies. Both are updated every night. Contains information from the GEMI business register
             (https://opendata.businessportal.gr), made available under the
             Open Data Commons Attribution License (ODC-BY 1.0).

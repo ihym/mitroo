@@ -2,7 +2,7 @@
 
 An open-source MCP server for Greek company data from public registers: the
 GEMI business register, KIMDIS public contracts, Diavgeia public payments and
-ΑΑΔΕ's published list of companies with large overdue debts. Ask your assistant
+AADE's published list of companies with large overdue debts. Ask your assistant
 about a company by name or tax ID (ΑΦΜ). Hosts that support MCP Apps, such as
 Claude and ChatGPT, also show an interactive widget, in Greek.
 
@@ -64,7 +64,7 @@ themselves:
 | Without a key                                              | With a key                                   |
 | ---------------------------------------------------------- | -------------------------------------------- |
 | Public contracts, payments and tenders                     | The same                                     |
-| ΑΑΔΕ's published debts                                     | The same                                     |
+| AADE's published debts                                     | The same                                     |
 | Name search finds only companies named in public contracts | Name search covers the whole register        |
 | –                                                          | Registration, people, ownership and branches |
 | –                                                          | Search by a person's name                    |
@@ -97,9 +97,12 @@ companies to check, then asks GEMI about each one.
 
 - **The file holds no names**, only GEMI numbers and codes that several names
   share. It is updated every night, a seventh of the register at a time.
-- **Give the whole surname and first name** as official records write them:
-  Γεώργιος, not Γιώργος. For a common name, the father's name makes the search
-  faster.
+- **Give the whole surname and first name.** For a common name, the father's
+  name makes the search faster.
+- **Type the name roughly.** The assistant puts it right, and when GEMI has
+  nobody by it, searches the closest name and tells you so. That goes by a
+  second file, with only surnames that at least five people in five companies
+  share: no first names, no companies.
 - **The same name may be a different person.** GEMI cannot tell namesakes apart,
   and neither can mitroo.
 - When there are many companies to check, the answer says how many it got to.
@@ -124,7 +127,7 @@ registers, and each sets its own terms. All of them ask you to name the source:
 - GEMI: [ODC-BY 1.0](https://opendata.businessportal.gr/license/).
 - KIMDIS: [CC BY 4.0](https://cerpp.eprocurement.gov.gr/khmdhs-opendata/help).
 - Diavgeia: [CC BY 4.0](https://diavgeia.gov.gr/termsOfUse).
-- ΑΑΔΕ: its [terms of use](https://www.aade.gr/oroi-hrisis-toy-diktyakoy-topoy-tis-aade)
+- AADE: its [terms of use](https://www.aade.gr/oroi-hrisis-toy-diktyakoy-topoy-tis-aade)
   forbid changing or selling what it publishes.
 
 The people GEMI publishes are still protected by the GDPR, so look up those you

@@ -755,6 +755,7 @@ export const personFound: PersonSearch = {
     ],
     more: false,
   },
+  suggestions: [],
 };
 
 /** More companies may name them than GEMI answered about in one search. */
@@ -779,6 +780,13 @@ export const personNotFound: PersonSearch = {
   query: "ΔΟΚΙΜΑΣΤΙΚΗ ΑΓΝΩΣΤΗ",
   roles: { ...personRoles, possible: 1, checked: 1, matches: [] },
   soleTraders: { status: "ok", matches: [], more: false },
+};
+
+/** Nothing found, and the surname is close to two that GEMI has. */
+export const personMisspelled: PersonSearch = {
+  ...personNotFound,
+  query: "ΔΟΚΙΜΑΣΤΚΟΣ ΕΤΑΙΡΟΣ",
+  suggestions: ["ΔΟΚΙΜΑΣΤΙΚΟΣ ΕΤΑΙΡΟΣ", "ΔΟΚΙΜΑΣΤΑΚΟΣ ΕΤΑΙΡΟΣ"],
 };
 
 // Comparisons.

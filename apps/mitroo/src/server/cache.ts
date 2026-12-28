@@ -14,6 +14,7 @@ import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { FetchLike } from "@mitroo/sources/http";
 import { LOOKUP_ASSET } from "./people-lookup";
+import { SURNAMES_ASSET } from "./surnames";
 
 const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
@@ -434,4 +435,5 @@ export function clearCache(dir: string): void {
     rmSync(join(dir, `${CACHE_FILE}${suffix}`), { force: true });
   }
   rmSync(join(dir, LOOKUP_ASSET), { force: true });
+  rmSync(join(dir, SURNAMES_ASSET), { force: true });
 }

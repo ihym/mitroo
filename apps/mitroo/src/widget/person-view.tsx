@@ -25,6 +25,7 @@ export function PersonView({
   search,
   onOpen,
   onAgain,
+  onName,
   back,
 }: {
   app: App;
@@ -32,9 +33,11 @@ export function PersonView({
   onOpen: (afm: string) => void;
   /** Searches the same name again, which checks more companies in GEMI. */
   onAgain: () => void;
+  /** Searches a suggested name. */
+  onName: (name: string) => void;
   back?: { label: string; onBack: () => void };
 }) {
-  const { roles, soleTraders } = search;
+  const { roles, soleTraders, suggestions } = search;
   return (
     <div className="flex flex-col gap-4">
       {back && (
@@ -64,6 +67,9 @@ export function PersonView({
         />
       ) : (
         <>
+          {suggestions.length > 0 && (
+            <Suggestions names={suggestions} onName={onName} />
+          )}
           <Roles roles={roles} onOpen={onOpen} onAgain={onAgain} />
           <SoleTraders
             soleTraders={soleTraders}
@@ -78,6 +84,36 @@ export function PersonView({
           ` Οι εταιρείες προς έλεγχο προκύπτουν από ανάγνωση του μητρώου στις ${formatDate(roles.asOf)}. Οι ιδιότητες και οι ημερομηνίες είναι από το ΓΕΜΗ.`}
       </footer>
     </div>
+  );
+}
+
+function Suggestions({
+  names,
+  onName,
+}: {
+  names: string[];
+  onName: (name: string) => void;
+}) {
+  return (
+    <Alert>
+      <AlertTitle>Μήπως εννοείτε κάποιο από αυτά;</AlertTitle>
+      <AlertDescription className="flex flex-col items-start gap-2">
+        Δεν βρέθηκε κάτι ως τώρα, και το επώνυμο ίσως έχει ορθογραφικό λάθος. Τα
+        παρακάτω επώνυμα μοιάζουν και υπάρχουν στο ΓΕΜΗ.
+        <div className="flex flex-wrap gap-2">
+          {names.map((name) => (
+            <Button
+              key={name}
+              variant="outline"
+              size="sm"
+              onClick={() => onName(name)}
+            >
+              {name}
+            </Button>
+          ))}
+        </div>
+      </AlertDescription>
+    </Alert>
   );
 }
 
