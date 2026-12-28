@@ -1,13 +1,16 @@
 // Pieces every view shares: empty states, paging, and the data-age line.
 
+import type { App } from "@modelcontextprotocol/ext-apps";
 import { RefreshCwIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { GEMI_KEY_URL } from "@/shared/gemi-key";
 import { formatDateTime } from "./format";
 
 export const PAGE = 10;
@@ -25,6 +28,31 @@ export function NothingFound({
         <EmptyTitle>{title}</EmptyTitle>
         <EmptyDescription>{description}</EmptyDescription>
       </EmptyHeader>
+    </Empty>
+  );
+}
+
+/** What a view shows in GEMI's place while mitroo has no key for it. */
+export function GemiKeyMissing({ app, needs }: { app: App; needs: string }) {
+  return (
+    <Empty>
+      <EmptyHeader>
+        <EmptyTitle>GEMI is not connected</EmptyTitle>
+        <EmptyDescription>
+          {needs} a free GEMI API key. Once GEMI approves your application, set
+          the key as GEMI_API_KEY in your client's settings for mitroo and
+          restart the client.
+        </EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => void app.openLink({ url: GEMI_KEY_URL })}
+        >
+          Apply for a key
+        </Button>
+      </EmptyContent>
     </Empty>
   );
 }

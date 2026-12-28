@@ -347,7 +347,7 @@ export function CompanyView({
           {register.status === "found" ? (
             <RegisterPanel app={app} company={register.company} />
           ) : (
-            <RegisterUnavailable register={register} />
+            <RegisterUnavailable app={app} register={register} />
           )}
         </TabsContent>
         {company && (
@@ -357,6 +357,7 @@ export function CompanyView({
             </TabsContent>
             <TabsContent value="ownership">
               <OwnershipPanel
+                app={app}
                 state={ownership}
                 onOpen={(afm) =>
                   ownership.status === "ready" && onOpen(afm, ownership.graph)

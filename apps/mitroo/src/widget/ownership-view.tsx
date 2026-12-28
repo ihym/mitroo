@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { OwnedCompany, Owner, OwnershipGraph } from "@/shared/ownership";
 import { cn } from "@/lib/utils";
 import { isActive } from "./format";
-import { DataAge, NothingFound } from "./parts";
+import { DataAge, GemiKeyMissing, NothingFound } from "./parts";
 
 const NODE_WIDTH = 176;
 const NODE_HEIGHT = 68;
@@ -29,10 +29,12 @@ export type OwnershipState =
 
 /** The Ownership tab of the company view. */
 export function OwnershipPanel({
+  app,
   state,
   onOpen,
   onRetry,
 }: {
+  app: App;
   state: OwnershipState;
   onOpen: (afm: string) => void;
   onRetry: () => void;
@@ -52,7 +54,12 @@ export function OwnershipPanel({
     return <Failed message={state.message} onRetry={onRetry} />;
   }
   return (
-    <OwnershipResult graph={state.graph} onOpen={onOpen} onRetry={onRetry} />
+    <OwnershipResult
+      app={app}
+      graph={state.graph}
+      onOpen={onOpen}
+      onRetry={onRetry}
+    />
   );
 }
 
@@ -117,6 +124,7 @@ export function OwnershipView({
         )}
       </header>
       <OwnershipResult
+        app={app}
         graph={graph}
         onOpen={onOpen}
         onRetry={() => void reload(false)}
@@ -137,10 +145,12 @@ export function OwnershipView({
 }
 
 function OwnershipResult({
+  app,
   graph,
   onOpen,
   onRetry,
 }: {
+  app: App;
   graph: OwnershipGraph;
   onOpen: (afm: string) => void;
   onRetry: () => void;
@@ -150,12 +160,7 @@ function OwnershipResult({
     return <Failed message={result.message} onRetry={onRetry} />;
   }
   if (result.status === "no-key") {
-    return (
-      <NothingFound
-        title="GEMI is not connected"
-        description="Ownership needs a GEMI OpenData API key. Add GEMI_API_KEY to the .env file and restart the server."
-      />
-    );
+    return <GemiKeyMissing app={app} needs="Ownership needs" />;
   }
   if (result.status === "not-found") {
     return (

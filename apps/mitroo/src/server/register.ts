@@ -14,6 +14,7 @@ import type {
   RegisterSection,
   StatementsFiling,
 } from "../shared/overview";
+import { GEMI_KEY_HELP } from "../shared/gemi-key";
 import { describeError } from "./errors";
 import { isCurrent, isPartner, shareOf } from "./ownership";
 import type { Sources } from "./sources";
@@ -232,7 +233,9 @@ function statements(documents: GemiDocumentSet): StatementsFiling[] {
 
 export function describeRegister(register: RegisterSection): string[] {
   if (register.status === "no-key") {
-    return ["GEMI: not checked, because no GEMI API key is configured."];
+    return [
+      `GEMI: not checked, because no GEMI API key is configured. ${GEMI_KEY_HELP}`,
+    ];
   }
   if (register.status === "not-found")
     return ["GEMI: no company with this tax ID."];

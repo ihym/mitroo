@@ -4,6 +4,7 @@
 
 import { diavgeiaDocumentUrl } from "@mitroo/sources/diavgeia";
 import { kimdisAttachmentUrl } from "@mitroo/sources/kimdis";
+import { GEMI_KEY_HELP } from "../shared/gemi-key";
 import { diavgeiaDecisionUrl } from "../shared/overview";
 import type { Sources } from "./sources";
 import { fold, plural } from "./text";
@@ -150,7 +151,7 @@ async function locate(
     return { url, label: `KIMDIS act ${id.adam}`, link: url };
   }
   if (!sources.gemi) {
-    return "GEMI filings need a GEMI API key, and none is configured.";
+    return `GEMI filings need a GEMI API key, and none is configured. ${GEMI_KEY_HELP}`;
   }
   // The filing list has each file's address; the overview has usually just
   // read it, so it comes from the cache.

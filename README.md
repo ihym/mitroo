@@ -16,15 +16,13 @@ git clone https://github.com/ihym/mitroo.git && cd mitroo
 pnpm install --frozen-lockfile && pnpm --filter mitroo build
 ```
 
-GEMI registration details need a free key from
-https://opendata.businessportal.gr/register, in a `.env` file at the repository
-root as `GEMI_API_KEY=…`. Contracts and payments work without one.
-
 **Claude Code**
 
 ```bash
 claude mcp add mitroo -- node /path/to/mitroo/apps/mitroo/node_modules/tsx/dist/cli.mjs /path/to/mitroo/apps/mitroo/src/server/main.ts --stdio
 ```
+
+With a [GEMI key](#gemi-key), add `--env GEMI_API_KEY=your-key` before the `--`.
 
 **Claude Desktop and other clients that start a server themselves**
 
@@ -37,16 +35,41 @@ claude mcp add mitroo -- node /path/to/mitroo/apps/mitroo/node_modules/tsx/dist/
         "/path/to/mitroo/apps/mitroo/node_modules/tsx/dist/cli.mjs",
         "/path/to/mitroo/apps/mitroo/src/server/main.ts",
         "--stdio"
-      ]
+      ],
+      "env": { "GEMI_API_KEY": "your-key" }
     }
   }
 }
 ```
 
-Use absolute paths, and the full path to `node` if the client cannot find it.
+Leave out `env` if you have no [GEMI key](#gemi-key) yet. Use absolute paths,
+and the full path to `node` if the client cannot find it.
 
 **Clients that connect over HTTP**: `pnpm --filter mitroo start` serves
 `http://127.0.0.1:3001/mcp`, reachable only from your machine.
+
+### GEMI key
+
+The GEMI business register needs a free API key, which each person gets for
+themselves:
+
+1. Apply at https://opendata.businessportal.gr/register.
+2. GEMI sends you the key once it approves your application.
+3. Set it as `GEMI_API_KEY` in your client's settings, as above, or in a `.env`
+   file at the repository root as `GEMI_API_KEY=your-key`.
+4. Restart the client, or mitroo itself if you run it over HTTP.
+
+| Without a key                                              | With a key                                   |
+| ---------------------------------------------------------- | -------------------------------------------- |
+| Public contracts, payments and tenders                     | The same                                     |
+| ΑΑΔΕ's published debts                                     | The same                                     |
+| Name search finds only companies named in public contracts | Name search covers the whole register        |
+| –                                                          | Registration, people, ownership and branches |
+| –                                                          | Financial statements and other GEMI filings  |
+
+A key may make 8 requests a minute, so following a company's owners or opening
+many branches can take a while. Keep the key private: do not commit it or paste
+it in a chat.
 
 ## Tools and prompts
 

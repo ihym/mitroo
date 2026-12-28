@@ -625,6 +625,13 @@ export const ownershipFailing: OwnershipGraph = {
   },
 };
 
+export const ownershipWithoutKey: OwnershipGraph = {
+  view: "ownership",
+  afm: AFM.alfa,
+  asOf,
+  result: { status: "no-key" },
+};
+
 const OWNERSHIP: Record<string, OwnershipGraph> = {
   [AFM.alfa]: alfaOwnership,
   [AFM.beta]: noOwners,

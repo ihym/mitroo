@@ -4,6 +4,7 @@
 import { normalizeAfm } from "@mitroo/sources/afm";
 import type { GemiClient } from "@mitroo/sources/gemi";
 import type { KimdisClient } from "@mitroo/sources/kimdis";
+import { GEMI_KEY_HELP } from "../shared/gemi-key";
 import type { CompanyMatch, CompanySearch } from "../shared/search";
 import { describeError } from "./errors";
 import type { Sources } from "./sources";
@@ -76,8 +77,9 @@ export function describeSearch(search: CompanySearch): string {
       : search.gemiError
         ? `KIMDIS contractors, since ${search.gemiError}; companies without public contracts are missing, so search again later for the full register`
         : "KIMDIS contractors (GEMI search needs an API key, so companies without public contracts are missing)";
+  const noKey = search.source === "kimdis" && !search.gemiError;
   if (!search.matches.length) {
-    return `No company matches "${search.query}" in the ${origin}.`;
+    return `No company matches "${search.query}" in the ${origin}.${noKey ? ` ${GEMI_KEY_HELP}` : ""}`;
   }
   return [
     `Matches from the ${origin}:`,
@@ -85,6 +87,7 @@ export function describeSearch(search: CompanySearch): string {
       (match) =>
         `- ${match.name}, ΑΦΜ ${match.afm}${match.detail ? ` (${match.detail})` : ""}`,
     ),
+    ...(noKey ? [GEMI_KEY_HELP] : []),
   ].join("\n");
 }
 

@@ -37,6 +37,11 @@ export const Failing: Story = {
   args: { view: { kind: "ownership", graph: fixtures.ownershipFailing } },
 };
 
+export const NoKey: Story = {
+  name: "No GEMI key",
+  args: { view: { kind: "ownership", graph: fixtures.ownershipWithoutKey } },
+};
+
 export const OnAPhone: Story = {
   name: "On a phone",
   args: { view: { kind: "ownership", graph: fixtures.alfaOwnership } },

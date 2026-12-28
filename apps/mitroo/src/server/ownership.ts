@@ -11,6 +11,7 @@ import type {
   OwnershipGraph,
 } from "../shared/ownership";
 import type { CompanyMatch } from "../shared/search";
+import { GEMI_KEY_HELP } from "../shared/gemi-key";
 import { describeError } from "./errors";
 import type { Sources } from "./sources";
 import { fold } from "./text";
@@ -392,7 +393,7 @@ async function beforeDeadline<T>(
 export function describeOwnership(graph: OwnershipGraph): string {
   const { result } = graph;
   if (result.status === "no-key") {
-    return "Ownership needs GEMI, and no GEMI API key is configured.";
+    return `Ownership needs GEMI, and no GEMI API key is configured. ${GEMI_KEY_HELP}`;
   }
   if (result.status === "not-found") {
     return `GEMI has no company with ΑΦΜ ${graph.afm}.`;

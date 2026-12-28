@@ -11,6 +11,7 @@ import {
   RESOURCE_MIME_TYPE,
 } from "@modelcontextprotocol/ext-apps/server";
 import { describe, expect, it } from "vite-plus/test";
+import { GEMI_KEY_URL } from "../shared/gemi-key";
 import type { CompanyOverview } from "../shared/overview";
 import { WIDGET_URI } from "../shared/widget";
 import { fakeAade } from "./fake-aade";
@@ -336,6 +337,7 @@ describe("mitroo MCP server", () => {
     expect(text(result)).toMatch(/Data as of .* \(Athens time\)/);
     expect(text(result)).toContain("1 revoked decisions are left out");
     expect(text(result)).toContain("no GEMI API key");
+    expect(text(result)).toContain(GEMI_KEY_URL);
     expect(text(result)).toContain("ΟΡΙΣΤΙΚΟΠΟΙΗΣΗ ΠΛΗΡΩΜΗΣ (Β.2.2): 2");
   });
 
@@ -456,6 +458,7 @@ describe("mitroo MCP server", () => {
     expect(text(result)).toContain(`ΑΦΜ ${AFM}`);
     expect(text(result)).not.toContain(OTHER.afm);
     expect(result.structuredContent).toBeUndefined();
+    expect(text(result)).toContain(GEMI_KEY_URL);
   });
 
   describe.each<Era>(["2025", "2026-07-28"])(

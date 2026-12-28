@@ -30,12 +30,14 @@ import {
   type StatementsFiling,
 } from "@/shared/overview";
 import { formatDate, isActive } from "./format";
-import { MoreRows, NothingFound, PAGE } from "./parts";
+import { GemiKeyMissing, MoreRows, NothingFound, PAGE } from "./parts";
 
 /** The Register tab's message when GEMI has nothing to show. */
 export function RegisterUnavailable({
+  app,
   register,
 }: {
+  app: App;
   register: Exclude<RegisterSection, { status: "found" }>;
 }) {
   if (register.status === "error") {
@@ -47,9 +49,9 @@ export function RegisterUnavailable({
     );
   }
   return register.status === "no-key" ? (
-    <NothingFound
-      title="GEMI is not connected"
-      description="Registration details, people, filings and branches need a GEMI OpenData API key. Add GEMI_API_KEY to the .env file and restart the server."
+    <GemiKeyMissing
+      app={app}
+      needs="Registration details, people, filings and branches need"
     />
   ) : (
     <NothingFound
