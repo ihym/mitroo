@@ -1,8 +1,8 @@
 name: Release
 
 # Changesets on main become a "Version Packages" pull request; merging it
-# publishes the new version to npm with trusted publishing. While a package is
-# private, only the pull request happens. See .changeset/README.md.
+# publishes the new version to npm with trusted publishing, then lists it in
+# the MCP Registry. See .changeset/README.md.
 
 on:
   push:
@@ -102,3 +102,10 @@ jobs:
       - uses: changesets/action/publish@v2.1.2
         with:
           pack-dir-artifact-id: ${{ needs.pack.outputs.pack-dir-artifact-id }}
+
+  registry:
+    needs: publish
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/mcp-registry.yml

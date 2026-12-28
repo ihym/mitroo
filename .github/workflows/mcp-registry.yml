@@ -1,0 +1,47 @@
+name: MCP Registry
+
+# Lists the version in server.json in the MCP Registry, once npm has it: the
+# registry checks `mcpName` in the published package. release.yml calls this
+# after each release; run it by hand if that step failed. GitHub vouches for
+# the repository's owner, so there is no secret to keep.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  # The checksum is the release asset's; change both together.
+  PUBLISHER: https://github.com/modelcontextprotocol/registry/releases/download/v1.8.41/mcp-publisher_linux_amd64.tar.gz
+  PUBLISHER_SHA256: 19c312e8ca959461cdcd66dd64439a0cbfba0ba0ad546faf9ab2b69d66955821
+
+jobs:
+  list:
+    if: github.repository == 'ihym/mitroo' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      # npm can take minutes to show a new version.
+      - run: |
+          package=$(jq -r '.packages[0] | "\(.identifier | sub("/"; "%2f"))/\(.version)"' server.json)
+          for _ in $(seq 60); do
+            curl -sf -o /dev/null "https://registry.npmjs.org/$package" && exit 0
+            sleep 10
+          done
+          echo "::error::npm does not show $package. Run this workflow again once it does."
+          exit 1
+      - run: |
+          curl -sSfL -o "$RUNNER_TEMP/publisher.tar.gz" "$PUBLISHER"
+          echo "$PUBLISHER_SHA256  $RUNNER_TEMP/publisher.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/publisher.tar.gz" -C "$RUNNER_TEMP" mcp-publisher
+      - run: |
+          "$RUNNER_TEMP/mcp-publisher" validate
+          "$RUNNER_TEMP/mcp-publisher" login github-oidc
+          "$RUNNER_TEMP/mcp-publisher" publish

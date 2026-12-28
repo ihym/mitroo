@@ -12,7 +12,6 @@ The package is `@ihym/mitroo`, since npm refuses `mitroo` as too close to
 the environment `npm`, so there is no token to keep; renaming any of these
 breaks publishing until `npm trust github` is run again.
 
-To list mitroo in the MCP Registry: `server.json` is its entry, and
-`mcp-publisher login github` and `mcp-publisher publish` send it. The registry
-checks `mcpName` in the published package, so npm comes first. Repeat after each
-release; `pnpm version-packages` keeps the versions in step.
+After npm, `.github/workflows/mcp-registry.yml` lists the version in the MCP
+Registry. `server.json` is the entry, and `pnpm version-packages` keeps its
+version in step. If only that part fails, run the workflow by hand.
