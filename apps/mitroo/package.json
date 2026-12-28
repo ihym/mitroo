@@ -1,6 +1,6 @@
 {
   "name": "@ihym/mitroo",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "mcpName": "io.github.ihym/mitroo",
   "description": "Greek company data from public registers (GEMI, KIMDIS, Diavgeia, ΑΑΔΕ) as an MCP server, with widgets for MCP Apps hosts.",
   "keywords": [

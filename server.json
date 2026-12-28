@@ -9,12 +9,12 @@
     "id": "1512999286",
     "subfolder": "apps/mitroo"
   },
-  "version": "0.2.0",
+  "version": "0.2.1",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@ihym/mitroo",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"

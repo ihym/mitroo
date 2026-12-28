@@ -1,5 +1,11 @@
 # mitroo
 
+## 0.2.1
+
+### Patch Changes
+
+- 336aec1: New versions are now published from GitHub, by the workflow in the repository, instead of from someone's computer.
+
 ## 0.2.0
 
 ### Minor Changes
