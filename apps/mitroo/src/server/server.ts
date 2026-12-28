@@ -835,6 +835,10 @@ function searchResult(search: CompanySearch, note?: string): CallToolResult {
 function isComplete(overview: CompanyOverview): boolean {
   return (
     overview.register.status !== "error" &&
+    !(
+      overview.register.status === "found" &&
+      overview.register.company.filingsError
+    ) &&
     overview.contracts.status === "ok" &&
     overview.payments.status === "ok" &&
     overview.debts.status !== "error"

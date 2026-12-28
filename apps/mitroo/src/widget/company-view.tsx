@@ -334,7 +334,9 @@ export function CompanyView({
                 )}
                 <TabsTrigger value="history">
                   Ιστορικό
-                  <Count value={company.filings.length} />
+                  {!company.filingsError && (
+                    <Count value={company.filings.length} />
+                  )}
                 </TabsTrigger>
                 {company.branches.length > 0 && (
                   <TabsTrigger value="branches">

@@ -334,6 +334,7 @@ const alfaRegister: RegisterCompany = {
   ],
   filings: filings(13),
   statements: statements(4),
+  filingsError: null,
 };
 
 export const BRANCHES: Branch[] = [
@@ -426,6 +427,7 @@ const betaRegister: RegisterCompany = {
   branchDetails: [],
   filings: filings(2),
   statements: [],
+  filingsError: null,
 };
 
 export const beta: CompanyOverview = {
@@ -461,6 +463,7 @@ export const gamma: CompanyOverview = {
       capital: [],
       filings: [],
       statements: [],
+      filingsError: null,
     },
   },
   ...moneyFor([], []),

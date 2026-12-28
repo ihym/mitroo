@@ -320,6 +320,17 @@ export function HistoryPanel({
   company: RegisterCompany;
 }) {
   const [shown, setShown] = useState(PAGE);
+  if (company.filingsError) {
+    return (
+      <Alert variant="destructive">
+        <AlertTitle>Το ΓΕΜΗ δεν έδωσε τις πράξεις</AlertTitle>
+        <AlertDescription>
+          {company.filingsError}. Δεν σημαίνει ότι δεν υπάρχουν. Δοκιμάστε ξανά
+          σε ένα λεπτό.
+        </AlertDescription>
+      </Alert>
+    );
+  }
   if (!company.filings.length) {
     return (
       <NothingFound

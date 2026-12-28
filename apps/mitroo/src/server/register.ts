@@ -36,15 +36,20 @@ export async function loadRegister(
     const company =
       searchResults.find((result) => !result.isBranch) ?? searchResults[0];
     if (!company) return { status: "not-found" };
-    // The history panel needs the filings; losing them only empties it.
+    // Losing the filings costs only the history panel, which says so.
+    let filingsError: string | null = null;
     const documents = await gemi
       .getCompanyDocuments(company.arGemi)
-      .catch(() => ({ decision: [], publication: [] }));
+      .catch((error: unknown) => {
+        filingsError = describeError(error);
+        return { decision: [], publication: [] };
+      });
     const branches = new Set(company.branch ?? []);
     return {
       status: "found",
       company: {
         ...registerCompany(company, documents),
+        filingsError,
         branchDetails: searchResults
           .filter((result) => result.isBranch && branches.has(result.arGemi))
           .map(branchOf),
@@ -121,6 +126,7 @@ export function registerCompany(
     branchDetails: [],
     filings: filings(documents),
     statements: statements(documents),
+    filingsError: null,
   };
 }
 
@@ -300,6 +306,11 @@ export function describeRegister(register: RegisterSection): string[] {
   }
   if (company.branches.length) {
     lines.push(`Branches: ${company.branches.length}.`);
+  }
+  if (company.filingsError) {
+    lines.push(
+      `GEMI did not give the company's filings (${company.filingsError}), so its financial statements are unknown, not missing. Tell the person and suggest asking again in a minute.`,
+    );
   }
   if (company.statements.length) {
     lines.push(

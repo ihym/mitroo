@@ -13,14 +13,15 @@ import { registerWithin, titledAsAmendment } from "./overview";
 import { createSources } from "./sources";
 
 /** GEMI and ΑΑΔΕ from the fakes; KIMDIS and Diavgeia with nothing to report. */
-async function connect() {
+async function connect(gemi: typeof fakeGemi = fakeGemi) {
   const server = createMitrooServer({
     sources: createSources({
       gemiApiKey: "test",
+      sleep: async () => {},
       fetch: async (url, init) => {
         const { hostname, searchParams } = new URL(url);
         if (hostname === "opendata-api.businessportal.gr") {
-          return fakeGemi(url, init);
+          return gemi(url, init);
         }
         if (hostname === "www.aade.gr") return fakeAade(url);
         if (hostname === "cerpp.eprocurement.gov.gr") {
@@ -67,6 +68,26 @@ function text(result: { content?: unknown }): string {
 }
 
 describe("the GEMI register in a company overview", () => {
+  it("says when GEMI kept the filings back, and asks again next time", async () => {
+    let down = true;
+    const client = await connect(async (url, init) =>
+      down && url.includes("/documents")
+        ? new Response("", { status: 503 })
+        : fakeGemi(url, init),
+    );
+    const overview = () =>
+      client.callTool({
+        name: "company_overview",
+        arguments: { afm: FAKE_GEMI_AFM },
+      });
+
+    expect(text(await overview())).toContain(
+      "GEMI did not give the company's filings (GEMI answered HTTP 503)",
+    );
+    down = false;
+    expect(text(await overview())).toContain("Financial statements filed");
+  });
+
   it("carries names, capital, people, branches and filings", async () => {
     const client = await connect();
 

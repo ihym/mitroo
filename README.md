@@ -33,7 +33,7 @@ or later.
 **Claude Code**
 
 ```bash
-claude mcp add mitroo --env GEMI_API_KEY=your-key -- npx -y mitroo --stdio
+claude mcp add mitroo --env GEMI_API_KEY=your-key -- npx -y mitroo@latest --stdio
 ```
 
 **Claude Desktop and other clients with a settings file**
@@ -43,7 +43,7 @@ claude mcp add mitroo --env GEMI_API_KEY=your-key -- npx -y mitroo --stdio
   "mcpServers": {
     "mitroo": {
       "command": "npx",
-      "args": ["-y", "mitroo", "--stdio"],
+      "args": ["-y", "mitroo@latest", "--stdio"],
       "env": { "GEMI_API_KEY": "your-key" }
     }
   }
@@ -52,7 +52,7 @@ claude mcp add mitroo --env GEMI_API_KEY=your-key -- npx -y mitroo --stdio
 
 Without a GEMI key yet, leave out `--env GEMI_API_KEY=your-key` or `env`.
 
-**Clients that connect over HTTP**: `npx mitroo` serves
+**Clients that connect over HTTP**: `npx mitroo@latest` serves
 `http://127.0.0.1:3001/mcp`, reachable only from your machine.
 
 ### GEMI key
@@ -118,7 +118,7 @@ expire after a week and are deleted the next time mitroo cleans up at startup.
 
 - The files are in `~/Library/Caches/mitroo` on macOS, `~/.cache/mitroo` on Linux
   and `%LOCALAPPDATA%\mitroo\Cache` on Windows; `MITROO_CACHE_DIR` moves them.
-- `npx mitroo cache clear` deletes them, and `MITROO_CACHE=off` saves nothing.
+- `npx mitroo@latest cache clear` deletes them, and `MITROO_CACHE=off` saves nothing.
 
 ## Data and licences
 

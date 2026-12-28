@@ -96,6 +96,8 @@ export interface RegisterCompany {
   filings: Filing[];
   /** Filings of financial statements, newest first; not cut like `filings`. */
   statements: StatementsFiling[];
+  /** Why GEMI did not give the filings, which are then empty; null if it did. */
+  filingsError: string | null;
 }
 
 /** A filing of a year's financial statements, which read_document can open. */
