@@ -1,5 +1,15 @@
 # mitroo
 
+## 0.3.0
+
+### Minor Changes
+
+- 4a2a457: `find_person` copes with roughly typed names. The assistant is told to put Greeklish, nicknames, word endings and plain typos right before searching. When GEMI has nobody by that name, the answer gives the closest surnames it does have, and the assistant searches the first one and says so. The widget shows them as buttons.
+
+### Patch Changes
+
+- 0f08248: `read_document` reads GEMI filings again, financial statements included. GEMI now wants the key for these files too, and refused them without it.
+
 ## 0.2.1
 
 ### Patch Changes
