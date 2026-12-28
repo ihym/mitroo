@@ -1,6 +1,7 @@
-// Asks each real register for something and opens one of its documents, to
+// Asks the real registers for something and opens one document of each, to
 // notice when a register changes: the tests answer for the registers, so
 // they cannot. Run every night by .github/workflows/check-registers.yml.
+// ΑΑΔΕ is left out, since it refuses GitHub's servers.
 
 import { GEMI_STATEMENT_SUBJECTS } from "@mitroo/sources/gemi";
 import { SourceHttpError } from "@mitroo/sources/http";
@@ -54,10 +55,6 @@ const checks = {
       ...range,
     });
     await open(decisions[0] && { ada: decisions[0].ada });
-  },
-  async AADE() {
-    const { debtors } = await sources.debtors();
-    if (!debtors.size) throw new Error("the list of debtors is empty");
   },
 };
 

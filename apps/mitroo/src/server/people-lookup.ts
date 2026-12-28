@@ -102,8 +102,9 @@ export function namesPerson(personName: string, asked: string): boolean {
 export function entriesOf(companies: GemiCompany[]): LookupEntries {
   const entries: LookupEntries = { codes: [], companies: [] };
   for (const company of companies) {
-    // A branch repeats its company's people.
-    if (company.isBranch) continue;
+    // A branch repeats its company's people. Its number tells it too, since
+    // GEMI does not mark every one as a branch.
+    if (company.isBranch || company.arGemi % BRANCHES) continue;
     const codes = new Set<number>();
     for (const { personName } of company.persons ?? []) {
       if (personName) for (const code of codesOf(personName)) codes.add(code);

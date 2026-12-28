@@ -76,6 +76,8 @@ describe("the people lookup", () => {
     const { companies } = entriesOf([
       company(1, "ΔΟΚΙΜΑΣΤΙΚΟΣ ΓΕΩΡΓΙΟΣ"),
       { ...company(2, "ΔΟΚΙΜΑΣΤΙΚΟΣ ΓΕΩΡΓΙΟΣ"), isBranch: true },
+      // A branch GEMI does not mark as one.
+      { ...company(2, "ΔΟΚΙΜΑΣΤΙΚΟΣ ΓΕΩΡΓΙΟΣ"), arGemi: 2001 },
       { ...company(3), persons: [{ personName: null, businessName: "ΑΕ" }] },
     ]);
     expect(companies).toEqual([1000]);
