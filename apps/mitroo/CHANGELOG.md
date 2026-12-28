@@ -1,5 +1,34 @@
 # mitroo
 
+## 0.2.0
+
+### Minor Changes
+
+- 6a030d3: New `company_ownership` tool and Ownership tab: a graph of who owns a company, from its current partners and shareholders in GEMI up through partner companies, three levels at most. Partner companies open their own overview. The People tab also shows partner companies by name, which GEMI's blank person name had left empty.
+- 25fd842: New `find_person` tool: the companies whose GEMI record names a person, as director, manager, partner or sole trader, now or in the past. Names in the People and Ownership tabs open it too. GEMI cannot search by person, so mitroo downloads a file, updated every night, that says which companies to check, and then asks GEMI about each one. The file holds codes that several names share, never names. Namesakes are never taken for one person.
+- 25fd842: The widget is in Greek, like the registers and the people who use it. A payment marked "Ανακλήθηκε" now says what that means: the public body withdrew the decision, so it is listed but not counted. On a phone, the people, person and open tenders tables fit without scrolling sideways. Messages about a register that failed are still in English.
+- d6621b8: Company overviews say whether ΑΑΔΕ lists the company among legal entities with debts over 150.000 € to the State or to e-ΕΦΚΑ, overdue for more than a year, with the amounts and the date of the figures. The match is by tax ID only. Not being listed does not mean a company has no debts, and the answer says so. Individuals' debts, which ΑΑΔΕ lists apart, are not read.
+
+### Patch Changes
+
+- 7099585: Public contract totals count each contract once: amendments, which KIMDIS files as contracts restating the whole value, are listed but no longer added, and contracts signed with other contractors are counted apart from what the company signed alone. OTE's last 12 months fell from €4.15 billion to €141 million alone plus €80 million jointly.
+- 9553269: Payments now load from Diavgeia for companies whose tax ID starts with 0, such as OTE and ΔΕΗ; Diavgeia used to refuse their query.
+- 1f1ef49: The financial statements' button says "Download", since GEMI sends the files as downloads rather than pages to open.
+- 172544c: When GEMI does not send a company's filings, the answer and the history tab say so. They used to say the company had none.
+- 3cc17d7: `read_document` warns on pages whose text the PDF's fonts garble, such as a large group's statement tables, so the assistant trusts the numbers there and not the labels.
+- 91735e1: Without a GEMI key, answers and the widget now say where to apply for a free one and where to set it, and the widget has a button that opens GEMI's application page. They used to point only to a `.env` file, which an installed mitroo does not read.
+- a135002: Company search no longer fails when one of GEMI's records leaves a code's description empty, such as a prefecture without a name.
+- 2de01c1: Lists a company's financial statements filed with GEMI, with their year, in the History tab and in the overview's text, and reads them with `read_document` by GEMI number and ΚΑΚ; "Read in chat" asks the assistant to read one.
+- 84ff4fc: The package now includes the licences of the libraries inside the widget, and the README gives each register's terms of use.
+- 95072fc: Updates zod to a version without a known memory-exhaustion vulnerability.
+- 01dd361: Fixes from trying mitroo through a real client: public bodies match word by word, so "Ηρακλείου Κρήτης" finds Heraklion in Crete, and an exact name mentions its namesakes; company search shows the trading name a match was found by and drops unrelated near spellings; payers are named instead of shown as Diavgeia ids; a failed register tells the assistant to retry without refresh; code lists no longer make data look weeks old; and an unanswered picker no longer claims the person closed it.
+- 6a50b4b: Works with a registered GEMI key: reads GEMI's real answers, keeps to its 8 requests a minute, ranks company searches by how closely the name matches, shows a board whose term is still running as current, and labels capital and shares.
+- f9ad681: Contracts titled as amendments but not linked to the contract they change are marked "Amendment?" and their value given apart; `read_document` takes a `find` term and returns only the pages containing it; and `public_body` labels likely individuals among receivers, leaving out their tax IDs and not opening them as companies.
+- f65bab4: Works while GEMI is overloaded: a company search falls back to KIMDIS after 25 seconds and an overview shows the other registers after 40, while GEMI's answer is still fetched and cached so asking again a minute later answers at once; slow documents keep downloading for the next call. Company names now match across Greek, Latin and Greeklish spellings, so "tria con" finds ΤΡΙΑ CON and "icon techniki" finds ICON TEXNIKH.
+- bac6636: Open tenders show a tender filed twice (its short and full notice) once, mark direct awards as perhaps only for invited firms, say that title words and CPV codes narrow together, and explain that the region is applied after KIMDIS's 200-notice read limit.
+- d459d93: From a second trial with a real client: overview and public body texts give the ΑΔΑΜ and ΑΔΑ that read_document and contract_chain take; the instructions point turnover questions at the filed financial statements; capped figures say they are a lower bound; after GEMI misses a deadline, calls for the next minute give it only 3 seconds; search results show each company's trading name; and text-only hosts are no longer told to look at the widget.
+- 484d450: From a review of the widgets with real data: an overview no longer waits minutes for an overloaded GEMI (it shows the other registers after 40 seconds), a company's name falls back to the spelling the registers use most rather than the first one found, branches show as they load with those the search already found first, contracts list in filing order with amendments hidden until asked for, headline amounts are compact, the Registered card says when GEMI did not answer, and open tenders can hide direct awards.
+
 ## 0.1.0
 
 ### Minor Changes
