@@ -1,4 +1,4 @@
-// Renders the README's reference of tools and prompts from the server's own
+// Renders docs/tools.md, the reference of tools and prompts from the server's own
 // definitions, as clients list them, so the docs cannot drift from the code.
 // `pnpm readme` writes it; docs.test.ts fails when it is out of date.
 
@@ -37,9 +37,9 @@ export async function renderReference(): Promise<string> {
     const { tools } = await client.listTools();
     const { prompts } = await client.listPrompts();
     return [
-      "### Tools",
+      "## Tools",
       ...tools.map(renderTool),
-      "### Prompts",
+      "## Prompts",
       ...prompts.map(renderPrompt),
     ].join("\n\n");
   } finally {
@@ -47,14 +47,14 @@ export async function renderReference(): Promise<string> {
   }
 }
 
-/** Replaces the generated part of a README, between its markers. */
-export function withReference(readme: string, reference: string): string {
-  const start = readme.indexOf(START);
-  const end = readme.indexOf(END);
+/** Replaces the generated part of a page, between its markers. */
+export function withReference(page: string, reference: string): string {
+  const start = page.indexOf(START);
+  const end = page.indexOf(END);
   if (start === -1 || end < start) {
-    throw new Error("The README has no reference markers");
+    throw new Error("The page has no reference markers");
   }
-  return `${readme.slice(0, start + START.length)}\n\n${reference}\n\n${readme.slice(end)}`;
+  return `${page.slice(0, start + START.length)}\n\n${reference}\n\n${page.slice(end)}`;
 }
 
 function renderTool(tool: Tool): string {
@@ -84,7 +84,7 @@ function renderTool(tool: Tool): string {
       : ui && "Shows the mitroo widget in hosts that support MCP Apps.",
   ].filter(Boolean);
   return [
-    `#### \`${tool.name}\``,
+    `### \`${tool.name}\``,
     tool.description ?? "",
     parameters.length ? parameters.join("\n") : "No parameters.",
     traits.join(" "),
@@ -99,7 +99,7 @@ function renderPrompt(prompt: Prompt): string {
       `- \`${argument.name}\` (${argument.required ? "required" : "optional"})${argument.description ? `: ${argument.description}` : ""}`,
   );
   return [
-    `#### \`${prompt.name}\``,
+    `### \`${prompt.name}\``,
     prompt.description ?? "",
     ...[parameters.join("\n")],
   ]

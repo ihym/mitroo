@@ -12,6 +12,8 @@ import { inStep, readEntry } from "./server-json.mjs";
 const HOSTS = new Set([
   "cerpp.eprocurement.gov.gr",
   "diavgeia.gov.gr",
+  // Our own release, which holds the people lookup.
+  "github.com",
   "opendata-api.businessportal.gr",
   "opendata.businessportal.gr",
   "www.aade.gr",

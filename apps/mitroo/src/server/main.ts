@@ -16,6 +16,7 @@ import { z } from "zod";
 import packageJson from "../../package.json" with { type: "json" };
 import { cacheDir, clearCache, createResponseCache } from "./cache";
 import { createOverviewCache } from "./overview";
+import { createLookupLoader } from "./people-lookup-file";
 import { createMitrooServer } from "./server";
 import { createSources } from "./sources";
 
@@ -93,10 +94,12 @@ function start() {
     cache: responses ?? undefined,
   });
   const overviews = createOverviewCache();
+  const people = createLookupLoader({ dir });
   const mcpServer = () =>
     createMitrooServer({
       sources,
       cache: overviews,
+      people,
       widgetHtml: () =>
         readFile(widgetFile, "utf8").catch(() => {
           throw new Error("The widget is not built; run pnpm build first.");

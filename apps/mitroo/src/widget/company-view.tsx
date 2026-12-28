@@ -43,7 +43,13 @@ import {
   RegisterUnavailable,
   type BranchesState,
 } from "./company-register";
-import { formatDate, formatEuros, formatEurosShort, isActive } from "./format";
+import {
+  formatDate,
+  formatEuros,
+  formatEurosShort,
+  isActive,
+  plural,
+} from "./format";
 import { OwnershipPanel, type OwnershipState } from "./ownership-view";
 import { DataAge } from "./parts";
 
@@ -59,6 +65,8 @@ interface CompanyViewProps {
   onResult: (result: CallToolResult) => void;
   /** Opens a company from the ownership graph, which comes back with it. */
   onOpen: (afm: string, ownership: OwnershipGraph) => void;
+  /** Looks for a person's name in other companies, from one of the tabs. */
+  onPerson: (name: string, tab: string, ownership?: OwnershipGraph) => void;
   /** Returns to the list the company was opened from. */
   back?: { label: string; onBack: () => void };
   /** The tab to open on, coming back to this company. */
@@ -72,6 +80,7 @@ export function CompanyView({
   overview,
   onResult,
   onOpen,
+  onPerson,
   back,
   tab,
   ownership: loaded,
@@ -140,7 +149,7 @@ export function CompanyView({
       if (result.isError || graph?.view !== "ownership") {
         const text = result.content?.find((block) => block.type === "text");
         throw new Error(
-          text?.type === "text" ? text.text : "GEMI did not answer.",
+          text?.type === "text" ? text.text : "Το ΓΕΜΗ δεν απάντησε.",
         );
       }
       setOwnership({ status: "ready", graph });
@@ -174,7 +183,7 @@ export function CompanyView({
         });
         const batch = (result.structuredContent as { branches?: Branch[] })
           ?.branches;
-        if (result.isError || !batch) throw new Error("GEMI did not answer.");
+        if (result.isError || !batch) throw new Error("Το ΓΕΜΗ δεν απάντησε.");
         loaded = [...loaded, ...batch];
       } catch (error) {
         setBranches({
@@ -239,30 +248,30 @@ export function CompanyView({
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Figure
-          label="Registered"
+          label="Σύσταση"
           value={company?.incorporationDate?.slice(0, 4) ?? "—"}
           detail={
             company?.incorporationDate
               ? yearsSince(company.incorporationDate)
               : register.status === "no-key"
-                ? "GEMI not connected"
+                ? "Χωρίς σύνδεση στο ΓΕΜΗ"
                 : register.status === "error"
-                  ? "GEMI did not answer"
-                  : "Not in GEMI"
+                  ? "Το ΓΕΜΗ δεν απάντησε"
+                  : "Δεν υπάρχει στο ΓΕΜΗ"
           }
         />
         <SectionFigure
-          label="Public contracts"
+          label="Δημόσιες συμβάσεις"
           section={contracts}
           value={(data) => data.contracts.toLocaleString("el-GR")}
           detail={(data) =>
             data.jointValueWithoutVat
-              ? `${formatEurosShort(data.valueWithoutVat)} alone, ${formatEurosShort(data.jointValueWithoutVat)} jointly, before VAT`
-              : `${formatEurosShort(data.valueWithoutVat)} before VAT`
+              ? `${formatEurosShort(data.valueWithoutVat)} μόνη της, ${formatEurosShort(data.jointValueWithoutVat)} από κοινού, χωρίς\u00a0ΦΠΑ`
+              : `${formatEurosShort(data.valueWithoutVat)} χωρίς\u00a0ΦΠΑ`
           }
         />
         <SectionFigure
-          label="Payments received"
+          label="Πληρωμές που έλαβε"
           section={payments}
           value={(data) => formatEurosShort(data.paid)}
           full={(data) => formatEuros(data.paid)}
@@ -270,13 +279,17 @@ export function CompanyView({
             const count =
               data.byType.find((type) => type.typeId === PAYMENT_TYPE_ID)
                 ?.count ?? 0;
-            return `${count.toLocaleString("el-GR")} finalised payments`;
+            return plural(
+              count,
+              "οριστικοποιημένη πληρωμή",
+              "οριστικοποιημένες πληρωμές",
+            );
           }}
         />
         <SectionFigure
-          label="Largest payer"
+          label="Κύριος πληρωτής"
           section={payments}
-          value={(data) => data.topPayers[0]?.name ?? "None"}
+          value={(data) => data.topPayers[0]?.name ?? "Κανένας"}
           detail={(data) =>
             data.topPayers[0] ? formatEurosShort(data.topPayers[0].amount) : "—"
           }
@@ -300,13 +313,13 @@ export function CompanyView({
         {/* Seven tabs can be wider than the chat, so the row scrolls. */}
         <div className="-mx-1 overflow-x-auto overflow-y-hidden px-1 py-0.5">
           <TabsList>
-            <TabsTrigger value="payments">Payments</TabsTrigger>
-            <TabsTrigger value="contracts">Contracts</TabsTrigger>
-            <TabsTrigger value="register">Register</TabsTrigger>
+            <TabsTrigger value="payments">Πληρωμές</TabsTrigger>
+            <TabsTrigger value="contracts">Συμβάσεις</TabsTrigger>
+            <TabsTrigger value="register">Μητρώο</TabsTrigger>
             {company && (
               <>
                 <TabsTrigger value="people">
-                  People
+                  Πρόσωπα
                   <Count
                     value={
                       company.people.filter((person) => person.current).length
@@ -315,17 +328,17 @@ export function CompanyView({
                 </TabsTrigger>
                 {owners > 0 && (
                   <TabsTrigger value="ownership">
-                    Ownership
+                    Ιδιοκτησία
                     <Count value={owners} />
                   </TabsTrigger>
                 )}
                 <TabsTrigger value="history">
-                  History
+                  Ιστορικό
                   <Count value={company.filings.length} />
                 </TabsTrigger>
                 {company.branches.length > 0 && (
                   <TabsTrigger value="branches">
-                    Branches
+                    Υποκαταστήματα
                     <Count value={company.branches.length} />
                   </TabsTrigger>
                 )}
@@ -334,12 +347,12 @@ export function CompanyView({
           </TabsList>
         </div>
         <TabsContent value="payments">
-          <SectionContent section={payments} source="Diavgeia">
+          <SectionContent section={payments} source="Η Διαύγεια">
             {(data) => <PaymentsTable data={data} onOpen={open} />}
           </SectionContent>
         </TabsContent>
         <TabsContent value="contracts">
-          <SectionContent section={contracts} source="KIMDIS">
+          <SectionContent section={contracts} source="Το ΚΗΜΔΗΣ">
             {(data) => <ContractsTable data={data} onOpen={open} />}
           </SectionContent>
         </TabsContent>
@@ -353,7 +366,16 @@ export function CompanyView({
         {company && (
           <>
             <TabsContent value="people">
-              <PeoplePanel company={company} />
+              <PeoplePanel
+                company={company}
+                onPerson={(name) =>
+                  onPerson(
+                    name,
+                    "people",
+                    ownership.status === "ready" ? ownership.graph : undefined,
+                  )
+                }
+              />
             </TabsContent>
             <TabsContent value="ownership">
               <OwnershipPanel
@@ -361,6 +383,10 @@ export function CompanyView({
                 state={ownership}
                 onOpen={(afm) =>
                   ownership.status === "ready" && onOpen(afm, ownership.graph)
+                }
+                onPerson={(name) =>
+                  ownership.status === "ready" &&
+                  onPerson(name, "ownership", ownership.graph)
                 }
                 onRetry={() => void loadOwnership()}
               />
@@ -392,11 +418,12 @@ export function CompanyView({
           }
         />
         <p className="text-pretty">
-          {formatDate(overview.period.from)} to {formatDate(overview.period.to)}
-          . Sources: GEMI business register (ODC-BY 1.0), KIMDIS and Diavgeia
-          open data, ΑΑΔΕ's published list of debtors. Payment amounts count
-          only this company's share of each decision; revoked decisions and
-          cancelled contracts are listed but not counted.
+          {formatDate(overview.period.from)} έως{" "}
+          {formatDate(overview.period.to)}. Πηγές: ΓΕΜΗ (ODC-BY 1.0), ανοιχτά
+          δεδομένα του ΚΗΜΔΗΣ και της Διαύγειας, λίστα οφειλετών της ΑΑΔΕ. Στις
+          πληρωμές μετράει μόνο το μερίδιο της εταιρείας από κάθε απόφαση.
+          Αποφάσεις που ανακλήθηκαν και συμβάσεις που ακυρώθηκαν εμφανίζονται,
+          αλλά δεν μετράνε στα σύνολα.
         </p>
       </footer>
     </div>
@@ -414,10 +441,8 @@ function yearsSince(date: string): string {
     (Date.now() - Date.parse(date)) / (365.25 * 86_400_000),
   );
   return years < 1
-    ? "this year"
-    : years === 1
-      ? "1 year ago"
-      : `${years} years ago`;
+    ? "λιγότερο από 1 χρόνο πριν"
+    : `πριν από ${plural(years, "χρόνο", "χρόνια")}`;
 }
 
 function PeriodSelect({
@@ -431,7 +456,7 @@ function PeriodSelect({
 }) {
   const [current] = useState(() => new Date().getFullYear());
   const items = [
-    { value: RECENT, label: "Last 12 months" },
+    { value: RECENT, label: "Τελευταίοι 12 μήνες" },
     ...Array.from({ length: 6 }, (_, index) => {
       const value = String(current - index);
       return { value, label: value };
@@ -439,14 +464,14 @@ function PeriodSelect({
   ];
   return (
     <div className="flex items-center gap-2">
-      {pending && <Spinner aria-label="Loading" />}
+      {pending && <Spinner aria-label="Φόρτωση" />}
       <Select
         items={items}
         value={year === null ? RECENT : String(year)}
         onValueChange={onChange}
         disabled={pending}
       >
-        <SelectTrigger size="sm" aria-label="Period">
+        <SelectTrigger size="sm" aria-label="Περίοδος">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -478,9 +503,9 @@ function RegisterBadges({ register }: { register: RegisterSection }) {
     );
   }
   const label = {
-    "no-key": "GEMI not connected",
-    "not-found": "Not in GEMI",
-    error: "GEMI unavailable",
+    "no-key": "Χωρίς σύνδεση στο ΓΕΜΗ",
+    "not-found": "Δεν υπάρχει στο ΓΕΜΗ",
+    error: "Το ΓΕΜΗ δεν απάντησε",
   }[register.status];
   return (
     <div className="flex flex-wrap gap-1.5">
@@ -543,10 +568,6 @@ function SectionFigure<T>({
       detail={detail(section)}
     />
   ) : (
-    <Figure
-      {...props}
-      value="Unavailable"
-      detail="The register did not answer."
-    />
+    <Figure {...props} value="Μη διαθέσιμο" detail="Το μητρώο δεν απάντησε." />
   );
 }

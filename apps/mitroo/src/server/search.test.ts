@@ -54,7 +54,7 @@ describe("findCompanies in GEMI", () => {
       "099000003",
       "099000002",
     ]);
-    expect(matches[0]?.detail).toBe("trading name Σκρουτζ");
+    expect(matches[0]?.detail).toBe("διακριτικός τίτλος Σκρουτζ");
   });
 
   it("keeps similar spellings when no name contains the query", async () => {
@@ -77,7 +77,7 @@ describe("findCompanies in GEMI", () => {
     const { matches } = await findCompanies(sources, "σκρουτζ");
 
     expect(matches).toEqual([
-      expect.objectContaining({ afm: "099000004", detail: "similar spelling" }),
+      expect.objectContaining({ afm: "099000004", detail: "παρόμοια γραφή" }),
     ]);
   });
 

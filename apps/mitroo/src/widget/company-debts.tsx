@@ -21,36 +21,37 @@ export function PublishedDebts({
       <Alert>
         <LandmarkIcon />
         <AlertTitle>
-          On ΑΑΔΕ's list of large overdue debts, {formatDate(debts.asOf)}
+          Στη λίστα της ΑΑΔΕ με μεγάλες ληξιπρόθεσμες οφειλές,{" "}
+          {formatDate(debts.asOf)}
         </AlertTitle>
         <AlertDescription className="flex flex-col items-start gap-2">
           <dl className="flex flex-col gap-2 tabular-nums">
             {state && (
               <Debt
-                creditor="Owed to the State"
+                creditor="Οφειλές προς το Δημόσιο"
                 total={state.total}
                 parts={[
-                  ["Tax", state.tax],
-                  ["Customs", state.customs],
-                  ["Surcharges", state.surcharges],
+                  ["Φόροι", state.tax],
+                  ["Τελωνεία", state.customs],
+                  ["Προσαυξήσεις", state.surcharges],
                 ]}
               />
             )}
             {efka && (
               <Debt
-                creditor="Owed to e-ΕΦΚΑ"
+                creditor="Οφειλές προς τον e-ΕΦΚΑ"
                 total={efka.total}
                 parts={[
-                  ["Base debt", efka.base],
-                  ["Surcharges", efka.surcharges],
+                  ["Κύρια οφειλή", efka.base],
+                  ["Προσαυξήσεις", efka.surcharges],
                 ]}
               />
             )}
           </dl>
           <p>
-            ΑΑΔΕ publishes debts over 150.000&nbsp;€ overdue for more than a
-            year. These may have been paid or arranged since.{" "}
-            <Source app={app} url={debts.url} />
+            Η ΑΑΔΕ δημοσιεύει οφειλές άνω των 150.000&nbsp;€, ληξιπρόθεσμες για
+            πάνω από έναν χρόνο. Στο μεταξύ μπορεί να έχουν εξοφληθεί ή
+            ρυθμιστεί. <Source app={app} url={debts.url} />
           </p>
         </AlertDescription>
       </Alert>
@@ -60,14 +61,14 @@ export function PublishedDebts({
     <p className="text-xs text-pretty text-muted-foreground tabular-nums">
       {debts.status === "not-listed" ? (
         <>
-          Not on ΑΑΔΕ's list of debts over 150.000&nbsp;€,{" "}
-          {formatDate(debts.asOf)}. Smaller, newer and arranged debts are not
-          published. <Source app={app} url={debts.url} />
+          Δεν είναι στη λίστα της ΑΑΔΕ με οφειλές άνω των 150.000&nbsp;€,{" "}
+          {formatDate(debts.asOf)}. Μικρότερες, νεότερες και ρυθμισμένες οφειλές
+          δεν δημοσιεύονται. <Source app={app} url={debts.url} />
         </>
       ) : debts.status === "individual" ? (
-        "Published debts not checked: ΑΑΔΕ lists individuals apart, and mitroo reads only its list of companies."
+        "Οι δημοσιευμένες οφειλές δεν ελέγχθηκαν: η ΑΑΔΕ έχει χωριστή λίστα για τα φυσικά πρόσωπα και το mitroo διαβάζει μόνο των εταιρειών."
       ) : (
-        `Published debts not checked: ${debts.message}.`
+        `Οι δημοσιευμένες οφειλές δεν ελέγχθηκαν: ${debts.message}.`
       )}
     </p>
   );
@@ -104,7 +105,7 @@ function Source({ app, url }: { app: App; url: string }) {
       className="h-auto p-0"
       onClick={() => void app.openLink({ url })}
     >
-      See ΑΑΔΕ's list
+      Δείτε τη λίστα της ΑΑΔΕ
     </Button>
   );
 }

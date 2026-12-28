@@ -52,6 +52,11 @@ export function formatDateTime(iso: string): string {
   return Number.isNaN(value.getTime()) ? iso : dateTimes.format(value);
 }
 
+/** A count and its noun, as in "1 πληρωμή" and "1.204 πληρωμές". */
+export function plural(count: number, one: string, many: string): string {
+  return `${count.toLocaleString("el-GR")} ${count === 1 ? one : many}`;
+}
+
 /** GEMI's statuses are Greek: Ενεργή is active, anything else is not. */
 export function isActive(status: string): boolean {
   const folded = status.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();

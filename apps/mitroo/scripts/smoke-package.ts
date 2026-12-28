@@ -59,6 +59,10 @@ try {
   );
 
   check(
+    !readFileSync(join(installed, "README.md"), "utf8").includes("](.github/"),
+    "the README's picture has a full address, which npm needs",
+  );
+  check(
     readFileSync(
       join(installed, "dist", "THIRD-PARTY-LICENSES.md"),
       "utf8",

@@ -156,17 +156,17 @@ function capitalFacts(
     const add = (label: string, amount: number | null | undefined) => {
       if (amount) facts.push({ label, value: money(amount, currency) });
     };
-    add("Share capital", record.capitalStock);
-    add("Contributions outside capital", record.ecsokefalaiikes);
-    add("Guarantee contributions", record.eggiitikes);
+    add("Κεφάλαιο", record.capitalStock);
+    add("Εξωκεφαλαιακές εισφορές", record.ecsokefalaiikes);
+    add("Εγγυητικές εισφορές", record.eggiitikes);
   }
   for (const stock of company.stocks ?? []) {
     if (!stock.amount) continue;
     const each = stock.nominalPrice
-      ? ` of ${money(stock.nominalPrice, currency)}`
+      ? ` των ${money(stock.nominalPrice, currency)}`
       : "";
     facts.push({
-      label: stock.stockType ? `Shares (${stock.stockType})` : "Shares",
+      label: stock.stockType ? `Μετοχές (${stock.stockType})` : "Μετοχές",
       value: `${stock.amount.toLocaleString("el-GR")}${each}`,
     });
   }
@@ -190,7 +190,7 @@ function filings(documents: GemiDocumentSet): Filing[] {
   const publications = (documents.publication ?? []).map(
     (publication): Filing => ({
       date: null,
-      subject: "Founding documents (one-stop shop)",
+      subject: "Έγγραφα σύστασης (Υπηρεσία μίας στάσης)",
       summary: null,
       decidedBy: null,
       kak: publication.kad ?? null,

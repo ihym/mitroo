@@ -91,10 +91,10 @@ describe("the GEMI register in a company overview", () => {
       branches: [143321901001],
       capital: [
         // Intl puts a no-break space before the euro sign.
-        { label: "Share capital", value: "62.820,00\u00a0€" },
+        { label: "Κεφάλαιο", value: "62.820,00\u00a0€" },
         {
-          label: "Shares (Ονομαστικές, Κοινές)",
-          value: "62.820 of 1,00\u00a0€",
+          label: "Μετοχές (Ονομαστικές, Κοινές)",
+          value: "62.820 των 1,00\u00a0€",
         },
       ],
     });

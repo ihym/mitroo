@@ -2,14 +2,14 @@ import { readFile } from "node:fs/promises";
 import { expect, it } from "vite-plus/test";
 import { renderReference, withReference } from "./docs";
 
-it("keeps the README's tool reference in step with the server", async () => {
-  const readme = await readFile(
-    new URL("../../../../README.md", import.meta.url),
+it("keeps the tool reference in step with the server", async () => {
+  const page = await readFile(
+    new URL("../../../../docs/tools.md", import.meta.url),
     "utf8",
   );
 
   expect(
-    withReference(readme, await renderReference()),
-    "The README is out of date; run pnpm --filter mitroo readme",
-  ).toBe(readme);
+    withReference(page, await renderReference()),
+    "docs/tools.md is out of date; run pnpm --filter mitroo readme",
+  ).toBe(page);
 });

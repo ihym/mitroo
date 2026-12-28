@@ -21,7 +21,7 @@ import {
   type PaymentsData,
   type Section,
 } from "@/shared/overview";
-import { formatDate, formatEuros } from "./format";
+import { formatDate, formatEuros, plural } from "./format";
 import { MoreRows, NothingFound, PAGE } from "./parts";
 
 export function SectionContent<T>({
@@ -30,19 +30,24 @@ export function SectionContent<T>({
   children,
 }: {
   section: Section<T>;
+  /** The register with its article, as in "Η Διαύγεια". */
   source: string;
   children: (data: T) => ReactNode;
 }) {
   if (section.status === "error") {
     return (
       <Alert variant="destructive">
-        <AlertTitle>{source} did not answer</AlertTitle>
+        <AlertTitle>{source} δεν απάντησε</AlertTitle>
         <AlertDescription>{section.message}</AlertDescription>
       </Alert>
     );
   }
   return children(section);
 }
+
+/** What «Ανακλήθηκε» means, where it shows. */
+const REVOKED =
+  "ο φορέας απέσυρε την απόφαση, γι' αυτό δεν μετράει στα σύνολα.";
 
 export function PaymentsTable({
   data,
@@ -55,8 +60,8 @@ export function PaymentsTable({
   if (!data.items.length) {
     return (
       <NothingFound
-        title="No payments in this period"
-        description="Diavgeia has no decisions naming this company as receiver."
+        title="Καμία πληρωμή σε αυτή την περίοδο"
+        description="Η Διαύγεια δεν έχει αποφάσεις με δικαιούχο αυτή την εταιρεία."
       />
     );
   }
@@ -65,9 +70,9 @@ export function PaymentsTable({
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="w-24">Date</TableHead>
-            <TableHead>Decision</TableHead>
-            <TableHead className="text-right">Amount</TableHead>
+            <TableHead className="w-24">Ημερομηνία</TableHead>
+            <TableHead>Απόφαση</TableHead>
+            <TableHead className="text-right">Ποσό</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -88,7 +93,11 @@ export function PaymentsTable({
                   <span className="text-xs text-muted-foreground">
                     {[item.payer, item.typeLabel].filter(Boolean).join(" · ")}
                   </span>
-                  {item.revoked && <Badge variant="destructive">Revoked</Badge>}
+                  {item.revoked && (
+                    <Badge variant="destructive" title={REVOKED}>
+                      Ανακλήθηκε
+                    </Badge>
+                  )}
                 </div>
               </TableCell>
               <TableCell className="text-right align-top tabular-nums">
@@ -104,6 +113,12 @@ export function PaymentsTable({
         total={data.total}
         onMore={() => setShown(shown + PAGE)}
       />
+      {/* The badge's tooltip never shows on a phone. */}
+      {data.items.slice(0, shown).some((item) => item.revoked) && (
+        <p className="text-xs text-pretty text-muted-foreground">
+          «Ανακλήθηκε»: {REVOKED}
+        </p>
+      )}
     </div>
   );
 }
@@ -125,8 +140,8 @@ export function ContractsTable({
   if (!data.items.length) {
     return (
       <NothingFound
-        title="No public contracts in this period"
-        description="KIMDIS has no contracts with this company as contractor."
+        title="Καμία δημόσια σύμβαση σε αυτή την περίοδο"
+        description="Το ΚΗΜΔΗΣ δεν έχει συμβάσεις με ανάδοχο αυτή την εταιρεία."
       />
     );
   }
@@ -135,9 +150,9 @@ export function ContractsTable({
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="w-24">Filed</TableHead>
-            <TableHead>Contract</TableHead>
-            <TableHead className="text-right">Before VAT</TableHead>
+            <TableHead className="w-24">Καταχώριση</TableHead>
+            <TableHead>Σύμβαση</TableHead>
+            <TableHead className="text-right">Χωρίς ΦΠΑ</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -168,15 +183,17 @@ export function ContractsTable({
                     item.joint) && (
                     <div className="flex flex-wrap gap-1">
                       {item.cancelled && (
-                        <Badge variant="destructive">Cancelled</Badge>
+                        <Badge variant="destructive">Ακυρώθηκε</Badge>
                       )}
                       {item.amendment && (
-                        <Badge variant="secondary">Amendment</Badge>
+                        <Badge variant="secondary">Τροποποίηση</Badge>
                       )}
                       {item.titledAmendment && (
-                        <Badge variant="outline">Amendment?</Badge>
+                        <Badge variant="outline">Τροποποίηση;</Badge>
                       )}
-                      {item.joint && <Badge variant="outline">Joint</Badge>}
+                      {item.joint && (
+                        <Badge variant="outline">Από κοινού</Badge>
+                      )}
                     </div>
                   )}
                 </div>
@@ -205,18 +222,18 @@ export function ContractsTable({
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span>
             {amendments
-              ? `Including ${data.amendments.toLocaleString("el-GR")} amendments.`
-              : `${data.amendments.toLocaleString("el-GR")} amendments hidden.`}
+              ? `Μαζί με ${plural(data.amendments, "τροποποίηση", "τροποποιήσεις")}.`
+              : `${plural(data.amendments, "τροποποίηση δεν εμφανίζεται", "τροποποιήσεις δεν εμφανίζονται")}.`}
             {!amendments &&
               !data.complete &&
-              ` KIMDIS has ${(data.total - data.items.length).toLocaleString("el-GR")} more acts that were not read.`}
+              ` Το ΚΗΜΔΗΣ έχει ακόμη ${plural(data.total - data.items.length, "πράξη που δεν διαβάστηκε", "πράξεις που δεν διαβάστηκαν")}.`}
           </span>
           <Button
             variant="outline"
             size="sm"
             onClick={() => setAmendments(!amendments)}
           >
-            {amendments ? "Hide amendments" : "Show amendments"}
+            {amendments ? "Απόκρυψη τροποποιήσεων" : "Εμφάνιση τροποποιήσεων"}
           </Button>
         </div>
       )}
@@ -224,12 +241,12 @@ export function ContractsTable({
         data.jointValueWithoutVat > 0 ||
         data.titledAmendments.count > 0) && (
         <p className="text-xs text-pretty text-muted-foreground">
-          Totals count each contract once. Amendments restate an earlier
-          contract&apos;s value, so they are listed but not added; contracts
-          signed jointly with others count apart, as KIMDIS gives one value for
-          all the contractors.
+          Στα σύνολα κάθε σύμβαση μετράει μία φορά. Οι τροποποιήσεις
+          επαναλαμβάνουν την αξία παλαιότερης σύμβασης, οπότε δεν προστίθενται.
+          Όσες συμβάσεις υπογράφηκαν από κοινού με άλλους αθροίζονται χωριστά,
+          επειδή το ΚΗΜΔΗΣ δίνει μία αξία για όλους τους αναδόχους.
           {data.titledAmendments.count > 0 &&
-            ` Those marked "Amendment?" (${formatEuros(data.titledAmendments.valueWithoutVat)}) are titled as changes to earlier contracts but not linked to them; they are counted, though some only restate an earlier value.`}
+            ` Όσες έχουν την ένδειξη «Τροποποίηση;» (${formatEuros(data.titledAmendments.valueWithoutVat)}) φαίνονται από τον τίτλο τους να αλλάζουν παλαιότερη σύμβαση, χωρίς να συνδέονται με αυτήν. Μετράνε στα σύνολα, αν και κάποιες απλώς επαναλαμβάνουν παλαιότερη αξία.`}
         </p>
       )}
     </div>

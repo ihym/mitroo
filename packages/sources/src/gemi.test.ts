@@ -51,6 +51,21 @@ describe("createGemiClient", () => {
     expect(result.searchResults[0]?.persons?.[0]?.role).toBe("Πρόεδρος Δ.Σ.");
   });
 
+  it("leaves a broken record out of a long read, but counts it", async () => {
+    const fetch = vi.fn(async () =>
+      Response.json({
+        searchMetadata: { totalCount: 9, resultsOffset: 0, resultsSize: "2" },
+        searchResults: [company, { ...company, coNameEl: null }],
+      }),
+    );
+    const gemi = createGemiClient({ apiKey: "test-key", fetch });
+
+    const page = await gemi.scanCompanies({ legalTypes: [1], offset: 200 });
+
+    expect(page.companies).toHaveLength(1);
+    expect(page).toMatchObject({ count: 2, total: 9 });
+  });
+
   it("reads the spaces GEMI puts in a legal entity's person name as none", async () => {
     const fetch = vi.fn(async () => Response.json(company));
     const gemi = createGemiClient({ apiKey: "test-key", fetch });

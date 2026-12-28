@@ -18,6 +18,7 @@ import type {
   StatementsFiling,
 } from "@/shared/overview";
 import type { OwnedCompany, OwnershipGraph } from "@/shared/ownership";
+import type { PersonSearch } from "@/shared/person";
 import type { CompanySearch } from "@/shared/search";
 import type { TenderItem, TenderSearch } from "@/shared/tenders";
 
@@ -317,8 +318,8 @@ const alfaRegister: RegisterCompany = {
     },
   ],
   capital: [
-    { label: "Share capital", value: "1.250.000,00 €" },
-    { label: "Shares (Ονομαστικές, Κοινές)", value: "125.000 of 10,00 €" },
+    { label: "Κεφάλαιο", value: "1.250.000,00 €" },
+    { label: "Μετοχές (Ονομαστικές, Κοινές)", value: "125.000 των 10,00 €" },
   ],
   branches: [990000001001, 990000001002, 990000001003],
   // The search that found the company also brought its first branch.
@@ -420,7 +421,7 @@ const betaRegister: RegisterCompany = {
     },
   ],
   people: [alfaRegister.people[1]!],
-  capital: [{ label: "Share capital", value: "5.000,00 €" }],
+  capital: [{ label: "Κεφάλαιο", value: "5.000,00 €" }],
   branches: [],
   branchDetails: [],
   filings: filings(2),
@@ -694,6 +695,87 @@ export const searchWithoutMatches: CompanySearch = {
   ...searchInGemi,
   query: "ωμέγα",
   matches: [],
+};
+
+// A person's name in companies.
+
+const personRoles: Extract<PersonSearch["roles"], { status: "ok" }> = {
+  status: "ok",
+  asOf: timestamp(-12),
+  possible: 2,
+  checked: 2,
+  full: false,
+  matches: [
+    {
+      person: "ΔΟΚΙΜΑΣΤΙΚΟΣ ΕΤΑΙΡΟΣ",
+      roles: ["Διαχειριστής", "Εταίρος"],
+      since: "2019-09-02",
+      until: null,
+      current: true,
+      share: "60%",
+      company: {
+        name: beta.name!,
+        afm: AFM.beta,
+        legalType: "ΙΚΕ",
+        status: "Ενεργή",
+      },
+    },
+    {
+      person: "ΔΟΚΙΜΑΣΤΙΚΟΣ ΕΤΑΙΡΟΣ ΤΟΥ ΔΟΚΙΜΟΥ",
+      roles: ["Μέλος Δ.Σ."],
+      since: "2012-03-01",
+      until: "2018-06-30",
+      current: false,
+      share: null,
+      company: {
+        name: gamma.name!,
+        afm: AFM.gamma,
+        legalType: "ΑΕ",
+        status: "Διαγραμμένη",
+      },
+    },
+  ],
+};
+
+export const personFound: PersonSearch = {
+  view: "person",
+  query: "ΔΟΚΙΜΑΣΤΙΚΟΣ ΕΤΑΙΡΟΣ",
+  roles: personRoles,
+  soleTraders: {
+    status: "ok",
+    matches: [
+      {
+        name: "ΔΟΚΙΜΑΣΤΙΚΟΣ ΕΤΑΙΡΟΣ",
+        afm: AFM.alfa,
+        detail: "Ενεργή, ΔΟΚΙΜΗΣ",
+      },
+    ],
+    more: false,
+  },
+};
+
+/** More companies may name them than GEMI answered about in one search. */
+export const personInPart: PersonSearch = {
+  ...personFound,
+  roles: { ...personRoles, possible: 23, checked: 8 },
+};
+
+/** A surname alone, while GEMI is too slow for the sole traders as well. */
+export const personShortName: PersonSearch = {
+  ...personFound,
+  query: "ΔΟΚΙΜΑΣΤΙΚΟΣ",
+  roles: { status: "short-name" },
+  soleTraders: {
+    status: "error",
+    message: "GEMI did not answer within 25 seconds",
+  },
+};
+
+export const personNotFound: PersonSearch = {
+  ...personFound,
+  query: "ΔΟΚΙΜΑΣΤΙΚΗ ΑΓΝΩΣΤΗ",
+  roles: { ...personRoles, possible: 1, checked: 1, matches: [] },
+  soleTraders: { status: "ok", matches: [], more: false },
 };
 
 // Comparisons.
@@ -975,6 +1057,11 @@ export function answer(
             "Not in GEMI.",
           );
     }
+    case "find_person":
+      return result(
+        { ...personFound, query: String(args.name) },
+        "Companies naming a person.",
+      );
     case "company_branches": {
       const wanted = new Set(args.arGemi as number[]);
       return result(

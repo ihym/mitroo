@@ -13,6 +13,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { FetchLike } from "@mitroo/sources/http";
+import { LOOKUP_ASSET } from "./people-lookup";
 
 const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
@@ -427,9 +428,10 @@ export function cacheDir(
   return join(env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "mitroo");
 }
 
-/** Deletes the cache file and its write-ahead log; the folder stays. */
+/** Deletes what mitroo keeps on disk; the folder stays. */
 export function clearCache(dir: string): void {
   for (const suffix of ["", "-wal", "-shm"]) {
     rmSync(join(dir, `${CACHE_FILE}${suffix}`), { force: true });
   }
+  rmSync(join(dir, LOOKUP_ASSET), { force: true });
 }

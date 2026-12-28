@@ -13,12 +13,15 @@ import type { BodyOverview } from "@/shared/body";
 import type { CompanyComparison } from "@/shared/compare";
 import type { CompanyOverview } from "@/shared/overview";
 import type { OwnershipGraph } from "@/shared/ownership";
+import type { PersonSearch } from "@/shared/person";
 import type { CompanySearch } from "@/shared/search";
 import type { TenderSearch } from "@/shared/tenders";
 import { BodyView } from "./body-view";
 import { CompanyView } from "./company-view";
 import { CompareView } from "./compare-view";
+import { plural } from "./format";
 import { OwnershipView } from "./ownership-view";
+import { PersonView } from "./person-view";
 import { SearchView } from "./search-view";
 import { TendersView } from "./tenders-view";
 
@@ -34,6 +37,7 @@ export type View =
       ownership?: OwnershipGraph;
     }
   | { kind: "ownership"; graph: OwnershipGraph; back?: Back }
+  | { kind: "person"; search: PersonSearch; back?: Back }
   | { kind: "compare"; comparison: CompanyComparison }
   | { kind: "body"; overview: BodyOverview }
   | { kind: "tenders"; search: TenderSearch }
@@ -53,20 +57,20 @@ export function Widget() {
     onAppCreated: (app) => {
       const showInput = (args?: Record<string, unknown>) => {
         if (typeof args?.afm === "string") {
-          setView({ kind: "waiting", label: `Looking up ΑΦΜ ${args.afm}…` });
+          setView({ kind: "waiting", label: `Αναζήτηση για ΑΦΜ ${args.afm}…` });
         } else if (typeof args?.name === "string") {
-          setView({ kind: "waiting", label: `Searching for “${args.name}”…` });
+          setView({ kind: "waiting", label: `Αναζήτηση για «${args.name}»…` });
         } else if (typeof args?.body === "string") {
-          setView({ kind: "waiting", label: `Looking up ${args.body}…` });
+          setView({ kind: "waiting", label: `Αναζήτηση φορέα: ${args.body}…` });
         } else if (Array.isArray(args?.afms)) {
           setView({
             kind: "waiting",
-            label: `Comparing ${args.afms.length} companies…`,
+            label: `Σύγκριση ${plural(args.afms.length, "εταιρείας", "εταιρειών")}…`,
           });
         } else if (typeof args?.keywords === "string") {
           setView({
             kind: "waiting",
-            label: `Looking for open tenders: “${args.keywords}”…`,
+            label: `Αναζήτηση ανοιχτών διαγωνισμών για «${args.keywords}»…`,
           });
         }
       };
@@ -74,7 +78,7 @@ export function Widget() {
       app.ontoolinput = (params) => showInput(params.arguments);
       app.ontoolresult = (result) => setView(viewOf(result));
       app.ontoolcancelled = () =>
-        setView({ kind: "error", message: "The lookup was cancelled." });
+        setView({ kind: "error", message: "Η αναζήτηση ακυρώθηκε." });
     },
   });
   useHostStyles(app, app?.getHostContext());
@@ -103,7 +107,7 @@ export function Screen({
 }) {
   async function openCompany(afm: string, back: Back, year?: number | null) {
     if (!app) return;
-    setView({ kind: "waiting", label: `Looking up ΑΦΜ ${afm}…` });
+    setView({ kind: "waiting", label: `Αναζήτηση για ΑΦΜ ${afm}…` });
     try {
       const result = await app.callServerTool({
         name: "company_overview",
@@ -111,6 +115,27 @@ export function Screen({
       });
       setView(viewOf(result, back));
       // Tell the model which company the person opened.
+      if (!result.isError) {
+        void app.updateModelContext({ content: result.content });
+      }
+    } catch (error) {
+      setView({ kind: "error", message: String(error) });
+    }
+  }
+
+  /**
+   * Looks for other companies naming someone a company lists, or for the same
+   * name again: each search in a new minute has more companies checked.
+   */
+  async function openPerson(name: string, back?: Back) {
+    if (!app) return;
+    setView({ kind: "waiting", label: `Αναζήτηση για «${name}»…` });
+    try {
+      const result = await app.callServerTool({
+        name: "find_person",
+        arguments: { name },
+      });
+      setView(viewOf(result, back));
       if (!result.isError) {
         void app.updateModelContext({ content: result.content });
       }
@@ -136,7 +161,22 @@ export function Screen({
         <SearchView
           search={view.search}
           onOpen={(afm) =>
-            void openCompany(afm, { label: "Search results", view })
+            void openCompany(afm, { label: "Αποτελέσματα αναζήτησης", view })
+          }
+        />
+      ) : view.kind === "person" && app ? (
+        <PersonView
+          app={app}
+          search={view.search}
+          onAgain={() => void openPerson(view.search.query, view.back)}
+          onOpen={(afm) =>
+            void openCompany(afm, { label: view.search.query, view })
+          }
+          back={
+            view.back && {
+              label: view.back.label,
+              onBack: () => view.back && setView(view.back.view),
+            }
           }
         />
       ) : view.kind === "compare" && app ? (
@@ -147,7 +187,7 @@ export function Screen({
           onOpen={(afm) =>
             void openCompany(
               afm,
-              { label: "Comparison", view },
+              { label: "Σύγκριση", view },
               view.comparison.period.year,
             )
           }
@@ -160,7 +200,7 @@ export function Screen({
           onOpen={(afm) =>
             void openCompany(
               afm,
-              { label: "Public body", view },
+              { label: "Δημόσιος φορέας", view },
               view.overview.period.year,
             )
           }
@@ -176,7 +216,10 @@ export function Screen({
           app={app}
           graph={view.graph}
           onResult={(result) => setView(viewOf(result, view.back))}
-          onOpen={(afm) => void openCompany(afm, { label: "Ownership", view })}
+          onOpen={(afm) => void openCompany(afm, { label: "Ιδιοκτησία", view })}
+          onPerson={(name) =>
+            void openPerson(name, { label: "Ιδιοκτησία", view })
+          }
           back={
             view.back && {
               label: view.back.label,
@@ -198,6 +241,12 @@ export function Screen({
             void openCompany(afm, {
               label: view.overview.name ?? `ΑΦΜ ${view.overview.afm}`,
               view: { ...view, tab: "ownership", ownership },
+            })
+          }
+          onPerson={(name, tab, ownership) =>
+            void openPerson(name, {
+              label: view.overview.name ?? `ΑΦΜ ${view.overview.afm}`,
+              view: { ...view, tab, ownership },
             })
           }
           back={
@@ -222,6 +271,7 @@ function viewOf(result: CallToolResult, back?: Back): View {
     | BodyOverview
     | TenderSearch
     | OwnershipGraph
+    | PersonSearch
     | undefined;
   if (!result.isError) {
     switch (data?.view) {
@@ -237,12 +287,14 @@ function viewOf(result: CallToolResult, back?: Back): View {
         return { kind: "tenders", search: data };
       case "ownership":
         return { kind: "ownership", graph: data, back };
+      case "person":
+        return { kind: "person", search: data, back };
     }
   }
   const text = result.content?.find((block) => block.type === "text");
   return {
     kind: "error",
-    message: text?.type === "text" ? text.text : "The lookup failed.",
+    message: text?.type === "text" ? text.text : "Η αναζήτηση απέτυχε.",
   };
 }
 
@@ -251,7 +303,7 @@ function Waiting({ label }: { label?: string }) {
     <div className="flex flex-col gap-4" aria-busy="true">
       <div className="flex flex-col gap-2">
         <p className="text-sm text-muted-foreground">
-          {label ?? "Looking up the company…"}
+          {label ?? "Αναζήτηση στα μητρώα…"}
         </p>
         <Skeleton className="h-6 w-64" />
       </div>
@@ -268,7 +320,7 @@ function Waiting({ label }: { label?: string }) {
 function Failure({ message }: { message: string }) {
   return (
     <Alert variant="destructive">
-      <AlertTitle>Couldn't load this</AlertTitle>
+      <AlertTitle>Δεν ήταν δυνατή η φόρτωση</AlertTitle>
       <AlertDescription>{message}</AlertDescription>
     </Alert>
   );

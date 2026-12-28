@@ -29,7 +29,7 @@ import {
   type RegisterSection,
   type StatementsFiling,
 } from "@/shared/overview";
-import { formatDate, isActive } from "./format";
+import { formatDate, isActive, plural } from "./format";
 import { GemiKeyMissing, MoreRows, NothingFound, PAGE } from "./parts";
 
 /** The Register tab's message when GEMI has nothing to show. */
@@ -43,7 +43,7 @@ export function RegisterUnavailable({
   if (register.status === "error") {
     return (
       <Alert variant="destructive">
-        <AlertTitle>GEMI did not answer</AlertTitle>
+        <AlertTitle>Το ΓΕΜΗ δεν απάντησε</AlertTitle>
         <AlertDescription>{register.message}</AlertDescription>
       </Alert>
     );
@@ -51,12 +51,12 @@ export function RegisterUnavailable({
   return register.status === "no-key" ? (
     <GemiKeyMissing
       app={app}
-      needs="Registration details, people, filings and branches need"
+      needs="Τα στοιχεία μητρώου, τα πρόσωπα, οι πράξεις και τα υποκαταστήματα χρειάζονται"
     />
   ) : (
     <NothingFound
-      title="Not in GEMI"
-      description="The business register has no company with this tax ID."
+      title="Δεν υπάρχει στο ΓΕΜΗ"
+      description="Το Γενικό Εμπορικό Μητρώο δεν έχει εταιρεία με αυτό το ΑΦΜ."
     />
   );
 }
@@ -76,7 +76,7 @@ export function MapButton({
       onClick={() => void app.openLink({ url: mapUrl(...parts) })}
     >
       <MapPinIcon data-icon="inline-start" />
-      Map
+      Χάρτης
     </Button>
   );
 }
@@ -89,19 +89,19 @@ export function RegisterPanel({
   company: RegisterCompany;
 }) {
   const facts: [string, ReactNode][] = [
-    ["Legal form", company.legalType],
+    ["Νομική μορφή", company.legalType],
     [
-      "Status",
+      "Κατάσταση",
       company.status &&
-        `${company.status}${company.statusSince ? ` since ${formatDate(company.statusSince)}` : ""}`,
+        `${company.status}${company.statusSince ? ` από ${formatDate(company.statusSince)}` : ""}`,
     ],
     [
-      "Incorporated",
+      "Σύσταση",
       company.incorporationDate && formatDate(company.incorporationDate),
     ],
-    ["GEMI office", company.gemiOffice],
+    ["Υπηρεσία ΓΕΜΗ", company.gemiOffice],
     [
-      "Address",
+      "Διεύθυνση",
       company.address && (
         <span className="flex flex-wrap items-center gap-x-2">
           {company.address}
@@ -113,7 +113,7 @@ export function RegisterPanel({
       ),
     ],
     [
-      "Website",
+      "Ιστοσελίδα",
       company.website && (
         <Button
           variant="link"
@@ -126,8 +126,8 @@ export function RegisterPanel({
         </Button>
       ),
     ],
-    ["Email", company.email],
-    ["Objective", company.objective && <Objective text={company.objective} />],
+    ["Ηλ. ταχυδρομείο", company.email],
+    ["Σκοπός", company.objective && <Objective text={company.objective} />],
   ];
   return (
     <div className="flex flex-col gap-4">
@@ -144,7 +144,7 @@ export function RegisterPanel({
 
       {company.otherNames.length > 0 && (
         <section className="flex flex-col gap-1.5">
-          <h2 className="text-sm font-medium">Also known as</h2>
+          <h2 className="text-sm font-medium">Άλλες επωνυμίες και τίτλοι</h2>
           <div className="flex flex-wrap gap-1.5">
             {company.otherNames.map((name) => (
               <Badge key={name} variant="outline">
@@ -159,8 +159,8 @@ export function RegisterPanel({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-28">Activity code</TableHead>
-              <TableHead>Description</TableHead>
+              <TableHead className="w-28">ΚΑΔ</TableHead>
+              <TableHead>Περιγραφή</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -186,7 +186,7 @@ export function RegisterPanel({
 
       {company.capital.length > 0 && (
         <section className="flex flex-col gap-1.5">
-          <h2 className="text-sm font-medium">Capital</h2>
+          <h2 className="text-sm font-medium">Κεφάλαιο</h2>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
             {company.capital.map((fact) => (
               <div key={fact.label} className="contents">
@@ -201,7 +201,16 @@ export function RegisterPanel({
   );
 }
 
-export function PeoplePanel({ company }: { company: RegisterCompany }) {
+/** How a person signs for the company. */
+const SIGNS = { alone: "Μεμονωμένα", jointly: "Από κοινού" };
+
+export function PeoplePanel({
+  company,
+  onPerson,
+}: {
+  company: RegisterCompany;
+  onPerson: (name: string) => void;
+}) {
   const [showFormer, setShowFormer] = useState(false);
   const current = company.people.filter((person) => person.current);
   const former = company.people.filter((person) => !person.current);
@@ -211,8 +220,8 @@ export function PeoplePanel({ company }: { company: RegisterCompany }) {
   if (!company.people.length) {
     return (
       <NothingFound
-        title="No people listed"
-        description="GEMI lists no administrators or partners for this company."
+        title="Δεν αναφέρονται πρόσωπα"
+        description="Το ΓΕΜΗ δεν έχει μέλη Δ.Σ., διαχειριστές ή εταίρους για αυτή την εταιρεία."
       />
     );
   }
@@ -221,11 +230,16 @@ export function PeoplePanel({ company }: { company: RegisterCompany }) {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Person</TableHead>
-            <TableHead>Role</TableHead>
-            <TableHead className="w-24">Since</TableHead>
-            <TableHead className="w-20">Signs</TableHead>
-            {shares && <TableHead className="w-16 text-right">Share</TableHead>}
+            <TableHead>Πρόσωπο</TableHead>
+            <TableHead>Ιδιότητα</TableHead>
+            {/* On a phone these two go under the role. */}
+            <TableHead className="hidden w-24 sm:table-cell">Από</TableHead>
+            <TableHead className="hidden w-20 sm:table-cell">
+              Υπογράφει
+            </TableHead>
+            {shares && (
+              <TableHead className="w-16 text-right">Ποσοστό</TableHead>
+            )}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -235,29 +249,43 @@ export function PeoplePanel({ company }: { company: RegisterCompany }) {
               className={person.current ? undefined : "text-muted-foreground"}
             >
               <TableCell className="whitespace-normal">
-                {person.name}
-                {person.kind === "company" && (
-                  <Badge variant="outline" className="ml-1.5">
-                    Company
-                  </Badge>
+                {person.kind === "company" ? (
+                  <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                    {person.name}
+                    <Badge variant="outline">Εταιρεία</Badge>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className="cursor-pointer rounded-sm text-left underline decoration-muted-foreground/50 underline-offset-4 hover:decoration-current focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                    title="Αναζήτηση του ονόματος σε άλλες εταιρείες"
+                    onClick={() => onPerson(person.name)}
+                  >
+                    {person.name}
+                  </button>
                 )}
               </TableCell>
               <TableCell className="whitespace-normal">
                 {person.role ?? "—"}
                 {person.until &&
                   (person.current
-                    ? ` (term to ${formatDate(person.until)})`
-                    : ` (until ${formatDate(person.until)})`)}
+                    ? ` (θητεία έως ${formatDate(person.until)})`
+                    : ` (έως ${formatDate(person.until)})`)}
+                <span className="block text-xs text-muted-foreground sm:hidden">
+                  {[
+                    person.since && `από ${formatDate(person.since)}`,
+                    person.representation &&
+                      `υπογράφει ${SIGNS[person.representation].toLowerCase()}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
               </TableCell>
-              <TableCell className="tabular-nums">
+              <TableCell className="hidden tabular-nums sm:table-cell">
                 {person.since ? formatDate(person.since) : "—"}
               </TableCell>
-              <TableCell>
-                {person.representation === "alone"
-                  ? "Alone"
-                  : person.representation === "jointly"
-                    ? "Jointly"
-                    : "—"}
+              <TableCell className="hidden sm:table-cell">
+                {person.representation ? SIGNS[person.representation] : "—"}
               </TableCell>
               {shares && (
                 <TableCell className="text-right tabular-nums">
@@ -276,8 +304,8 @@ export function PeoplePanel({ company }: { company: RegisterCompany }) {
           onClick={() => setShowFormer(!showFormer)}
         >
           {showFormer
-            ? "Hide former roles"
-            : `Show former roles (${former.length})`}
+            ? "Απόκρυψη παλαιότερων ιδιοτήτων"
+            : `Εμφάνιση παλαιότερων ιδιοτήτων (${former.length})`}
         </Button>
       )}
     </div>
@@ -295,8 +323,8 @@ export function HistoryPanel({
   if (!company.filings.length) {
     return (
       <NothingFound
-        title="No filings"
-        description="GEMI lists no decisions or founding documents for this company."
+        title="Δεν υπάρχουν πράξεις"
+        description="Το ΓΕΜΗ δεν έχει αποφάσεις ή έγγραφα σύστασης για αυτή την εταιρεία."
       />
     );
   }
@@ -307,13 +335,13 @@ export function HistoryPanel({
       )}
       <section className="flex flex-col gap-2">
         {company.statements.length > 0 && (
-          <h2 className="text-sm font-medium">All filings</h2>
+          <h2 className="text-sm font-medium">Όλες οι πράξεις</h2>
         )}
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-24">Registered</TableHead>
-              <TableHead>Filing</TableHead>
+              <TableHead className="w-24">Καταχώριση</TableHead>
+              <TableHead>Πράξη</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -332,11 +360,11 @@ export function HistoryPanel({
                           filing.url && void app.openLink({ url: filing.url })
                         }
                       >
-                        {filing.subject ?? "Filing"}
+                        {filing.subject ?? "Πράξη"}
                       </Button>
                     ) : (
                       <span className="font-medium">
-                        {filing.subject ?? "Filing"}
+                        {filing.subject ?? "Πράξη"}
                       </span>
                     )}
                     {filing.summary && (
@@ -378,13 +406,13 @@ function Statements({ app, company }: { app: App; company: RegisterCompany }) {
   const canAsk = Boolean(app.getHostCapabilities()?.message);
 
   function ask(filing: StatementsFiling) {
-    const year = filing.year ? `${filing.year} ` : "";
+    const year = filing.year ? ` της χρήσης ${filing.year}` : "";
     void app.sendMessage({
       role: "user",
       content: [
         {
           type: "text",
-          text: `Read the ${year}financial statements of ${company.name} filed with GEMI (read_document with arGemi ${company.arGemi} and ΚΑΚ ${filing.kak}) and summarise turnover, profit before tax, net profit, equity and total assets.`,
+          text: `Διάβασε τις οικονομικές καταστάσεις${year} της εταιρείας ${company.name} από το ΓΕΜΗ (read_document με arGemi ${company.arGemi} και ΚΑΚ ${filing.kak}) και δώσε μου συνοπτικά τον κύκλο εργασιών, τα κέρδη προ φόρων, τα καθαρά κέρδη, τα ίδια κεφάλαια και το σύνολο ενεργητικού.`,
         },
       ],
     });
@@ -392,14 +420,14 @@ function Statements({ app, company }: { app: App; company: RegisterCompany }) {
 
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-sm font-medium">Financial statements</h2>
+      <h2 className="text-sm font-medium">Οικονομικές καταστάσεις</h2>
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="w-16">Year</TableHead>
-            <TableHead className="w-24">Filed</TableHead>
+            <TableHead className="w-16">Χρήση</TableHead>
+            <TableHead className="w-24">Καταχώριση</TableHead>
             <TableHead>
-              <span className="sr-only">Actions</span>
+              <span className="sr-only">Ενέργειες</span>
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -422,16 +450,17 @@ function Statements({ app, company }: { app: App; company: RegisterCompany }) {
                         filing.url && void app.openLink({ url: filing.url })
                       }
                     >
-                      Download
+                      Λήψη
                     </Button>
                   )}
                   {canAsk && (
                     <Button
                       variant="outline"
                       size="sm"
+                      title="Ζητά από τον βοηθό να διαβάσει το αρχείο στη συνομιλία"
                       onClick={() => ask(filing)}
                     >
-                      Read in chat
+                      Σύνοψη
                     </Button>
                   )}
                 </div>
@@ -447,10 +476,11 @@ function Statements({ app, company }: { app: App; company: RegisterCompany }) {
         onMore={() => setShown(shown + PAGE)}
       />
       <p className="text-xs text-pretty text-muted-foreground">
-        The year is the one before the meeting that approved the statements;
-        each file&apos;s first page states it. GEMI sends the files as
-        downloads, PDFs of a few megabytes. Some companies file scans, which
-        cannot be read as text.
+        Ως χρήση εμφανίζεται το έτος πριν από τη συνέλευση που ενέκρινε τις
+        καταστάσεις. Η πρώτη σελίδα κάθε αρχείου τη γράφει με ακρίβεια. Το ΓΕΜΗ
+        στέλνει τα αρχεία για λήψη, σε PDF λίγων MB. Κάποιες εταιρείες
+        καταθέτουν σαρωμένα έγγραφα, που δεν διαβάζονται ως κείμενο.
+        {canAsk && " Με τη «Σύνοψη» ο βοηθός διαβάζει το αρχείο στη συνομιλία."}
       </p>
     </section>
   );
@@ -493,7 +523,7 @@ export function BranchesPanel({
     <div className="flex flex-col gap-3">
       {state.status === "error" && (
         <Alert variant="destructive">
-          <AlertTitle>Couldn't load every branch</AlertTitle>
+          <AlertTitle>Δεν φορτώθηκαν όλα τα υποκαταστήματα</AlertTitle>
           <AlertDescription>{state.message}</AlertDescription>
         </Alert>
       )}
@@ -536,11 +566,11 @@ export function BranchesPanel({
       {left > 0 && (
         <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           {state.status === "loading"
-            ? `Loading ${left} more branches from GEMI, which answers 8 requests a minute, so this can take a while.`
-            : `${left} more branches not loaded yet.`}
+            ? `${left === 1 ? "Φορτώνεται" : "Φορτώνονται"} ακόμη ${plural(left, "υποκατάστημα", "υποκαταστήματα")}. Το ΓΕΜΗ απαντά σε 8 ερωτήματα το λεπτό, οπότε ίσως αργήσει.`
+            : `${plural(left, "υποκατάστημα δεν έχει", "υποκαταστήματα δεν έχουν")} φορτωθεί ακόμη.`}
           {state.status !== "loading" && onMore && (
             <Button variant="outline" size="sm" onClick={onMore}>
-              Load more
+              Φόρτωση περισσότερων
             </Button>
           )}
         </p>
@@ -565,7 +595,7 @@ function Objective({ text }: { text: string }) {
         className="h-auto p-0"
         onClick={() => setOpen(!open)}
       >
-        {open ? "Show less" : "Show all"}
+        {open ? "Λιγότερα" : "Όλο το κείμενο"}
       </Button>
     </span>
   );

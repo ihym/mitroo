@@ -11,7 +11,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Waiting: Story = {
   name: "Waiting for the result",
-  args: { view: { kind: "waiting", label: "Searching for “δοκιμ”…" } },
+  args: { view: { kind: "waiting", label: "Αναζήτηση για «δοκιμ»…" } },
 };
 
 export const Failed: Story = {
@@ -26,5 +26,5 @@ export const Failed: Story = {
 
 export const Cancelled: Story = {
   name: "Lookup cancelled",
-  args: { view: { kind: "error", message: "The lookup was cancelled." } },
+  args: { view: { kind: "error", message: "Η αναζήτηση ακυρώθηκε." } },
 };

@@ -1,6 +1,6 @@
 // Who owns a company, drawn as a graph: the company at the bottom, its
 // owners above it, and above each partner company its own owners. Companies
-// open their overview; people end a branch.
+// open their overview; people end a branch and open a search for their name.
 
 import type { App } from "@modelcontextprotocol/ext-apps";
 import type { CallToolResult } from "@modelcontextprotocol/client";
@@ -32,19 +32,21 @@ export function OwnershipPanel({
   app,
   state,
   onOpen,
+  onPerson,
   onRetry,
 }: {
   app: App;
   state: OwnershipState;
   onOpen: (afm: string) => void;
+  onPerson: (name: string) => void;
   onRetry: () => void;
 }) {
   if (state.status === "idle" || state.status === "loading") {
     return (
       <div className="flex flex-col gap-2" aria-busy="true">
         <p className="text-xs text-muted-foreground">
-          Following partner companies in GEMI, which answers 8 requests a
-          minute, so this can take a while.
+          Αναζήτηση των εταιρειών που είναι εταίροι ή μέτοχοι. Το ΓΕΜΗ απαντά σε
+          8 ερωτήματα το λεπτό, οπότε ίσως αργήσει.
         </p>
         <Skeleton className="h-56" />
       </div>
@@ -58,6 +60,7 @@ export function OwnershipPanel({
       app={app}
       graph={state.graph}
       onOpen={onOpen}
+      onPerson={onPerson}
       onRetry={onRetry}
     />
   );
@@ -68,12 +71,14 @@ export function OwnershipView({
   app,
   graph,
   onOpen,
+  onPerson,
   onResult,
   back,
 }: {
   app: App;
   graph: OwnershipGraph;
   onOpen: (afm: string) => void;
+  onPerson: (name: string) => void;
   onResult: (result: CallToolResult) => void;
   back?: { label: string; onBack: () => void };
 }) {
@@ -110,7 +115,7 @@ export function OwnershipView({
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="text-lg leading-tight font-semibold text-balance">
-            {root ? `Who owns ${root.name}` : `Ownership of ΑΦΜ ${graph.afm}`}
+            {root ? `Ιδιοκτησία: ${root.name}` : `Ιδιοκτησία: ΑΦΜ ${graph.afm}`}
           </h1>
           <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground tabular-nums">
             <span>ΑΦΜ {graph.afm}</span>
@@ -119,7 +124,7 @@ export function OwnershipView({
         </div>
         {root && (
           <Button variant="outline" size="sm" onClick={() => onOpen(root.afm)}>
-            Open overview
+            Επισκόπηση
           </Button>
         )}
       </header>
@@ -127,6 +132,7 @@ export function OwnershipView({
         app={app}
         graph={graph}
         onOpen={onOpen}
+        onPerson={onPerson}
         onRetry={() => void reload(false)}
       />
       <footer className="flex flex-col gap-2 text-xs text-muted-foreground">
@@ -136,8 +142,7 @@ export function OwnershipView({
           onRefresh={() => void reload(true)}
         />
         <p className="text-pretty">
-          Source: GEMI business register (ODC-BY 1.0), current partners and
-          shareholders.
+          Πηγή: ΓΕΜΗ (ODC-BY 1.0), σημερινοί εταίροι και μέτοχοι.
         </p>
       </footer>
     </div>
@@ -148,11 +153,13 @@ function OwnershipResult({
   app,
   graph,
   onOpen,
+  onPerson,
   onRetry,
 }: {
   app: App;
   graph: OwnershipGraph;
   onOpen: (afm: string) => void;
+  onPerson: (name: string) => void;
   onRetry: () => void;
 }) {
   const { result } = graph;
@@ -160,13 +167,13 @@ function OwnershipResult({
     return <Failed message={result.message} onRetry={onRetry} />;
   }
   if (result.status === "no-key") {
-    return <GemiKeyMissing app={app} needs="Ownership needs" />;
+    return <GemiKeyMissing app={app} needs="Η ιδιοκτησία χρειάζεται" />;
   }
   if (result.status === "not-found") {
     return (
       <NothingFound
-        title="Not in GEMI"
-        description="The business register has no company with this tax ID."
+        title="Δεν υπάρχει στο ΓΕΜΗ"
+        description="Το Γενικό Εμπορικό Μητρώο δεν έχει εταιρεία με αυτό το ΑΦΜ."
       />
     );
   }
@@ -174,11 +181,11 @@ function OwnershipResult({
   if (!root.owners.length) {
     return (
       <NothingFound
-        title="No partners listed"
+        title="Δεν αναφέρονται εταίροι"
         description={
           /ΑΕ/.test(root.legalType ?? "")
-            ? "GEMI lists no partners or shareholders for this company. For a public limited company (ΑΕ) it usually lists only the board, which the People tab shows."
-            : "GEMI lists no current partners or shareholders for this company."
+            ? "Το ΓΕΜΗ δεν αναφέρει εταίρους ή μετόχους για αυτή την εταιρεία. Για τις ΑΕ δίνει συνήθως μόνο το Δ.Σ., που φαίνεται στην καρτέλα «Πρόσωπα»."
+            : "Το ΓΕΜΗ δεν αναφέρει σημερινούς εταίρους ή μετόχους για αυτή την εταιρεία."
         }
       />
     );
@@ -186,7 +193,7 @@ function OwnershipResult({
   const notes = notesOf(root);
   return (
     <div className="flex flex-col gap-3">
-      <Graph root={root} onOpen={onOpen} />
+      <Graph root={root} onOpen={onOpen} onPerson={onPerson} />
       {notes.length > 0 && (
         <ul className="flex flex-col gap-2 text-xs">
           {notes.map((note) => (
@@ -220,7 +227,7 @@ function OwnershipResult({
                   className="self-start"
                   onClick={onRetry}
                 >
-                  Try again
+                  Δοκιμάστε ξανά
                 </Button>
               )}
             </li>
@@ -228,10 +235,10 @@ function OwnershipResult({
         </ul>
       )}
       <p className="text-xs text-pretty text-muted-foreground">
-        Current partners and shareholders as GEMI lists them, and the share
-        where it states one. GEMI names a partner company without its tax ID, so
-        each is found by its name. People end a branch: their other companies
-        are not looked up.
+        Οι σημερινοί εταίροι και μέτοχοι όπως τους αναφέρει το ΓΕΜΗ, με το
+        ποσοστό όπου το δίνει. Για τις εταιρείες που είναι εταίροι ή μέτοχοι το
+        ΓΕΜΗ δεν γράφει ΑΦΜ, οπότε εντοπίστηκαν με την επωνυμία τους. Πατήστε σε
+        ένα πρόσωπο για να αναζητήσετε το όνομά του σε άλλες εταιρείες.
       </p>
     </div>
   );
@@ -246,11 +253,11 @@ function Failed({
 }) {
   return (
     <Alert variant="destructive">
-      <AlertTitle>GEMI did not answer</AlertTitle>
+      <AlertTitle>Το ΓΕΜΗ δεν απάντησε</AlertTitle>
       <AlertDescription className="flex flex-col items-start gap-2">
         {message}
         <Button variant="outline" size="sm" onClick={onRetry}>
-          Try again
+          Δοκιμάστε ξανά
         </Button>
       </AlertDescription>
     </Alert>
@@ -323,9 +330,11 @@ function layout(root: OwnedCompany): {
 function Graph({
   root,
   onOpen,
+  onPerson,
 }: {
   root: OwnedCompany;
   onOpen: (afm: string) => void;
+  onPerson: (name: string) => void;
 }) {
   const { nodes, width, height } = layout(root);
   const rootCentre = nodes[0]!.x + NODE_WIDTH / 2;
@@ -345,7 +354,7 @@ function Graph({
     <div ref={startAtRoot} className="-mx-1 overflow-x-auto px-1 pt-3 pb-1">
       <div
         role="group"
-        aria-label={`Who owns ${root.name}`}
+        aria-label={`Ιδιοκτησία: ${root.name}`}
         className="relative mx-auto"
         style={{ width, height }}
       >
@@ -374,7 +383,12 @@ function Graph({
           })}
         </svg>
         {nodes.map((node) => (
-          <Node key={node.key} node={node} onOpen={onOpen} />
+          <Node
+            key={node.key}
+            node={node}
+            onOpen={onOpen}
+            onPerson={onPerson}
+          />
         ))}
       </div>
     </div>
@@ -384,9 +398,11 @@ function Graph({
 function Node({
   node,
   onOpen,
+  onPerson,
 }: {
   node: Placed;
   onOpen: (afm: string) => void;
+  onPerson: (name: string) => void;
 }) {
   const { owner, company } = node;
   const holder = owner?.holder;
@@ -403,19 +419,19 @@ function Node({
       : null;
   // The share first: roles run long and are cut.
   const relation = owner
-    ? [owner.share, owner.roles.join(", ") || (isPerson ? "Partner" : null)]
+    ? [owner.share, owner.roles.join(", ") || (isPerson ? "Εταίρος" : null)]
         .filter(Boolean)
         .join(" · ")
     : [company?.legalType, company?.status].filter(Boolean).join(" · ");
   const detail = unresolved
     ? {
-        "not-in-gemi": "Not in GEMI",
-        several: "Several in GEMI",
-        limit: "Not followed",
-        failed: "Lookup failed",
+        "not-in-gemi": "Δεν υπάρχει στο ΓΕΜΗ",
+        several: "Πολλές στο ΓΕΜΗ",
+        limit: "Δεν αναζητήθηκε",
+        failed: "Χωρίς απάντηση",
       }[unresolved.reason]
     : holder?.kind === "company" && "repeat" in holder
-      ? "Shown above"
+      ? "Εμφανίζεται ήδη"
       : null;
   const inactive =
     company?.status && !isActive(company.status) ? company.status : null;
@@ -424,7 +440,7 @@ function Node({
     name,
     relation,
     detail ?? inactive,
-    node.below && `of ${node.below.company?.name ?? ""}`,
+    node.below && `στην εταιρεία ${node.below.company?.name ?? ""}`,
   ]
     .filter(Boolean)
     .join(", ");
@@ -463,8 +479,17 @@ function Node({
     width: NODE_WIDTH,
     height: NODE_HEIGHT,
   };
-  // The company asked about is already open; the others open their overview.
-  return afm && owner ? (
+  // The company asked about is already open; the others open their overview,
+  // and a person the companies naming them.
+  const action = isPerson
+    ? {
+        hint: "Αναζήτηση του ονόματος σε άλλες εταιρείες",
+        run: () => onPerson(name),
+      }
+    : afm && owner
+      ? { hint: "Άνοιγμα επισκόπησης", run: () => onOpen(afm) }
+      : null;
+  return action ? (
     <button
       type="button"
       className={cn(
@@ -472,9 +497,9 @@ function Node({
         "cursor-pointer transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
       )}
       style={style}
-      title={`${label}. Open its overview.`}
-      aria-label={`${label}. Open its overview.`}
-      onClick={() => onOpen(afm)}
+      title={`${label}. ${action.hint}.`}
+      aria-label={`${label}. ${action.hint}.`}
+      onClick={action.run}
     >
       {content}
     </button>
@@ -514,7 +539,7 @@ function notesOf(company: OwnedCompany, key = "root"): Note[] {
           {
             key: here,
             name: owner.name,
-            text: "no company by this name in GEMI, as for one registered abroad.",
+            text: "το ΓΕΜΗ δεν έχει εταιρεία με αυτή την επωνυμία, ίσως επειδή η έδρα της είναι στο εξωτερικό.",
           },
         ];
       case "several":
@@ -522,7 +547,7 @@ function notesOf(company: OwnedCompany, key = "root"): Note[] {
           {
             key: here,
             name: owner.name,
-            text: `${unresolved.candidates.length} companies in GEMI share this name, and nothing tells which one, so it was not followed. Open one to check:`,
+            text: `${unresolved.candidates.length} εταιρείες στο ΓΕΜΗ έχουν αυτή την επωνυμία και δεν προκύπτει ποια είναι, οπότε η αναζήτηση σταμάτησε εδώ. Ανοίξτε μία για να δείτε:`,
             candidates: unresolved.candidates,
           },
         ];
@@ -531,7 +556,7 @@ function notesOf(company: OwnedCompany, key = "root"): Note[] {
           {
             key: here,
             name: owner.name,
-            text: `not looked up, as one lookup follows three levels and eight partner companies at most. Open ${company.name} to go further.`,
+            text: `δεν αναζητήθηκε, επειδή κάθε αναζήτηση φτάνει έως τρία επίπεδα και οκτώ εταιρείες. Για να συνεχίσετε, ανοίξτε την εταιρεία ${company.name}.`,
           },
         ];
       case "failed":
@@ -539,7 +564,7 @@ function notesOf(company: OwnedCompany, key = "root"): Note[] {
           {
             key: here,
             name: owner.name,
-            text: `GEMI did not answer (${unresolved.message}).`,
+            text: `το ΓΕΜΗ δεν απάντησε (${unresolved.message}).`,
             retry: true,
           },
         ];

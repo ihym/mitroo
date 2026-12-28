@@ -116,7 +116,7 @@ async function findInGemi(
     const title = titles.find((other) => other !== company.coNameEl);
     const via =
       rank < 3 && ranks[0]! > rank && matched > titles.length
-        ? `Latin name ${names[matched]}`
+        ? `με λατινικά ${names[matched]}`
         : null;
     ranked.set(company.afm, {
       rank,
@@ -125,9 +125,9 @@ async function findInGemi(
         afm: company.afm,
         detail:
           [
-            title && `trading name ${title}`,
+            title && `διακριτικός τίτλος ${title}`,
             via,
-            rank === 3 ? "similar spelling" : null,
+            rank === 3 ? "παρόμοια γραφή" : null,
             company.status?.descr,
             company.municipality?.descr,
           ]

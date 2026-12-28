@@ -165,7 +165,7 @@ export async function loadBodyPayments(
       const person = likelyPerson(name ?? "", receiver.afm);
       return {
         afm: person ? null : receiver.afm,
-        name: name ?? (person ? "An individual" : (receiver.afm ?? "Unknown")),
+        name: name ?? (person ? "Ιδιώτης" : (receiver.afm ?? "Άγνωστος")),
         amount: receiver.amount,
         count: receiver.count,
         largestAda: receiver.largest?.ada ?? null,

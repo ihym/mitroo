@@ -12,7 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { CompanyComparison, ComparedCompany } from "@/shared/compare";
-import { formatDate, formatEuros } from "./format";
+import { formatDate, formatEuros, plural } from "./format";
 import { DataAge } from "./parts";
 
 interface Row {
@@ -24,43 +24,43 @@ interface Row {
 
 const ROWS: Row[] = [
   {
-    label: "Legal form",
+    label: "Νομική μορφή",
     show: (company) => company.register?.legalType ?? "—",
   },
   {
-    label: "Status",
+    label: "Κατάσταση",
     show: (company) => company.register?.status ?? "—",
   },
   {
-    label: "Public contracts",
+    label: "Δημόσιες συμβάσεις",
     value: (company) => company.contracts?.count ?? null,
     show: (company) =>
       company.contracts ? company.contracts.count.toLocaleString("el-GR") : "—",
   },
   {
-    label: "Contract value",
+    label: "Αξία συμβάσεων",
     value: (company) => company.contracts?.valueWithoutVat ?? null,
     show: (company) =>
       company.contracts ? formatEuros(company.contracts.valueWithoutVat) : "—",
   },
   {
-    label: "Largest authority",
+    label: "Κύρια αναθέτουσα αρχή",
     show: (company) => company.contracts?.topAuthority?.name ?? "—",
   },
   {
-    label: "Payments received",
+    label: "Πληρωμές που έλαβε",
     value: (company) => company.payments?.paid ?? null,
     show: (company) =>
       company.payments ? formatEuros(company.payments.paid) : "—",
   },
   {
-    label: "Finalised payments",
+    label: "Οριστικοποιημένες πληρωμές",
     value: (company) => company.payments?.count ?? null,
     show: (company) =>
       company.payments ? company.payments.count.toLocaleString("el-GR") : "—",
   },
   {
-    label: "Largest payer",
+    label: "Κύριος πληρωτής",
     show: (company) => company.payments?.topPayer?.name ?? "—",
   },
 ];
@@ -128,11 +128,11 @@ export function CompareView({
     <div className="@container flex flex-col gap-4">
       <header className="flex flex-col gap-1">
         <h1 className="text-lg leading-tight font-semibold">
-          Comparing {companies.length} companies
+          Σύγκριση {plural(companies.length, "εταιρείας", "εταιρειών")}
         </h1>
         <p className="text-sm text-muted-foreground">
-          {period.year === null ? "Last 12 months" : period.year}:{" "}
-          {formatDate(period.from)} to {formatDate(period.to)}
+          {period.year === null ? "Τελευταίοι 12 μήνες" : period.year}:{" "}
+          {formatDate(period.from)} έως {formatDate(period.to)}
         </p>
       </header>
 
@@ -141,7 +141,7 @@ export function CompareView({
           <TableHeader>
             <TableRow>
               <TableHead className="w-36">
-                <span className="sr-only">Figure</span>
+                <span className="sr-only">Στοιχείο</span>
               </TableHead>
               {companies.map((company) => (
                 <TableHead key={company.afm} className="align-bottom">
@@ -153,7 +153,7 @@ export function CompareView({
           <TableBody>
             {ROWS.map((row) => (
               <TableRow key={row.label}>
-                <TableCell className="text-muted-foreground">
+                <TableCell className="whitespace-normal text-muted-foreground">
                   {row.label}
                 </TableCell>
                 {figures(row, companies).map(({ company, className }) => (
@@ -208,16 +208,16 @@ export function CompareView({
           .map((company) => (
             <p key={company.afm} className="text-destructive">
               {company.name ?? company.afm}: {company.errors.join(", ")}.
-              Refresh to try again.
+              Πατήστε «Ανανέωση» για να δοκιμάσετε ξανά.
             </p>
           ))}
         <p className="text-pretty">
-          The highest value of each figure is in bold. Contracts count each
-          once, amendments left out, and contract value is what the company
-          signed alone. Payments count only each company's share of finalised
-          payments; revoked decisions and cancelled contracts are left out.
-          Sources: GEMI business register (ODC-BY 1.0), KIMDIS and Diavgeia open
-          data.
+          Με έντονα γράμματα η υψηλότερη τιμή σε κάθε στοιχείο. Κάθε σύμβαση
+          μετράει μία φορά, χωρίς τις τροποποιήσεις, και η αξία αφορά όσες
+          υπέγραψε η εταιρεία μόνη της. Στις πληρωμές μετράει μόνο το μερίδιο
+          κάθε εταιρείας από τις οριστικοποιημένες πληρωμές. Αποφάσεις που
+          ανακλήθηκαν και συμβάσεις που ακυρώθηκαν δεν μετράνε. Πηγές: ΓΕΜΗ
+          (ODC-BY 1.0), ανοιχτά δεδομένα του ΚΗΜΔΗΣ και της Διαύγειας.
         </p>
       </footer>
     </div>

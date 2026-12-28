@@ -47,7 +47,7 @@ export const OpenedFromSearch: Story = {
       kind: "company",
       overview: fixtures.alfa,
       back: {
-        label: "Search results",
+        label: "Αποτελέσματα αναζήτησης",
         view: { kind: "search", search: fixtures.searchInGemi },
       },
     },

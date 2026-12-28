@@ -32,16 +32,19 @@ export function NothingFound({
   );
 }
 
-/** What a view shows in GEMI's place while mitroo has no key for it. */
+/**
+ * What a view shows in GEMI's place while mitroo has no key for it. `needs`
+ * opens the sentence, with its verb: "Η ιδιοκτησία χρειάζεται".
+ */
 export function GemiKeyMissing({ app, needs }: { app: App; needs: string }) {
   return (
     <Empty>
       <EmptyHeader>
-        <EmptyTitle>GEMI is not connected</EmptyTitle>
+        <EmptyTitle>Το ΓΕΜΗ δεν είναι συνδεδεμένο</EmptyTitle>
         <EmptyDescription>
-          {needs} a free GEMI API key. Once GEMI approves your application, set
-          the key as GEMI_API_KEY in your client's settings for mitroo and
-          restart the client.
+          {needs} ένα δωρεάν κλειδί API του ΓΕΜΗ. Μόλις το ΓΕΜΗ εγκρίνει την
+          αίτησή σας, βάλτε το κλειδί ως GEMI_API_KEY στις ρυθμίσεις του mitroo,
+          στην εφαρμογή όπου το χρησιμοποιείτε, και επανεκκινήστε την.
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
@@ -50,7 +53,7 @@ export function GemiKeyMissing({ app, needs }: { app: App; needs: string }) {
           size="sm"
           onClick={() => void app.openLink({ url: GEMI_KEY_URL })}
         >
-          Apply for a key
+          Αίτηση για κλειδί
         </Button>
       </EmptyContent>
     </Empty>
@@ -71,14 +74,14 @@ export function MoreRows({
   return (
     <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
       <span className="tabular-nums">
-        {Math.min(shown, read).toLocaleString("el-GR")} of{" "}
+        {Math.min(shown, read).toLocaleString("el-GR")} από{" "}
         {total.toLocaleString("el-GR")}
         {read < total &&
-          ` (the latest ${read.toLocaleString("el-GR")} were read)`}
+          ` (διαβάστηκαν τα ${read.toLocaleString("el-GR")} πιο πρόσφατα)`}
       </span>
       {shown < read && (
         <Button variant="outline" size="sm" onClick={onMore}>
-          Show more
+          Περισσότερα
         </Button>
       )}
     </div>
@@ -97,10 +100,10 @@ export function DataAge({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="tabular-nums">Data as of {formatDateTime(asOf)}</span>
+      <span className="tabular-nums">Δεδομένα: {formatDateTime(asOf)}</span>
       <Button variant="ghost" size="sm" disabled={pending} onClick={onRefresh}>
         <RefreshCwIcon data-icon="inline-start" />
-        Refresh
+        Ανανέωση
       </Button>
     </div>
   );

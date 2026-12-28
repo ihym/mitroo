@@ -114,6 +114,11 @@ const searchResultSchema = z.object({
   searchResults: z.array(gemiCompanySchema),
 });
 
+// Records one at a time, so one that breaks the schema does not lose its page.
+const scanResultSchema = searchResultSchema.extend({
+  searchResults: z.array(z.unknown()),
+});
+
 const documentSetSchema = z.object({
   decision: z
     .array(
@@ -176,6 +181,9 @@ export const GEMI_STATEMENT_SUBJECTS: ReadonlySet<string> = new Set([
   "78",
   "79",
 ]);
+
+/** The legal form of a sole trader (ατομική), from /metadata/legalTypes. */
+export const GEMI_SOLE_TRADER = 16;
 
 /** Search filters; the API needs at least one and combines them with AND. */
 export interface GemiCompanySearch {
@@ -263,6 +271,31 @@ export function createGemiClient(options: GemiClientOptions) {
         `/companies?${gemiSearchParams(search)}`,
       );
       return searchResultSchema.parse(await readJson(SOURCE, url, response));
+    },
+
+    /**
+     * A page of a long read. Records that do not parse are left out but
+     * counted, so the next offset is right and the read goes on.
+     */
+    async scanCompanies(search: GemiCompanySearch): Promise<{
+      companies: GemiCompany[];
+      count: number;
+      total: number;
+    }> {
+      const { url, response } = await get(
+        `/companies?${gemiSearchParams(search)}`,
+      );
+      const { searchMetadata, searchResults } = scanResultSchema.parse(
+        await readJson(SOURCE, url, response),
+      );
+      return {
+        companies: searchResults.flatMap((record) => {
+          const company = gemiCompanySchema.safeParse(record);
+          return company.success ? [company.data] : [];
+        }),
+        count: searchResults.length,
+        total: searchMetadata.totalCount,
+      };
     },
 
     /** Returns null when no company has that GEMI number. */

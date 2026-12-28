@@ -1,0 +1,149 @@
+name: People lookup
+
+# Keeps the file find_person uses to know which companies to ask GEMI about.
+# It holds codes and GEMI numbers, never names; see
+# apps/mitroo/src/server/people-lookup.ts. Each night reads a seventh of the
+# register and the newest companies. Start it once by hand with "whole" ticked
+# to read all of it, in about 8 hours: until then the nights do nothing.
+# Needs the secret GEMI_API_KEY. GitHub pauses the schedule after 60 days
+# without a commit; the Actions tab turns it on again.
+
+on:
+  schedule:
+    - cron: "17 0 * * *"
+  workflow_dispatch:
+    inputs:
+      whole:
+        description: Read the whole register from the start (about 8 hours)
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: people-lookup
+
+env:
+  ASSET: people-lookup-1.bin
+
+jobs:
+  night:
+    if: github.repository == 'ihym/mitroo' && !inputs.whole
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    outputs:
+      found: ${{ steps.last.outputs.found }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - id: last
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release download people-lookup --pattern "$ASSET" --dir people; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No people lookup yet. Run this workflow with \"whole\" ticked."
+          fi
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - if: steps.last.outputs.found
+        run: pnpm --filter mitroo people:update "$GITHUB_WORKSPACE/people"
+        env:
+          GEMI_API_KEY: ${{ secrets.GEMI_API_KEY }}
+      - if: steps.last.outputs.found
+        uses: actions/upload-artifact@v7
+        with:
+          name: people
+          path: people
+          if-no-files-found: error
+
+  # One part after another, each going on from the last. The register needs
+  # seven; the eighth is there for when it has grown, and otherwise does
+  # nothing. If GEMI is down for long, "Re-run all jobs" goes on from there.
+  whole:
+    if: github.repository == 'ihym/mitroo' && inputs.whole
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    strategy:
+      max-parallel: 1
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      # The first part finds nothing to go on from.
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: people
+          path: people
+      - id: done
+        run: '[ ! -f "people/$ASSET" ] || echo "done=true" >> "$GITHUB_OUTPUT"'
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - if: "!steps.done.outputs.done"
+        run: pnpm --filter mitroo people:update "$GITHUB_WORKSPACE/people"
+        env:
+          GEMI_API_KEY: ${{ secrets.GEMI_API_KEY }}
+      - if: "!steps.done.outputs.done"
+        uses: actions/upload-artifact@v7
+        with:
+          name: people
+          path: people
+          overwrite: true
+          if-no-files-found: error
+
+  # Apart from the reading, so the job with the GEMI key cannot write here.
+  publish:
+    needs: [night, whole]
+    if: >-
+      !cancelled() &&
+      (needs.night.outputs.found == 'true' && needs.night.result == 'success' ||
+      needs.whole.result == 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: people
+          path: people
+      - run: |
+          if [ ! -f "people/$ASSET" ]; then
+            echo "::error::The register was not read to its end. Re-run all jobs to go on."
+            exit 1
+          fi
+          gh release view people-lookup > /dev/null 2>&1 ||
+            gh release create people-lookup --prerelease --latest=false \
+              --title "People lookup" --notes "$NOTES"
+          # Replacing deletes the old file first, so do not give up at once.
+          for wait in 5 30 120 0; do
+            gh release upload people-lookup "people/$ASSET" --clobber && exit 0
+            sleep "$wait"
+          done
+          exit 1
+        env:
+          NOTES: >-
+            Tells mitroo which companies to ask GEMI about when looking for a
+            person. It holds codes and GEMI numbers, not names, and is updated
+            every night. Contains information from the GEMI business register
+            (https://opendata.businessportal.gr), made available under the
+            Open Data Commons Attribution License (ODC-BY 1.0).

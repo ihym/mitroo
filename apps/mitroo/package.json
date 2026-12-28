@@ -42,8 +42,9 @@
     "readme": "tsx scripts/update-readme.ts",
     "cache:path": "tsx src/server/main.ts cache path",
     "cache:clear": "tsx src/server/main.ts cache clear",
+    "people:update": "tsx scripts/update-people-lookup.ts",
     "fake-gemi": "tsx scripts/fake-gemi.ts",
-    "prepack": "pnpm build && node -e \"for (const file of ['README.md', 'LICENSE']) require('node:fs').copyFileSync('../../' + file, file)\"",
+    "prepack": "pnpm build && node scripts/pack-docs.mjs",
     "smoke": "pnpm pack --pack-destination .pack && tsx scripts/smoke-package.ts .pack",
     "storybook": "storybook dev --port 6006 --no-open",
     "storybook:build": "storybook build --output-dir dist-storybook"

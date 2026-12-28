@@ -20,7 +20,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { BodyOverview } from "@/shared/body";
-import { formatDate, formatEuros, formatEurosShort } from "./format";
+import { formatDate, formatEuros, formatEurosShort, plural } from "./format";
 import { DataAge, MoreRows, NothingFound, PAGE } from "./parts";
 
 export function BodyView({
@@ -72,30 +72,30 @@ export function BodyView({
         </p>
         <div className="flex flex-wrap gap-1.5">
           <Badge variant="outline">
-            {period.year === null ? "Last 12 months" : period.year}
+            {period.year === null ? "Τελευταίοι 12 μήνες" : period.year}
           </Badge>
         </div>
       </header>
 
       {payments.status === "error" ? (
         <Alert variant="destructive">
-          <AlertTitle>Diavgeia did not answer</AlertTitle>
+          <AlertTitle>Η Διαύγεια δεν απάντησε</AlertTitle>
           <AlertDescription>{payments.message}</AlertDescription>
         </Alert>
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-3">
             <Stat
-              label="Paid"
+              label="Πλήρωσε"
               value={formatEurosShort(payments.paid)}
               full={formatEuros(payments.paid)}
             />
             <Stat
-              label="Finalised payments"
+              label="Οριστικοποιημένες πληρωμές"
               value={payments.read.toLocaleString("el-GR")}
             />
             <Stat
-              label="Receivers"
+              label="Δικαιούχοι"
               value={payments.receivers.toLocaleString("el-GR")}
             />
           </div>
@@ -104,9 +104,9 @@ export function BodyView({
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Receiver</TableHead>
-                    <TableHead className="text-right">Payments</TableHead>
-                    <TableHead className="text-right">Paid</TableHead>
+                    <TableHead>Δικαιούχος</TableHead>
+                    <TableHead className="text-right">Πληρωμές</TableHead>
+                    <TableHead className="text-right">Ποσό</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -129,7 +129,7 @@ export function BodyView({
                           )}
                           {receiver.person ? (
                             <span className="text-xs text-muted-foreground">
-                              Individual
+                              Φυσικό πρόσωπο
                             </span>
                           ) : (
                             receiver.afm && (
@@ -159,8 +159,8 @@ export function BodyView({
             </div>
           ) : (
             <NothingFound
-              title="No finalised payments in this period"
-              description="Diavgeia has no payment decisions from this body for these dates."
+              title="Καμία οριστικοποιημένη πληρωμή σε αυτή την περίοδο"
+              description="Η Διαύγεια δεν έχει αποφάσεις πληρωμής αυτού του φορέα για αυτές τις ημερομηνίες."
             />
           )}
         </>
@@ -173,12 +173,13 @@ export function BodyView({
           onRefresh={() => void refresh()}
         />
         <p className="text-pretty">
-          {formatDate(period.from)} to {formatDate(period.to)}. Finalised
-          payments (Diavgeia type Β.2.2), revoked decisions left out
+          {formatDate(period.from)} έως {formatDate(period.to)}.
+          Οριστικοποιημένες πληρωμές (τύπος Β.2.2 στη Διαύγεια), χωρίς τις
+          αποφάσεις που ανακλήθηκαν
           {payments.status === "ok" && !payments.complete
-            ? `; ${payments.read.toLocaleString("el-GR")} of ${payments.total.toLocaleString("el-GR")} payments were read, and the totals cover those`
+            ? `. Διαβάστηκαν ${payments.read.toLocaleString("el-GR")} από ${plural(payments.total, "πληρωμή", "πληρωμές")} και τα σύνολα αφορούν μόνο αυτές`
             : ""}
-          . Source: Diavgeia open data.
+          . Πηγή: ανοιχτά δεδομένα της Διαύγειας.
         </p>
       </footer>
     </div>

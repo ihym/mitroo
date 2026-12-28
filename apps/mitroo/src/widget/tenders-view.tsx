@@ -12,7 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { TenderSearch } from "@/shared/tenders";
-import { formatDate, formatDateTime, formatEuros } from "./format";
+import { formatDate, formatDateTime, formatEuros, plural } from "./format";
 import { DataAge, MoreRows, NothingFound, PAGE } from "./parts";
 
 const KIMDIS_ATTACHMENT =
@@ -68,11 +68,11 @@ export function TendersView({
     <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-2">
         <h1 className="text-lg leading-tight font-semibold text-balance">
-          Open tenders
+          Ανοιχτοί διαγωνισμοί
         </h1>
         <div className="flex flex-wrap gap-1.5">
           {filters.keywords && (
-            <Badge variant="secondary">“{filters.keywords}”</Badge>
+            <Badge variant="secondary">«{filters.keywords}»</Badge>
           )}
           {filters.cpv.map((code) => (
             <Badge key={code} variant="outline">
@@ -81,7 +81,7 @@ export function TendersView({
           ))}
           {filters.region && <Badge variant="outline">{filters.region}</Badge>}
           <Badge variant="outline">
-            Closing by {formatDate(filters.closingBy)}
+            Λήγουν έως {formatDate(filters.closingBy)}
           </Badge>
         </div>
         {restricted > 0 && restricted < search.items.length && (
@@ -91,9 +91,8 @@ export function TendersView({
               size="sm"
               onClick={() => setOpenOnly(!openOnly)}
             >
-              {openOnly
-                ? `Show ${restricted} direct awards`
-                : `Hide ${restricted} direct awards`}
+              {openOnly ? "Εμφάνιση" : "Απόκρυψη"}{" "}
+              {plural(restricted, "απευθείας ανάθεσης", "απευθείας αναθέσεων")}
             </Button>
           </div>
         )}
@@ -104,15 +103,18 @@ export function TendersView({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-32">Closes</TableHead>
-                <TableHead>Tender</TableHead>
-                <TableHead className="text-right">Before VAT</TableHead>
+                <TableHead className="sm:w-32">Λήξη</TableHead>
+                <TableHead>Διαγωνισμός</TableHead>
+                {/* On a phone the value goes under the title. */}
+                <TableHead className="hidden text-right sm:table-cell">
+                  Χωρίς ΦΠΑ
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {items.slice(0, shown).map((item) => (
                 <TableRow key={item.referenceNumber}>
-                  <TableCell className="align-top">
+                  <TableCell className="align-top whitespace-normal sm:whitespace-nowrap">
                     <div className="flex flex-col gap-0.5 tabular-nums">
                       <span>{formatDateTime(item.deadline)}</span>
                       <span className="text-xs text-muted-foreground">
@@ -120,7 +122,7 @@ export function TendersView({
                       </span>
                     </div>
                   </TableCell>
-                  <TableCell className="whitespace-normal">
+                  <TableCell className="align-top whitespace-normal">
                     <div className="flex flex-col gap-0.5">
                       <Button
                         variant="link"
@@ -138,23 +140,28 @@ export function TendersView({
                           .filter(Boolean)
                           .join(" · ")}
                       </span>
+                      {item.valueWithoutVat !== null && (
+                        <span className="tabular-nums sm:hidden">
+                          {formatEuros(item.valueWithoutVat)} χωρίς ΦΠΑ
+                        </span>
+                      )}
                       {(item.restricted || item.alsoFiledAs.length > 0) && (
                         <div className="flex flex-wrap gap-1">
                           {item.restricted && (
                             <Badge variant="secondary">
-                              Invited firms only?
+                              Μόνο με πρόσκληση;
                             </Badge>
                           )}
                           {item.alsoFiledAs.length > 0 && (
                             <Badge variant="outline">
-                              Filed {item.alsoFiledAs.length + 1} times
+                              Καταχωρίστηκε {item.alsoFiledAs.length + 1} φορές
                             </Badge>
                           )}
                         </div>
                       )}
                     </div>
                   </TableCell>
-                  <TableCell className="text-right align-top tabular-nums">
+                  <TableCell className="hidden text-right align-top tabular-nums sm:table-cell">
                     {item.valueWithoutVat === null
                       ? "—"
                       : formatEuros(item.valueWithoutVat)}
@@ -172,8 +179,8 @@ export function TendersView({
         </div>
       ) : (
         <NothingFound
-          title="No open tenders match"
-          description="Try a shorter stem of the word, another region, or a longer closing window."
+          title="Δεν βρέθηκε ανοιχτός διαγωνισμός"
+          description="Δοκιμάστε μικρότερο μέρος της λέξης, άλλη περιφέρεια ή πιο μακρινή ημερομηνία λήξης."
         />
       )}
 
@@ -184,11 +191,12 @@ export function TendersView({
           onRefresh={() => void refresh()}
         />
         <p className="text-pretty">
-          Source: KIMDIS open data.{" "}
+          Πηγή: ανοιχτά δεδομένα του ΚΗΜΔΗΣ.{" "}
           {!search.complete &&
-            `KIMDIS matched ${search.total.toLocaleString("el-GR")} notices and only the newest ${search.readLimit} were read${search.filters.region ? ", before the region was applied" : ""}; narrow it with CPV codes, a longer word or fewer days for a complete list. `}
-          A tender filed more than once is shown once. Direct awards may take
-          offers only from firms the body invited. Times are Athens time.
+            `Το ΚΗΜΔΗΣ βρήκε ${plural(search.total, "προκήρυξη", "προκηρύξεις")} και διαβάστηκαν μόνο οι ${search.readLimit.toLocaleString("el-GR")} πιο πρόσφατες${search.filters.region ? ", πριν εφαρμοστεί η περιφέρεια" : ""}. Για πλήρη λίστα, περιορίστε την αναζήτηση με κωδικούς CPV, μεγαλύτερη λέξη ή λιγότερες ημέρες. `}
+          Όποιος διαγωνισμός καταχωρίστηκε πολλές φορές εμφανίζεται μία. Στις
+          απευθείας αναθέσεις μπορεί να δέχονται προσφορές μόνο από όσους κάλεσε
+          ο φορέας. Οι ώρες είναι ώρες Αθήνας.
         </p>
       </footer>
     </div>
@@ -197,6 +205,6 @@ export function TendersView({
 
 function daysLeft(deadline: string, now: number): string {
   const days = Math.floor((Date.parse(deadline) - now) / 86_400_000);
-  if (days < 1) return "today";
-  return days === 1 ? "1 day left" : `${days} days left`;
+  if (days < 1) return "λιγότερο από 1 ημέρα";
+  return `σε ${plural(days, "ημέρα", "ημέρες")}`;
 }

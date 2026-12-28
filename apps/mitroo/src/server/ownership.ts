@@ -1,7 +1,7 @@
 // Who owns a company: its current partners and shareholders in GEMI, and for
 // each partner that is a company, that company's own, a few levels up. GEMI
 // names a partner company without its tax ID, so each is found by name.
-// People end a branch: nobody's other companies are looked up.
+// People end a branch; find_person looks for other companies naming them.
 
 import type { GemiClient, GemiCompany } from "@mitroo/sources/gemi";
 import type {
@@ -411,7 +411,7 @@ export function describeOwnership(graph: OwnershipGraph): string {
     }`;
   }
   return [
-    `Current owners of ${title}, as GEMI lists its partners and shareholders. GEMI gives no tax ID for a partner, so partner companies were matched by their name. People end each branch: their other companies are not looked up, and a name in two places is not taken for one person.`,
+    `Current owners of ${title}, as GEMI lists its partners and shareholders. GEMI gives no tax ID for a partner, so partner companies were matched by their name. People end each branch; find_person looks for other companies naming them. A name in two places is not taken for one person.`,
     ...lines(root, 0),
   ].join("\n");
 }

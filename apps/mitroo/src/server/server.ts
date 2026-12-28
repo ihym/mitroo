@@ -43,6 +43,8 @@ import { comparedCompany, describeComparison, MAX_COMPARED } from "./compare";
 import { readDocument, type DocumentId } from "./documents";
 import { describeError } from "./errors";
 import { describeOwnership, loadOwnership } from "./ownership";
+import { createLookupLoader, type LoadLookup } from "./people-lookup-file";
+import { describePerson, findPerson } from "./person";
 import { branchOf, MAX_BRANCHES } from "./register";
 import { describeSearch, findCompanies } from "./search";
 import { describeTenders, findOpenTenders, MAX_CLOSING_DAYS } from "./tenders";
@@ -56,8 +58,9 @@ const INSTRUCTIONS = `mitroo answers questions about Greek companies from public
 - Overview and public body texts give contracts' ΑΔΑΜ and payments' ΑΔΑ: read_document opens either, and contract_chain follows a contract from request to payment.
 - company_overview says whether ΑΑΔΕ lists the company among legal entities with debts over 150.000 € to the State or e-ΕΦΚΑ, overdue for more than a year. When you mention it, give the amounts as they are, name ΑΑΔΕ as the source and say what day the figures are from, since the debt may have been paid or arranged since. A company that is not listed can still owe money: never say it has no debts. A listed debt is not a fine or a violation, and mitroo has no data on those.
 - When a register does not answer, tell the person and suggest asking again in a minute; do not call the same tool again straight away.
-- company_ownership follows a company's partner companies up to the people who own them. It starts from a company only; there is no search by person.
-- People named in GEMI are personal data. Answer questions about a company's management and owners, but do not compile information about a person across companies.`;
+- company_ownership follows a company's partner companies up to the people who own them. It starts from a company.
+- find_person lists the companies that name a person. Call it for someone the person asks about, never for a list of names. Namesakes are common and GEMI gives nothing to tell them apart, so do not present the entries as one person's companies.
+- People named in GEMI are personal data. Do not add up what a person received from public bodies, or guess at their wealth, family or private life from the companies that name them.`;
 
 export interface ServerOptions {
   sources: Sources;
@@ -65,6 +68,8 @@ export interface ServerOptions {
   widgetHtml: () => Promise<string>;
   /** Shared across requests so repeat lookups spare the registers. */
   cache?: OverviewCache;
+  /** Which companies may name a person; kept in memory only by default. */
+  people?: LoadLookup;
   /** How often a 2025 client waiting for the person hears progress. */
   heartbeatMs?: number;
   /** The package version, which the server reports to clients. */
@@ -76,6 +81,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
   const { sources, widgetHtml } = options;
   const today = options.today ?? (() => new Date());
   const cache = options.cache ?? createOverviewCache();
+  const people = options.people ?? createLookupLoader({ dir: null });
   const heartbeatMs = options.heartbeatMs ?? 5_000;
 
   /** One company's overview, from the memory cache unless refreshing. */
@@ -228,6 +234,40 @@ export function createMitrooServer(options: ServerOptions): McpServer {
     }),
   );
 
+  // A widget, since the person browses the companies and opens them; the
+  // People and Ownership tabs call it too.
+  registerAppTool(
+    server,
+    "find_person",
+    {
+      title: "Find a person's name in companies",
+      description:
+        "Find the Greek companies whose GEMI record names a person, as director, manager, partner or sole trader, now or in the past. Namesakes cannot be told apart. Needs a GEMI key. Each company is checked in GEMI, 8 a minute, so a common name may take more than one call.",
+      inputSchema: z.object({
+        name: z
+          .string()
+          .min(4)
+          .describe(
+            "The person's surname and first name, both whole and as official records write them, so Γεώργιος rather than Γιώργος; Greek or Latin letters, in any order. The father's name narrows a common name down.",
+          ),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: true },
+      _meta: { ui: { resourceUri: WIDGET_URI } },
+    },
+    async ({ name }, ctx): Promise<CallToolResult> => {
+      const search = await findPerson(
+        sources.withSignal(ctx.mcpReq.signal),
+        people,
+        name,
+        today().toISOString().slice(0, 10),
+      );
+      return forHost(server, ctx, {
+        content: [{ type: "text", text: describePerson(search) }],
+        structuredContent: { ...search },
+      });
+    },
+  );
+
   // Only the widget calls this, when someone opens the Branches tab: a
   // branch's record is one more GEMI request, so it waits until wanted.
   registerAppTool(
@@ -279,7 +319,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
     {
       title: "Company ownership",
       description:
-        "Who owns a Greek company, by tax ID (ΑΦΜ): its current partners and shareholders in GEMI, and for each partner that is a company, that company's own partners, up to three levels. It starts from a company and never from a person: people end a branch, and their other companies are not looked up. GEMI lists partners for ΙΚΕ, ΕΠΕ and partnerships; for an ΑΕ it usually lists only the board. Use find_company first if you only have a name.",
+        "Who owns a Greek company, by tax ID (ΑΦΜ): its current partners and shareholders in GEMI, and for each partner that is a company, that company's own partners, up to three levels. People end a branch; find_person looks for other companies naming them. GEMI lists partners for ΙΚΕ, ΕΠΕ and partnerships; for an ΑΕ it usually lists only the board. Use find_company first if you only have a name.",
       inputSchema: z.object({
         afm: z
           .string()

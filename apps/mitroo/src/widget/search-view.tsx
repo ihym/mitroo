@@ -24,15 +24,15 @@ export function SearchView({
 }) {
   const source =
     search.source === "gemi"
-      ? "From the GEMI business register."
+      ? "Από το Γενικό Εμπορικό Μητρώο (ΓΕΜΗ)."
       : search.gemiError
-        ? "GEMI did not answer in time, so these are contractors in public contracts (KIMDIS). Companies that never signed one are missing; search again later for the full register."
-        : "From contractors in public contracts (KIMDIS). Companies that never signed one appear once GEMI is connected.";
+        ? "Το ΓΕΜΗ δεν απάντησε εγκαίρως, οπότε εδώ είναι μόνο ανάδοχοι δημόσιων συμβάσεων (ΚΗΜΔΗΣ). Λείπουν οι εταιρείες που δεν έχουν υπογράψει καμία· ψάξτε ξανά αργότερα για ολόκληρο το μητρώο."
+        : "Από τους αναδόχους δημόσιων συμβάσεων (ΚΗΜΔΗΣ). Οι εταιρείες που δεν έχουν υπογράψει καμία θα εμφανίζονται μόλις συνδεθεί το ΓΕΜΗ.";
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-1">
         <h1 className="text-lg leading-tight font-semibold text-balance">
-          Companies matching “{search.query}”
+          Εταιρείες για «{search.query}»
         </h1>
         <p className="text-sm text-pretty text-muted-foreground">{source}</p>
       </header>
@@ -40,10 +40,10 @@ export function SearchView({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Company</TableHead>
+              <TableHead>Εταιρεία</TableHead>
               <TableHead className="w-28">ΑΦΜ</TableHead>
               <TableHead className="w-24">
-                <span className="sr-only">Open</span>
+                <span className="sr-only">Άνοιγμα</span>
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -67,7 +67,7 @@ export function SearchView({
                     size="sm"
                     onClick={() => onOpen(match.afm)}
                   >
-                    Overview
+                    Επισκόπηση
                   </Button>
                 </TableCell>
               </TableRow>
@@ -77,10 +77,10 @@ export function SearchView({
       ) : (
         <Empty>
           <EmptyHeader>
-            <EmptyTitle>No matches</EmptyTitle>
+            <EmptyTitle>Δεν βρέθηκε εταιρεία</EmptyTitle>
             <EmptyDescription>
-              Try a shorter part of the name, in Greek capitals as registers
-              store it.
+              Δοκιμάστε μικρότερο μέρος της επωνυμίας, με ελληνικά κεφαλαία,
+              όπως τη γράφουν τα μητρώα.
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
