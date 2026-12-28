@@ -17,7 +17,7 @@ import { createSources } from "../src/server/sources";
 
 const tarball = resolve(
   process.argv[2] ?? ".pack",
-  `mitroo-${packageJson.version}.tgz`,
+  `ihym-mitroo-${packageJson.version}.tgz`,
 );
 const folder = await mkdtemp(join(tmpdir(), "mitroo-smoke-"));
 
@@ -49,7 +49,7 @@ try {
     ["install", "--no-audit", "--no-fund", "--loglevel=error", tarball],
     { cwd: folder, stdio: "inherit" },
   );
-  const installed = join(folder, "node_modules", "mitroo");
+  const installed = join(folder, "node_modules", "@ihym", "mitroo");
   const bin = join(folder, "node_modules", ".bin", "mitroo");
   check(
     existsSync(join(installed, "README.md")) &&

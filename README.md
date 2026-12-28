@@ -26,14 +26,10 @@ Questions in English work too.
 mitroo runs on your own machine and needs [Node.js](https://nodejs.org/) 22.13
 or later.
 
-> [!NOTE]
-> The first npm release is not out yet. Until then,
-> [run mitroo from source](https://github.com/ihym/mitroo/blob/main/CONTRIBUTING.md#running-from-source).
-
 **Claude Code**
 
 ```bash
-claude mcp add mitroo --env GEMI_API_KEY=your-key -- npx -y mitroo@latest --stdio
+claude mcp add mitroo --env GEMI_API_KEY=your-key -- npx -y @ihym/mitroo@latest --stdio
 ```
 
 **Claude Desktop and other clients with a settings file**
@@ -43,7 +39,7 @@ claude mcp add mitroo --env GEMI_API_KEY=your-key -- npx -y mitroo@latest --stdi
   "mcpServers": {
     "mitroo": {
       "command": "npx",
-      "args": ["-y", "mitroo@latest", "--stdio"],
+      "args": ["-y", "@ihym/mitroo@latest", "--stdio"],
       "env": { "GEMI_API_KEY": "your-key" }
     }
   }
@@ -52,7 +48,7 @@ claude mcp add mitroo --env GEMI_API_KEY=your-key -- npx -y mitroo@latest --stdi
 
 Without a GEMI key yet, leave out `--env GEMI_API_KEY=your-key` or `env`.
 
-**Clients that connect over HTTP**: `npx mitroo@latest` serves
+**Clients that connect over HTTP**: `npx @ihym/mitroo@latest` serves
 `http://127.0.0.1:3001/mcp`, reachable only from your machine.
 
 ### GEMI key
@@ -118,7 +114,7 @@ expire after a week and are deleted the next time mitroo cleans up at startup.
 
 - The files are in `~/Library/Caches/mitroo` on macOS, `~/.cache/mitroo` on Linux
   and `%LOCALAPPDATA%\mitroo\Cache` on Windows; `MITROO_CACHE_DIR` moves them.
-- `npx mitroo@latest cache clear` deletes them, and `MITROO_CACHE=off` saves nothing.
+- `npx @ihym/mitroo@latest cache clear` deletes them, and `MITROO_CACHE=off` saves nothing.
 
 ## Data and licences
 

@@ -131,7 +131,7 @@ export function missingChangeset(changed) {
   if (!shipped.length || noted) return [];
   return [
     `${shipped[0].path}${shipped.length > 1 ? ` and ${shipped.length - 1} more` : ""} changed without a changeset. ` +
-      'Add .changeset/<name>.md naming "mitroo" (pnpm changeset), written for the people who run it, ' +
+      'Add .changeset/<name>.md naming "@ihym/mitroo" (pnpm changeset), written for the people who run it, ' +
       "or an empty one (pnpm changeset --empty) if they would notice nothing.",
   ];
 }
