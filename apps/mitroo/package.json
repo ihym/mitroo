@@ -42,6 +42,7 @@
     "cache:path": "tsx src/server/main.ts cache path",
     "cache:clear": "tsx src/server/main.ts cache clear",
     "people:update": "tsx scripts/update-people-lookup.ts",
+    "check-registers": "tsx scripts/check-registers.ts",
     "fake-gemi": "tsx scripts/fake-gemi.ts",
     "prepack": "pnpm build && node scripts/pack-docs.mjs",
     "smoke": "pnpm pack --pack-destination .pack && tsx scripts/smoke-package.ts .pack",

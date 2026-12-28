@@ -1,0 +1,31 @@
+name: Check registers
+
+# Asks the real registers for a few answers every morning, so a change on
+# their side shows up here first. GitHub emails when it fails.
+
+on:
+  schedule:
+    - cron: "43 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.repository == 'ihym/mitroo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter mitroo check-registers
+        env:
+          GEMI_API_KEY: ${{ secrets.GEMI_API_KEY }}
