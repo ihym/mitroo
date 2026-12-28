@@ -6,6 +6,20 @@ GEMI business register, KIMDIS public contracts, Diavgeia public payments and
 Ask your assistant about a company by name or tax ID (ΑΦΜ). Hosts that support
 MCP Apps, such as Claude and ChatGPT, also show an interactive widget.
 
+![A company overview in the mitroo widget, with invented data](https://raw.githubusercontent.com/ihym/mitroo/main/.github/widget.png)
+
+mitroo is unofficial: none of these registers runs or endorses it.
+
+## What you can ask
+
+- «Τι δημόσιες συμβάσεις υπέγραψε φέτος η εταιρεία με ΑΦΜ …;»
+- «Σε ποιους ανήκει η εταιρεία …;» (needs a [GEMI key](#gemi-key))
+- «Σύγκρινε αυτές τις τρεις εταιρείες: …»
+- «Ποιους πλήρωσε περισσότερο ο Δήμος … πέρυσι;»
+- «Ποιοι διαγωνισμοί για υπηρεσίες καθαρισμού στην Κρήτη λήγουν μέσα στον μήνα;»
+
+Questions in English work too.
+
 ## Getting started
 
 mitroo runs on your own machine. To run it from source you need pnpm and
@@ -194,22 +208,20 @@ a week and are deleted the next time mitroo cleans up at startup.
 
 ## Data and licences
 
-- mitroo's code is under the [MIT licence](LICENSE).
-- GEMI data is published under the Open Data Commons Attribution licence
-  (ODC-BY 1.0); mitroo names its sources in every answer.
-- KIMDIS and Diavgeia are open government data.
-- GEMI lists company officers and shareholders, who are personal data under
-  the GDPR even though the register publishes them. Use mitroo to look up
-  companies, not to profile people.
+mitroo's code is under the [MIT licence](LICENSE). The data belongs to the
+registers, and each sets its own terms. All of them ask you to name the source:
+
+- GEMI: [ODC-BY 1.0](https://opendata.businessportal.gr/license/).
+- KIMDIS: [CC BY 4.0](https://cerpp.eprocurement.gov.gr/khmdhs-opendata/help).
+- Diavgeia: [CC BY 4.0](https://diavgeia.gov.gr/termsOfUse).
+- ΑΑΔΕ: its [terms of use](https://www.aade.gr/oroi-hrisis-toy-diktyakoy-topoy-tis-aade)
+  forbid changing or selling what it publishes.
+
+GEMI lists company officers and shareholders, who are personal data under the
+GDPR even though the register publishes them. Use mitroo to look up companies,
+not to profile people.
 
 ## Development
 
-`pnpm verify` runs every check CI does: the repository's rules, lint, format,
-typecheck, tests and the build. [AGENTS.md](AGENTS.md) and
-[CODING_STANDARDS.md](CODING_STANDARDS.md) have the few rules the checks cannot
-hold you to.
-`pnpm --filter mitroo preview` opens a local test host,
-`pnpm --filter mitroo storybook` shows every widget view and state,
-`pnpm --filter mitroo fake-gemi` stands in for GEMI while you have no key,
-`pnpm --filter mitroo readme` regenerates the reference above, and
-`pnpm changeset` records a change for the next release.
+See [CONTRIBUTING.md](https://github.com/ihym/mitroo/blob/main/CONTRIBUTING.md). Report security problems
+[privately](https://github.com/ihym/mitroo/blob/main/SECURITY.md).

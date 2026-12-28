@@ -53,6 +53,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: changesets/action/version@v2.1.2
         with:
+          script: pnpm version-packages
           commit-message: "chore: version packages"
           pr-title: "chore: version packages"
 

@@ -10,3 +10,8 @@ To start publishing to npm: remove `private`, publish the first version by
 hand, then add the trusted publisher on npmjs.com (repository `ihym/mitroo`,
 workflow `release.yml`, environment `npm`). Its first publish must follow
 within two days or npm drops it.
+
+Then list mitroo in the MCP Registry: `server.json` is its entry, and
+`mcp-publisher login github` and `mcp-publisher publish` send it. The registry
+checks `mcpName` in the published package, so npm comes first. Repeat after each
+release; `pnpm version-packages` keeps the versions in step.

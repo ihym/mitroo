@@ -58,6 +58,14 @@ try {
     "the package holds the README, the licence and the build, not the sources",
   );
 
+  check(
+    readFileSync(
+      join(installed, "dist", "THIRD-PARTY-LICENSES.md"),
+      "utf8",
+    ).includes("## tailwindcss"),
+    "the package holds the licences of what the widget bundles",
+  );
+
   // Everything the bundle does not import is a devDependency, or whoever
   // installs mitroo downloads it for nothing.
   const bundle = await readFile(

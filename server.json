@@ -1,0 +1,38 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.ihym/mitroo",
+  "title": "mitroo",
+  "description": "Greek companies in public registers: GEMI, contracts (KIMDIS), payments (Diavgeia), ΑΑΔΕ debts",
+  "repository": {
+    "url": "https://github.com/ihym/mitroo",
+    "source": "github",
+    "id": "1512999286",
+    "subfolder": "apps/mitroo"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "mitroo",
+      "version": "0.1.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "--stdio"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "GEMI_API_KEY",
+          "description": "Free key for the GEMI register, from https://opendata.businessportal.gr/register. Contracts, payments, tenders and published debts work without it.",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

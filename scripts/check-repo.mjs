@@ -5,6 +5,8 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { isDeepStrictEqual } from "node:util";
+import { inStep, readEntry } from "./server-json.mjs";
 
 /** Hosts the code may name: the registers' own, and links people open. */
 const HOSTS = new Set([
@@ -140,6 +142,15 @@ function lines(text) {
   return text ? text.split("\n") : [];
 }
 
+/** The MCP Registry refuses an entry that names another package or version. */
+export function staleEntry({ server, manifest }) {
+  return isDeepStrictEqual(server, inStep(server, manifest))
+    ? []
+    : [
+        "server.json does not match apps/mitroo/package.json. Run node scripts/server-json.mjs.",
+      ];
+}
+
 function branchProblems() {
   let base;
   // CI checks out a merge of the pull request, so it names the real head.
@@ -187,7 +198,7 @@ function main() {
       ...unpinned(path, text),
     ];
   });
-  problems.push(...branchProblems());
+  problems.push(...staleEntry(readEntry()), ...branchProblems());
   for (const problem of problems) console.error(`✗ ${problem}`);
   if (problems.length) process.exitCode = 1;
   else console.log(`✓ ${files.length} files follow the repository's rules`);

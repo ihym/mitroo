@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   missingChangeset,
   personalData,
+  staleEntry,
   unknownHosts,
   unpinned,
 } from "./check-repo.mjs";
@@ -54,4 +55,15 @@ test("wants a changeset with code that ships, and only then", () => {
   assert.equal(missingChangeset([code]).length, 1);
   assert.deepEqual(missingChangeset([code, note]), []);
   assert.deepEqual(missingChangeset([tests]), []);
+});
+
+test("wants server.json to name the package and version it points to", () => {
+  const manifest = { name: "a", version: "1.1.0", mcpName: "io.github.b/a" };
+  const entry = (version) => ({
+    name: "io.github.b/a",
+    version,
+    packages: [{ identifier: "a", version }],
+  });
+  assert.deepEqual(staleEntry({ server: entry("1.1.0"), manifest }), []);
+  assert.equal(staleEntry({ server: entry("1.0.0"), manifest }).length, 1);
 });

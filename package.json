@@ -4,6 +4,7 @@
   "type": "module",
   "packageManager": "pnpm@11.5.2",
   "scripts": {
+    "version-packages": "changeset version && node scripts/server-json.mjs",
     "check": "node --test scripts/*.test.mjs && node scripts/check-repo.mjs",
     "lint": "vp lint",
     "format": "vp fmt",
