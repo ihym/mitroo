@@ -198,7 +198,15 @@ export function createSources(options: {
           ? Math.min(usual, GEMI_SHORT_WAIT_MS)
           : usual,
       gemiAnswered(onTime) {
-        gemiMissedAt = onTime ? Number.NEGATIVE_INFINITY : Date.now();
+        if (onTime) {
+          gemiMissedAt = Number.NEGATIVE_INFINITY;
+          return;
+        }
+        // A short wait often runs out on the quota alone. Counting it as a new
+        // miss would keep the waits short for as long as someone kept asking.
+        const lastShortWaitEnds =
+          gemiMissedAt + GEMI_RECOVERY_MS + GEMI_SHORT_WAIT_MS;
+        if (Date.now() > lastShortWaitEnds) gemiMissedAt = Date.now();
       },
     };
   }

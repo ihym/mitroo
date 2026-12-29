@@ -36,6 +36,28 @@ describe("createSources", () => {
     expect(call.gemiWait(40_000)).toBe(40_000);
   });
 
+  it("waits in full again a minute after a miss, even if asked meanwhile", () => {
+    vi.useFakeTimers();
+    try {
+      const sources = createSources({ gemiApiKey: "test" });
+      sources.gemiAnswered(false);
+
+      // Asked just before the minute is up, and the short wait runs out too.
+      vi.advanceTimersByTime(59_000);
+      expect(sources.gemiWait(40_000)).toBe(GEMI_SHORT_WAIT_MS);
+      vi.advanceTimersByTime(GEMI_SHORT_WAIT_MS);
+      sources.gemiAnswered(false);
+      expect(sources.gemiWait(40_000)).toBe(40_000);
+
+      // A full wait that runs out is a new miss.
+      vi.advanceTimersByTime(40_000);
+      sources.gemiAnswered(false);
+      expect(sources.gemiWait(40_000)).toBe(GEMI_SHORT_WAIT_MS);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps at most four requests in flight to one register", async () => {
     let active = 0;
     let peak = 0;

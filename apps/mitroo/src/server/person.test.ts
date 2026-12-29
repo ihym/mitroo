@@ -251,11 +251,23 @@ describe("a misspelled surname", () => {
     expect(text).toContain(`nothing was found for "${TYPO}"`);
   });
 
-  it("says so when only some companies were checked", async () => {
-    const search = await setUp([]).find(TYPO);
-    const roles = { ...search.roles, possible: 8, checked: 3 };
-    const text = describePerson({ ...search, roles } as typeof search);
-    expect(text).toContain(`nothing was found so far for "${TYPO}"`);
+  it("suggests nothing while companies are left to check", async () => {
+    vi.useFakeTimers();
+    const companies = [1, 2].map((n) =>
+      company(n, person("ΔΟΚΙΜΑΣΤΚΟΣ ΓΕΩΡΓΙΟΣ")),
+    );
+    const { find } = setUp(companies, {
+      getCompany: (arGemi) =>
+        arGemi === 1000 ? Promise.resolve(null) : new Promise(() => {}),
+    });
+    const finding = find(TYPO);
+    await vi.advanceTimersByTimeAsync(40_000);
+    const search = await finding;
+    expect(search.roles).toMatchObject({ possible: 2, checked: 1 });
+    expect(search.suggestions).toEqual([]);
+    const text = describePerson(search);
+    expect(text).toContain("None found so far.");
+    expect(text).not.toContain("Closest names");
   });
 
   it("suggests nothing for someone found, or a surname GEMI has", async () => {

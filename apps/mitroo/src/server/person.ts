@@ -50,10 +50,12 @@ export async function findPerson(
     findSoleTraders(sources, name),
     findRoles(sources, files.lookup, name, today),
   ]);
-  // A search that failed says nothing about the spelling.
+  // A search that failed, or has companies left to check, says nothing about
+  // the spelling.
   const nothing =
     roles.status === "ok" &&
     !roles.matches.length &&
+    roles.checked === roles.possible &&
     soleTraders.status === "ok" &&
     !soleTraders.matches.length;
   return {
@@ -353,10 +355,9 @@ export function describePerson(search: PersonSearch): string {
     }
   }
   if (search.suggestions.length) {
-    const partly = roles.status === "ok" && roles.checked < roles.possible;
     lines.push(
       "",
-      `Closest names in GEMI: ${search.suggestions.join("; ")}. Call find_person with the first one now, without asking. Then say that nothing was found${partly ? " so far" : ""} for "${search.query}", that these results are for the closest name, and which other names were close.`,
+      `Closest names in GEMI: ${search.suggestions.join("; ")}. Call find_person with the first one now, without asking. Then say that nothing was found for "${search.query}", that these results are for the closest name, and which other names were close.`,
     );
   } else if (
     roles.status === "ok" &&
