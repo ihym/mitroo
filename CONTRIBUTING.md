@@ -27,11 +27,10 @@ a `.env` file at the repository root, as `GEMI_API_KEY=your-key`.
 ## Making a change
 
 1. Install with `pnpm install --frozen-lockfile`.
-2. Read [CODING_STANDARDS.md](CODING_STANDARDS.md) if you change what a tool or
-   the widget says or shows.
+2. Read [CODING_STANDARDS.md](CODING_STANDARDS.md).
 3. Run `pnpm changeset` to describe the change for the people who use mitroo.
-4. Run `pnpm verify`, which runs the rules, lint, types, tests and build that
-   CI does.
+4. Push. `pnpm verify` runs first, with the same rules, lint, types, tests and
+   build as CI, and a failure stops the push.
 
 ## Useful commands
 
@@ -55,7 +54,7 @@ needs the secret `GEMI_API_KEY`, and one run by hand with "whole" ticked, about
 ## The copy of GEMI
 
 mitroo can answer from its own copy of the register in place of GEMI, so people
-without a key can use it. The copy names people: never publish or commit it.
+without a key can use it.
 
 ```bash
 GEMI_API_KEY=your-key pnpm --filter mitroo gemi:copy /path/to/gemi.sqlite
