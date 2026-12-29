@@ -1,5 +1,13 @@
 # mitroo
 
+## 0.3.1
+
+### Patch Changes
+
+- 99047ad: mitroo can answer from your own copy of the GEMI register, set with MITROO_GEMI_COPY; CONTRIBUTING.md says how to make one.
+- 1437828: After GEMI misses a deadline, asking again soon no longer keeps later searches failing. A search for a person suggests other surnames only once every company has been checked.
+- 1629699: The widget no longer shows scrollbars, or text cut at its edges, in Claude Code.
+
 ## 0.3.0
 
 ### Minor Changes
