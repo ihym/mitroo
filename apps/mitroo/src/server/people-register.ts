@@ -4,26 +4,19 @@
 // are never written down or logged, since anyone can read that job's logs and
 // files. Surnames that several people share are the one exception.
 
-import {
-  GEMI_SOLE_TRADER,
-  type GemiClient,
-  type GemiCompany,
-} from "@mitroo/sources/gemi";
+import { GEMI_SOLE_TRADER, type GemiCompany } from "@mitroo/sources/gemi";
 import {
   entriesOf,
   type LookupEntries,
   type LookupHeader,
 } from "./people-lookup";
+import { registerPages, type Register } from "./register-pages";
 import { sharedSurnames } from "./surnames";
 
-/** GEMI allows 8 requests a minute; 6 leave some for whoever has the key. */
-const PAGE_EVERY_MS = 10_000;
 /** Read again from the last part's end, in case companies left GEMI since. */
 const OVERLAP = 50;
 /** The newest companies, read every night: about three weeks' worth. */
 const NEWEST = 600;
-const MAX_FAILURES = 10;
-const RETRY_MS = 60_000;
 
 export interface LookupPart {
   header: LookupHeader;
@@ -35,10 +28,10 @@ export async function readPart({
   last,
   pages,
   onPage,
-  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  sleep,
   now = Date.now,
 }: {
-  gemi: Pick<GemiClient, "listMetadata" | "scanCompanies">;
+  gemi: Register;
   /** What the parts before this one left, or null to start afresh. */
   last: LookupPart | null;
   pages: number;
@@ -48,34 +41,12 @@ export async function readPart({
 }): Promise<LookupPart & { surnames: string[] }> {
   // A sole trader lists no people: the company's name is the person's, and
   // GEMI searches those itself. They are two thirds of the register.
-  const legalTypes = (await gemi.listMetadata("legalTypes"))
-    .map((type) => Number(type.id))
-    .filter((id) => id !== GEMI_SOLE_TRADER);
-  if (!legalTypes.length) throw new Error("GEMI listed no legal forms.");
-
-  async function readPage(offset: number) {
-    for (let failures = 1; ; failures++) {
-      const started = now();
-      try {
-        // By GEMI number, so new companies join at the end.
-        const page = await gemi.scanCompanies({
-          legalTypes,
-          sortBy: "+arGemi",
-          offset,
-        });
-        if (!page.companies.length) throw new Error("GEMI sent an empty page.");
-        const numbers = page.companies.map((company) => company.arGemi);
-        if (numbers.some((number, i) => i > 0 && number <= numbers[i - 1]!)) {
-          throw new Error("GEMI's companies are not in order.");
-        }
-        await sleep(Math.max(0, PAGE_EVERY_MS - (now() - started)));
-        return page;
-      } catch (error) {
-        if (failures >= MAX_FAILURES) throw error;
-        await sleep(RETRY_MS);
-      }
-    }
-  }
+  const readPage = await registerPages({
+    gemi,
+    without: [GEMI_SOLE_TRADER],
+    sleep,
+    now,
+  });
 
   let header: LookupHeader = last?.header ?? {
     next: 0,

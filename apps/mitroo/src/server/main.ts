@@ -15,6 +15,8 @@ import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
 import packageJson from "../../package.json" with { type: "json" };
 import { cacheDir, clearCache, createResponseCache } from "./cache";
+import { createCopiedGemi } from "./gemi-copy";
+import { openDatabaseFile } from "./gemi-db";
 import { createOverviewCache } from "./overview";
 import { createLookupLoader, createSurnamesLoader } from "./people-lookup-file";
 import { createMitrooServer } from "./server";
@@ -32,7 +34,8 @@ Greek company data from public registers, as an MCP server.
 
 Settings come from the environment: GEMI_API_KEY (from
 https://opendata.businessportal.gr/register), MITROO_CACHE=off,
-MITROO_CACHE_DIR and PORT.`;
+MITROO_CACHE_DIR and PORT. MITROO_GEMI_COPY names a database file to answer
+from in place of GEMI; see CONTRIBUTING.md.`;
 
 // From source the file sits in src/server, in the package in dist/server.
 const fromSource = import.meta.url.endsWith(".ts");
@@ -54,6 +57,7 @@ const env = z
     GEMI_API_KEY: z.string().min(1).optional(),
     // Points GEMI elsewhere, such as `pnpm fake-gemi` for previews.
     GEMI_BASE_URL: z.url().optional(),
+    MITROO_GEMI_COPY: z.string().min(1).optional(),
     PORT: z.coerce.number().int().default(3001),
   })
   .parse(process.env);
@@ -88,14 +92,21 @@ function runCacheCommand(action: string | undefined) {
 
 function start() {
   const responses = dir ? createResponseCache({ dir }) : null;
-  const sources = createSources({
+  const settings = {
     gemiApiKey: env.GEMI_API_KEY,
     gemiBaseUrl: env.GEMI_BASE_URL,
     cache: responses ?? undefined,
-  });
+  };
+  const copy = env.MITROO_GEMI_COPY
+    ? createCopiedGemi({
+        db: openDatabaseFile(env.MITROO_GEMI_COPY),
+        live: createSources(settings).liveGemi,
+      })
+    : undefined;
+  const sources = createSources({ ...settings, gemiCopy: copy });
   const overviews = createOverviewCache();
   const people = {
-    lookup: createLookupLoader({ dir }),
+    lookup: copy ? () => copy.peopleLookup() : createLookupLoader({ dir }),
     surnames: createSurnamesLoader({ dir }),
   };
   const mcpServer = () =>

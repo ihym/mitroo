@@ -12,9 +12,17 @@ import {
 import { send, SourceHttpError, type FetchLike } from "@mitroo/sources/http";
 import { createKimdisClient, type KimdisClient } from "@mitroo/sources/kimdis";
 
+/** What the tools ask of GEMI, or of a copy of it (gemi-copy.ts). */
+export type Gemi = Pick<
+  GemiClient,
+  "searchCompanies" | "getCompany" | "getCompanyDocuments"
+>;
+
 export interface Sources {
-  /** Null until a GEMI API key is configured. */
-  gemi: GemiClient | null;
+  /** Null without a GEMI API key or a copy of the register. */
+  gemi: Gemi | null;
+  /** GEMI itself, for jobs that read the whole register. */
+  liveGemi: GemiClient | null;
   kimdis: KimdisClient;
   diavgeia: DiavgeiaClient;
   /** Diavgeia's decision type labels, fetched once per process. */
@@ -58,6 +66,8 @@ const DEBTORS_TTL_MS = 24 * 60 * 60_000;
 
 export function createSources(options: {
   gemiApiKey?: string;
+  /** Answers in place of GEMI. */
+  gemiCopy?: Gemi;
   /** Another GEMI API, such as a local fake for previews; GEMI's own otherwise. */
   gemiBaseUrl?: string;
   /** The network, replaced in tests. */
@@ -143,14 +153,16 @@ export function createSources(options: {
       // Each attempt is timed once it reaches the network (withTimeout).
       timeoutMs: 0,
     };
+    const liveGemi = options.gemiApiKey
+      ? createGemiClient({
+          apiKey: options.gemiApiKey,
+          baseUrl: options.gemiBaseUrl,
+          ...transport,
+        })
+      : null;
     return {
-      gemi: options.gemiApiKey
-        ? createGemiClient({
-            apiKey: options.gemiApiKey,
-            baseUrl: options.gemiBaseUrl,
-            ...transport,
-          })
-        : null,
+      gemi: options.gemiCopy ?? liveGemi,
+      liveGemi,
       kimdis: createKimdisClient(transport),
       diavgeia: createDiavgeiaClient(transport),
       decisionTypeLabels,

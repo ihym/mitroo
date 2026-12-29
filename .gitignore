@@ -22,5 +22,7 @@ test-results/
 apps/mitroo/README.md
 apps/mitroo/LICENSE
 .pack/
+# The hosted mitroo's build.
+.vercel/
 # Storybook's static build.
 dist-storybook/

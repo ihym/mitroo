@@ -1,0 +1,40 @@
+name: Copy GEMI
+
+# Keeps the hosted mitroo's copy of GEMI in Turso up to date
+# (apps/mitroo/src/server/copy-gemi.ts): each night a seventh of the register,
+# about 3.5 hours, and the newest companies. It prints counts only. Off until
+# the variable TURSO_DATABASE_URL is set; it needs the secrets
+# TURSO_AUTH_TOKEN and GEMI_API_KEY.
+
+on:
+  schedule:
+    # After the people lookup, which reads GEMI with the same key.
+    - cron: "43 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: copy-gemi
+
+jobs:
+  copy:
+    if: github.repository == 'ihym/mitroo' && vars.TURSO_DATABASE_URL
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter mitroo gemi:copy "$TURSO_DATABASE_URL" 1260
+        env:
+          TURSO_DATABASE_URL: ${{ vars.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          GEMI_API_KEY: ${{ secrets.GEMI_API_KEY }}

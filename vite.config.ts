@@ -7,7 +7,12 @@ export default defineConfig({
     plugins: ["typescript", "react"],
     jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
     options: { typeAware: true, typeCheck: true },
-    ignorePatterns: ["**/coverage", "**/dist", "**/dist-storybook"],
+    ignorePatterns: [
+      "**/.vercel",
+      "**/coverage",
+      "**/dist",
+      "**/dist-storybook",
+    ],
     categories: { correctness: "error" },
     // Recommended by ESLint and typescript-eslint, but outside Oxlint's
     // `correctness` category.
@@ -118,6 +123,7 @@ export default defineConfig({
       functions: ["cn", "cva"],
     },
     ignorePatterns: [
+      ".vercel",
       "coverage",
       "dist",
       "dist-storybook",

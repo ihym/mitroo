@@ -3,11 +3,7 @@
 // GEMI's own search. GEMI gives no identifier for a person, so a name in two
 // companies is never taken for one person.
 
-import {
-  GEMI_SOLE_TRADER,
-  type GemiClient,
-  type GemiCompany,
-} from "@mitroo/sources/gemi";
+import { GEMI_SOLE_TRADER, type GemiCompany } from "@mitroo/sources/gemi";
 import { GEMI_KEY_HELP } from "../shared/gemi-key";
 import type { PersonMatch, PersonSearch } from "../shared/person";
 import type { CompanyMatch } from "../shared/search";
@@ -15,7 +11,7 @@ import { describeError } from "./errors";
 import { shareOf } from "./ownership";
 import { isFullName, namesPerson } from "./people-lookup";
 import type { LoadLookup, LoadSurnames } from "./people-lookup-file";
-import type { Sources } from "./sources";
+import type { Gemi, Sources } from "./sources";
 import { readings } from "./text";
 
 /** Enough to find someone; not enough to copy the register out. */
@@ -112,7 +108,7 @@ async function findRoles(
       };
     }
 
-    const candidates = lookup.candidates(name);
+    const candidates = await lookup.candidates(name);
     const matches: PersonMatch[] = [];
     let next = 0;
     let checked = 0;
@@ -249,7 +245,7 @@ async function findSoleTraders(
 }
 
 async function searchSoleTraders(
-  gemi: GemiClient,
+  gemi: Gemi,
   name: string,
 ): Promise<PersonSearch["soleTraders"]> {
   const words = name.trim().split(/\s+/);

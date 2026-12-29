@@ -51,3 +51,27 @@ at least five people in five companies share, to suggest one for a typo; each
 night adds the ones from its part of the register. The workflow
 needs the secret `GEMI_API_KEY`, and one run by hand with "whole" ticked, about
 8 hours, before the nights take over.
+
+## The copy of GEMI
+
+mitroo can answer from its own copy of the register in place of GEMI, so people
+without a key can use it. The copy names people: never publish or commit it.
+
+```bash
+GEMI_API_KEY=your-key pnpm --filter mitroo gemi:copy /path/to/gemi.sqlite
+```
+
+The first copy takes about a day; if it stops, the same command goes on from
+there. Run again once complete, it reads a seventh of the register and writes
+what changed. `MITROO_GEMI_COPY=/path/to/gemi.sqlite` makes mitroo use it, and
+until the copy is complete mitroo says so instead of answering "none". Financial
+statements are not in the copy and still come from GEMI, with your key.
+
+To host it, on Vercel with the copy in [Turso](https://turso.tech):
+
+1. Load the file: `turso db import /path/to/gemi.sqlite`.
+2. Set `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` and `GEMI_API_KEY` in the Vercel
+   project.
+3. In `apps/mitroo`, run `pnpm build:hosted`, then `vercel deploy --prebuilt`.
+4. Set the variable `TURSO_DATABASE_URL` and the secret `TURSO_AUTH_TOKEN` on
+   GitHub, for `.github/workflows/copy-gemi.yml` to update the copy each night.

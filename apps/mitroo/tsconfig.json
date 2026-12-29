@@ -4,7 +4,8 @@
     "scripts",
     ".storybook/**/*",
     "vite.config.ts",
-    "vite.server.config.ts"
+    "vite.server.config.ts",
+    "vite.hosted.config.ts"
   ],
   "compilerOptions": {
     "target": "ES2022",

@@ -97,7 +97,8 @@ export async function trackLookup<T>(
   return { result, asOf: new Date(lookup.oldest ?? Date.now()) };
 }
 
-function noteLookupAge(storedAt: number) {
+/** Counts an answer fetched at `storedAt` towards the running lookup's age. */
+export function noteLookupAge(storedAt: number) {
   const lookup = lookups.getStore();
   if (lookup && (lookup.oldest === null || storedAt < lookup.oldest)) {
     lookup.oldest = storedAt;
@@ -296,7 +297,7 @@ export function createResponseCache({
  * warning on every start (Node 24.15+ does not); the cache works the same,
  * so that one warning is dropped rather than shown to every user.
  */
-function loadSqlite(): typeof import("node:sqlite") {
+export function loadSqlite(): typeof import("node:sqlite") {
   // oxlint-disable-next-line typescript/unbound-method -- called on `process` below.
   const emitWarning = process.emitWarning;
   process.emitWarning = ((warning: string | Error, ...rest: unknown[]) => {

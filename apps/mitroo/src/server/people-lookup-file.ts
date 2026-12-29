@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { SourceHttpError, type FetchLike } from "@mitroo/sources/http";
-import { decodeLookup, LOOKUP_ASSET, type PeopleLookup } from "./people-lookup";
+import { decodeLookup, LOOKUP_ASSET, type LookupHeader } from "./people-lookup";
 import { decodeSurnames, SURNAMES_ASSET, type SurnameList } from "./surnames";
 
 const RELEASE_URL =
@@ -20,7 +20,13 @@ const DOWNLOAD_TIMEOUT_MS = 60_000;
 
 /** The file, however old; rejects only when there is no copy at all. */
 type Load<T> = () => Promise<T>;
-export type LoadLookup = Load<PeopleLookup>;
+/** What a search for a person needs: this file, or a copy of GEMI. */
+export interface CandidateLookup {
+  header: Pick<LookupHeader, "startedAt" | "completeAsOf">;
+  /** GEMI numbers of companies that may name the person, newest first. */
+  candidates(name: string): number[] | Promise<number[]>;
+}
+export type LoadLookup = Load<CandidateLookup>;
 export type LoadSurnames = Load<SurnameList>;
 
 export interface LoaderOptions {

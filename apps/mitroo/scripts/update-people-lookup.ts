@@ -53,10 +53,10 @@ try {
       ? decrypt(readFileSync(unfinished))
       : null;
   const last = file && decodeLookup(file);
-  const { gemi } = createSources({ gemiApiKey: key });
+  const { liveGemi } = createSources({ gemiApiKey: key });
   let page = 0;
   const { header, entries, surnames } = await readPart({
-    gemi: gemi!,
+    gemi: liveGemi!,
     last: last && { header: last.header, entries: last.entries() },
     pages: Number(pages),
     onPage(read, total) {

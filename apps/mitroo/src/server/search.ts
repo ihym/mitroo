@@ -2,12 +2,11 @@
 // contractors named in KIMDIS contracts.
 
 import { normalizeAfm } from "@mitroo/sources/afm";
-import type { GemiClient } from "@mitroo/sources/gemi";
 import type { KimdisClient } from "@mitroo/sources/kimdis";
 import { GEMI_KEY_HELP } from "../shared/gemi-key";
 import type { CompanyMatch, CompanySearch } from "../shared/search";
 import { describeError } from "./errors";
-import type { Sources } from "./sources";
+import type { Gemi, Sources } from "./sources";
 import { readings } from "./text";
 
 /** Enough to choose from in a list or an elicitation form. */
@@ -91,10 +90,7 @@ export function describeSearch(search: CompanySearch): string {
   ].join("\n");
 }
 
-async function findInGemi(
-  gemi: GemiClient,
-  name: string,
-): Promise<CompanyMatch[]> {
+async function findInGemi(gemi: Gemi, name: string): Promise<CompanyMatch[]> {
   // GEMI's name search is fuzzy and sorted by GEMI number, so ΣΚΡΟΥΤΖ also
   // brings Σ.ΚΡΟΜΜΥΔΑΣ, ahead of Skroutz itself. Read a full page and rank
   // it here: whole name first, then names starting with it, then containing.

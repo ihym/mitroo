@@ -3,7 +3,7 @@
 // names a partner company without its tax ID, so each is found by name.
 // People end a branch; find_person looks for other companies naming them.
 
-import type { GemiClient, GemiCompany } from "@mitroo/sources/gemi";
+import type { GemiCompany } from "@mitroo/sources/gemi";
 import type {
   Holder,
   OwnedCompany,
@@ -13,7 +13,7 @@ import type {
 import type { CompanyMatch } from "../shared/search";
 import { GEMI_KEY_HELP } from "../shared/gemi-key";
 import { describeError } from "./errors";
-import type { Sources } from "./sources";
+import type { Gemi, Sources } from "./sources";
 import { fold } from "./text";
 
 /** Levels of partner companies one call looks up above the company asked about. */
@@ -190,7 +190,7 @@ type Found =
  */
 async function lookUp(
   sources: Sources,
-  gemi: GemiClient,
+  gemi: Gemi,
   name: string,
   budget: { left: number },
   time: { deadline: number; wait: number },
