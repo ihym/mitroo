@@ -49,6 +49,9 @@ export interface Back {
   view: View;
 }
 
+/** In pixels. */
+const PADDING = 16;
+
 export function Widget() {
   const [view, setView] = useState<View>({ kind: "waiting" });
   const { app, error } = useApp({
@@ -147,12 +150,11 @@ export function Screen({
   const insets = app?.getHostContext()?.safeAreaInsets;
   return (
     <main
-      className="p-4"
       style={{
-        paddingTop: insets?.top,
-        paddingRight: insets?.right,
-        paddingBottom: insets?.bottom,
-        paddingLeft: insets?.left,
+        paddingTop: padding(insets?.top),
+        paddingRight: padding(insets?.right),
+        paddingBottom: padding(insets?.bottom),
+        paddingLeft: padding(insets?.left),
       }}
     >
       {view.kind === "error" ? (
@@ -264,6 +266,15 @@ export function Screen({
       )}
     </main>
   );
+}
+
+/**
+ * The widget's own padding, or the host's inset where that is larger. Claude
+ * Code sends insets of 0, which must not remove the padding: rows that reach
+ * into it, such as the tabs, would overflow and bring up scrollbars.
+ */
+function padding(inset = 0) {
+  return Math.max(PADDING, inset);
 }
 
 function viewOf(result: CallToolResult, back?: Back): View {

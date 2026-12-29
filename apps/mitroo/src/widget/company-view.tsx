@@ -311,7 +311,7 @@ export function CompanyView({
         }}
       >
         {/* Seven tabs can be wider than the chat, so the row scrolls. */}
-        <div className="-mx-1 overflow-x-auto overflow-y-hidden px-1 py-0.5">
+        <div className="-mx-1 [scrollbar-width:thin] overflow-x-auto overflow-y-hidden px-1 py-0.5">
           <TabsList>
             <TabsTrigger value="payments">Πληρωμές</TabsTrigger>
             <TabsTrigger value="contracts">Συμβάσεις</TabsTrigger>
