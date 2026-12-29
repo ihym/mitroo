@@ -275,7 +275,7 @@ export function describeBody(overview: BodyOverview): string {
         ),
       ...(payments.top.slice(0, 15).some((receiver) => receiver.person)
         ? [
-            "Individuals, such as sole traders, are shown without their tax IDs: they are personal data, so do not look them up in other registers or compile what else they received.",
+            "Individuals, such as sole traders, are shown without their tax IDs.",
           ]
         : []),
     );

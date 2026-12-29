@@ -130,9 +130,6 @@ registers, and each sets its own terms. All of them ask you to name the source:
 - AADE: its [terms of use](https://www.aade.gr/oroi-hrisis-toy-diktyakoy-topoy-tis-aade)
   forbid changing or selling what it publishes.
 
-The people GEMI publishes are still protected by the GDPR, so look up those you
-have a reason to.
-
 ## Development
 
 See [CONTRIBUTING.md](https://github.com/ihym/mitroo/blob/main/CONTRIBUTING.md)
