@@ -41,8 +41,7 @@ its [privacy page](https://potm.dev/mitroo/privacy).
 
 **Claude, on the web and desktop**: under
 [Connectors](https://claude.ai/customize/connectors), choose Add → Add custom
-connector, paste the address, then Continue and Add. The free plan allows one
-custom connector. On Team and Enterprise, an owner adds it.
+connector, paste the address, then Continue and Add.
 
 **Claude Code**
 
