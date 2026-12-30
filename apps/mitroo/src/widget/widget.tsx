@@ -11,6 +11,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { BodyOverview } from "@/shared/body";
 import type { CompanyComparison } from "@/shared/compare";
+import type { LimitReached } from "@/shared/limit";
 import type { CompanyOverview } from "@/shared/overview";
 import type { OwnershipGraph } from "@/shared/ownership";
 import type { PersonSearch } from "@/shared/person";
@@ -286,7 +287,11 @@ function viewOf(result: CallToolResult, back?: Back): View {
     | TenderSearch
     | OwnershipGraph
     | PersonSearch
+    | LimitReached
     | undefined;
+  if (data?.view === "limit") {
+    return { kind: "error", message: limitMessage(data) };
+  }
   if (!result.isError) {
     switch (data?.view) {
       case "company":
@@ -310,6 +315,14 @@ function viewOf(result: CallToolResult, back?: Back): View {
     kind: "error",
     message: text?.type === "text" ? text.text : "Η αναζήτηση απέτυχε.",
   };
+}
+
+function limitMessage({ reached, lookups }: LimitReached): string {
+  const used =
+    reached === "person"
+      ? `Χρησιμοποιήσατε τις ${lookups} δωρεάν αναζητήσεις της ημέρας.`
+      : "Οι δωρεάν αναζητήσεις της ημέρας, κοινές για όλους, τελείωσαν.";
+  return `${used} Ξεκινούν πάλι τα μεσάνυχτα.`;
 }
 
 function Waiting({ label }: { label?: string }) {

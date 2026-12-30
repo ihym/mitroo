@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { countInUpstash, createRateLimit } from "./rate-limit";
+import {
+  countInUpstash,
+  createRateLimit,
+  PER_DAY,
+  PER_MINUTE,
+} from "./rate-limit";
 
-const limit = { name: "calls", perMinute: 2 };
+const limit = { name: "calls", limit: 2, period: PER_MINUTE };
 
 /** Upstash's REST API, counting in memory. */
 function upstash() {
@@ -73,5 +78,37 @@ describe("the rate limit", () => {
       expect(await calls(mayCall, 3)).toEqual([true, true, false]);
       expect(fetch).toHaveBeenCalledTimes(1);
     }
+  });
+
+  it("starts a new day at midnight in Greece, in winter and in summer", async () => {
+    for (const midnight of ["2026-12-30T22:00:00Z", "2026-06-30T21:00:00Z"]) {
+      let now = Date.parse(midnight) - 1;
+      const mayCall = createRateLimit({
+        ...limit,
+        period: PER_DAY,
+        now: () => now,
+      });
+      expect(await calls(mayCall, 3)).toEqual([true, true, false]);
+      now += 1;
+      expect(await mayCall("a")).toBe(true);
+    }
+  });
+
+  it("asks Upstash again a minute after it failed", async () => {
+    const { answer, shared } = upstash();
+    answer.mockRejectedValueOnce(new Error("unreachable"));
+    let now = 0;
+    const mayCall = createRateLimit({
+      ...limit,
+      period: PER_DAY,
+      shared,
+      now: () => now,
+    });
+    await mayCall("a");
+    await mayCall("b");
+    expect(answer).toHaveBeenCalledTimes(1);
+    now = 60_000;
+    await mayCall("a");
+    expect(answer).toHaveBeenCalledTimes(2);
   });
 });

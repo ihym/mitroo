@@ -10,11 +10,12 @@ import { createMcpHandler } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import packageJson from "../../package.json" with { type: "json" };
 import { createResponseCache } from "./cache";
+import { createDailyLimit } from "./daily-limit";
 import { createDocumentTexts } from "./document-texts";
 import { createCopiedGemi } from "./gemi-copy";
 import { createOverviewCache } from "./overview";
 import { createSurnamesLoader } from "./people-lookup-file";
-import { countInUpstash, createRateLimit } from "./rate-limit";
+import { countInUpstash, createRateLimit, PER_MINUTE } from "./rate-limit";
 import { createMitrooServer } from "./server";
 import { createSources } from "./sources";
 import { openTurso } from "./turso";
@@ -51,14 +52,17 @@ const shared =
     : undefined;
 const mayCall = createRateLimit({
   name: "calls",
-  perMinute: CALLS_PER_MINUTE,
+  limit: CALLS_PER_MINUTE,
+  period: PER_MINUTE,
   shared,
 });
 const mayAskGemi = createRateLimit({
   name: "gemi",
-  perMinute: GEMI_REQUESTS_PER_MINUTE,
+  limit: GEMI_REQUESTS_PER_MINUTE,
+  period: PER_MINUTE,
   shared,
 });
+const countLookup = createDailyLimit({ shared });
 /** Who the request being answered came from. */
 const asking = new AsyncLocalStorage<string>();
 
@@ -95,6 +99,8 @@ const handle = toNodeHandler(
       people,
       widgetHtml: () => readFile(widget, "utf8"),
       version: packageJson.version,
+      countLookup: (meta) =>
+        countLookup({ address: asking.getStore() ?? "", meta }),
     }),
   ),
   {
@@ -115,7 +121,9 @@ export default async function mcp(req: IncomingMessage, res: ServerResponse) {
   // Vercel sets it, over anything the caller sent.
   const caller = String(req.headers["x-real-ip"] ?? "");
   if (!(await mayCall(caller))) {
-    res.writeHead(429, { "retry-after": "60" }).end();
+    res
+      .writeHead(429, { "retry-after": "60", "content-type": "text/plain" })
+      .end("Too many requests in the last minute. Try again in a minute.");
     return;
   }
   await asking.run(caller, () => handle(req, res));

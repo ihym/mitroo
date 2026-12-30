@@ -10,6 +10,7 @@ import {
   McpServer,
   type CallToolResult,
   type InputRequiredResult,
+  type RegisteredTool,
   type ServerContext,
 } from "@modelcontextprotocol/server";
 import { normalizeAfm } from "@mitroo/sources/afm";
@@ -18,6 +19,7 @@ import { isKimdisReference } from "@mitroo/sources/kimdis";
 import { z } from "zod";
 import type { BodyOverview, PublicBody } from "../shared/body";
 import type { CompanyComparison } from "../shared/compare";
+import type { LimitReached } from "../shared/limit";
 import type {
   Branch,
   CompanyOverview,
@@ -40,6 +42,7 @@ import { trackLookup } from "./cache";
 import { describeChain } from "./chain";
 import { forHost, pickOne, progress, type Waiting } from "./client";
 import { comparedCompany, describeComparison, MAX_COMPARED } from "./compare";
+import { describeLimit } from "./daily-limit";
 import { readDocument, type DocumentId } from "./documents";
 import { describeError } from "./errors";
 import { describeOwnership, loadOwnership } from "./ownership";
@@ -74,6 +77,10 @@ export interface ServerOptions {
   /** The package version, which the server reports to clients. */
   version?: string;
   today?: () => Date;
+  /** Counts a lookup, and says which limit it is over, if any. */
+  countLookup?: (
+    meta: Record<string, unknown> | undefined,
+  ) => Promise<LimitReached | null>;
 }
 
 export function createMitrooServer(options: ServerOptions): McpServer {
@@ -134,6 +141,8 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       ),
     },
   );
+
+  if (options.countLookup) limitLookups(server, options.countLookup);
 
   registerAppTool(
     server,
@@ -781,6 +790,35 @@ export function createMitrooServer(options: ServerOptions): McpServer {
   );
 
   return server;
+}
+
+/**
+ * Has every tool registered after this ask `countLookup` before it runs,
+ * except the one the widget calls by itself as someone opens a tab.
+ */
+function limitLookups(
+  server: McpServer,
+  countLookup: NonNullable<ServerOptions["countLookup"]>,
+) {
+  type Run = (args: unknown, ctx: ServerContext) => unknown;
+  const register = server.registerTool.bind(server) as (
+    name: string,
+    config: object,
+    run: Run,
+  ) => RegisteredTool;
+  const limited: typeof register = (name, config, run) =>
+    register(name, config, async (args, ctx) => {
+      const reached =
+        name === "company_branches"
+          ? null
+          : await countLookup(ctx.mcpReq._meta);
+      if (!reached) return run(args, ctx);
+      return forHost(server, ctx, {
+        ...failure(describeLimit(reached)),
+        structuredContent: { ...reached },
+      });
+    });
+  server.registerTool = limited as McpServer["registerTool"];
 }
 
 /**

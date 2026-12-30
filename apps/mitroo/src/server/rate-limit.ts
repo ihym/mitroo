@@ -7,45 +7,73 @@ const MINUTE = 60_000;
 /** Slower than this, a call goes on without the shared count. */
 const REDIS_TIMEOUT_MS = 1_000;
 
-/** Adds one to a count that is forgotten soon after its minute. */
-export type SharedCount = (key: string) => Promise<number>;
+/** Adds one to a count that is forgotten `keepSeconds` after its last call. */
+export type SharedCount = (key: string, keepSeconds: number) => Promise<number>;
 
-/** Whether this caller may go on, for at most `perMinute` calls each. */
+/** The stretch of time a limit covers. */
+export interface Period {
+  /** A name for the period a moment falls in. */
+  at: (time: number) => string;
+  /** How long a shared count is kept: at least the whole period. */
+  keepSeconds: number;
+}
+
+export const PER_MINUTE: Period = {
+  at: (time) => String(Math.floor(time / MINUTE)),
+  keepSeconds: 2 * 60,
+};
+
+const athensDate = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Athens",
+});
+
+/** From midnight to midnight, Greek time. */
+export const PER_DAY: Period = {
+  at: (time) => athensDate.format(time),
+  // The day the clocks go back has 25 hours.
+  keepSeconds: 25 * 60 * 60,
+};
+
+/** Whether this caller may go on, for at most `limit` calls each a period. */
 export function createRateLimit({
   name,
-  perMinute,
+  limit,
+  period,
   shared,
   now = Date.now,
 }: {
   /** Keeps the counts of one limit apart from another's. */
   name: string;
-  perMinute: number;
+  limit: number;
+  period: Period;
   shared?: SharedCount;
   now?: () => number;
 }): (caller: string) => Promise<boolean> {
-  let minute = 0;
+  let started = "";
   let calls = new Map<string, number>();
-  let sharedFailed = false;
+  let askSharedFrom = 0;
   return async (caller) => {
-    const current = Math.floor(now() / MINUTE);
-    if (current !== minute) {
-      minute = current;
+    const current = period.at(now());
+    if (current !== started) {
+      started = current;
       calls = new Map();
-      sharedFailed = false;
     }
     const count = (calls.get(caller) ?? 0) + 1;
     calls.set(caller, count);
     // Someone already over costs no more of the shared count's allowance.
-    if (count > perMinute) return false;
-    if (!shared || sharedFailed) return true;
+    if (count > limit) return false;
+    if (!shared || now() < askSharedFrom) return true;
     try {
-      const everywhere = await shared(`${name}:${current}:${caller}`);
-      if (everywhere <= perMinute) return true;
-      if (current === minute) calls.set(caller, perMinute);
+      const everywhere = await shared(
+        `${name}:${current}:${caller}`,
+        period.keepSeconds,
+      );
+      if (everywhere <= limit) return true;
+      if (current === started) calls.set(caller, limit);
       return false;
     } catch {
-      // Not asked again this minute, so a slow Redis does not slow every call.
-      sharedFailed = true;
+      // Not asked again for a minute, so a slow Redis does not slow every call.
+      askSharedFrom = now() + MINUTE;
       return true;
     }
   };
@@ -61,13 +89,13 @@ export function countInUpstash({
   token: string;
   fetch?: typeof globalThis.fetch;
 }): SharedCount {
-  return async (key) => {
+  return async (key, keepSeconds) => {
     const response = await fetch(new URL("/pipeline", url), {
       method: "POST",
       headers: { authorization: `Bearer ${token}` },
       body: JSON.stringify([
         ["INCR", key],
-        ["EXPIRE", key, (2 * MINUTE) / 1000],
+        ["EXPIRE", key, keepSeconds],
       ]),
       signal: AbortSignal.timeout(REDIS_TIMEOUT_MS),
     });
