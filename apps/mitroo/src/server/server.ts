@@ -560,7 +560,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
         payments,
       };
       const alsoMatching = others.length
-        ? `\nPicked by its exact name; also matching "${query}": ${others
+        ? `\nPicked by its exact name or abbreviation; also matching "${query}": ${others
             .slice(0, 5)
             .map((other) => `${other.name} (uid ${other.uid})`)
             .join(
