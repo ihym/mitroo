@@ -14,6 +14,7 @@ import { readProgress } from "./copy-gemi";
 import {
   pack,
   readState,
+  spelledWords,
   unpack,
   wholeName,
   type Database,
@@ -21,7 +22,7 @@ import {
 } from "./gemi-db";
 import type { CandidateLookup } from "./people-lookup-file";
 import type { Gemi } from "./sources";
-import { readings } from "./text";
+import { nameReadings, readings } from "./text";
 
 /** As many as a page of GEMI's own search. */
 const MAX_RESULTS = 200;
@@ -88,17 +89,23 @@ export function createCopiedGemi({
     name: string,
     legalTypes: readonly number[],
   ): Promise<GemiCompany[]> {
-    const asked = readings(name).filter(Boolean);
+    const asked = nameReadings(name).filter(Boolean);
     if (!asked.length) return [];
     const whole = asked.map((reading) => wholeName(reading));
     const wanted = legalTypes.length
       ? `AND c.legal_type IN (${legalTypes.map(() => "?").join(", ")})`
       : "";
-    // The whole name, then names starting with it, then those with every
-    // word, so a common word does not crowd out the company asked for.
+    // The whole name, then those with its words as spelled, then names
+    // starting with it, then those with every word begun, so that neither a
+    // common word nor a short name crowds out the company asked for.
     const found = await Promise.all(
       [
         whole.map((word) => `"${word}"`),
+        [
+          spelledWords(name)
+            .map((word) => `"${word}"`)
+            .join(" AND "),
+        ],
         whole.map((word) => `"${word}"*`),
         asked.map(
           (reading) =>

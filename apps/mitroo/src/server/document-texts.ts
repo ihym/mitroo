@@ -5,10 +5,11 @@ import { deflateRawSync, inflateRawSync } from "node:zlib";
 import { bytesOf, type Database } from "./gemi-db";
 
 /**
- * Leaves room for the copy, about 1 GB, in the 5 GB of Turso's free plan:
- * beyond that Turso blocks the whole database. The oldest text goes first.
+ * Turso's free plan blocks a database over 5 GB. The copy takes 1.4 GB, and
+ * text a fifth more on disk than its own size (both measured 30 December
+ * 2026), so this leaves 1 GB to spare. The oldest text goes first.
  */
-const MAX_BYTES = 3 * 1024 ** 3;
+const MAX_BYTES = 2 * 1024 ** 3;
 /** A body can correct a decision under the same ΑΔΑ, so text is read again. */
 const FRESH_MS = 30 * 24 * 60 * 60_000;
 

@@ -66,13 +66,15 @@ what changed. `MITROO_GEMI_COPY=/path/to/gemi.sqlite` makes mitroo use it, and
 until the copy is complete mitroo says so instead of answering "none". Financial
 statements are not in the copy: they come from GEMI, with your key, the first
 time someone opens one. The text of every document read is then saved in the
-same database, up to 3 GB.
+same database, up to 2 GB.
 
 To host it, on Vercel with the copy in [Turso](https://turso.tech):
 
 1. Load the file: `turso db import /path/to/gemi.sqlite`.
 2. Set `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` and `GEMI_API_KEY` in the Vercel
    project.
-3. In `apps/mitroo`, run `pnpm build:hosted`, then `vercel deploy --prebuilt`.
-4. Set the variable `TURSO_DATABASE_URL` and the secret `TURSO_AUTH_TOKEN` on
+3. Add Upstash Redis to the project from Vercel's Marketplace, on its free plan,
+   for the rate limit. Without it each instance counts on its own.
+4. In `apps/mitroo`, run `pnpm build:hosted`, then `vercel deploy --prebuilt`.
+5. Set the variable `TURSO_DATABASE_URL` and the secret `TURSO_AUTH_TOKEN` on
    GitHub, for `.github/workflows/copy-gemi.yml` to update the copy each night.

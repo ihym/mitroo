@@ -57,6 +57,73 @@ describe("findCompanies in GEMI", () => {
     expect(matches[0]?.detail).toBe("διακριτικός τίτλος Σκρουτζ");
   });
 
+  /** GEMI answering any name with these companies. */
+  const answering = (searchResults: GemiCompany[]) =>
+    ({
+      gemi: {
+        async searchCompanies() {
+          const count = searchResults.length;
+          return {
+            searchMetadata: {
+              totalCount: count,
+              resultsOffset: 0,
+              resultsSize: count,
+            },
+            searchResults,
+          };
+        },
+      },
+      gemiWait: (usual: number) => usual,
+      gemiAnswered() {},
+    }) as unknown as Sources;
+
+  it("finds initials, ahead of names that only sound like them", async () => {
+    const sources = answering([
+      company(1, "099000001", "Δ.Η. ΔΟΚΙΜΗ ΕΕ"),
+      { ...company(2, "099000002", "ΔΟΚΙΜΗ ΕΝΑ"), coTitlesEl: ["D.I."] },
+      company(3, "099000003", "ΔΕΙΜΟΣ ΔΟΚΙΜΗ ΙΚΕ"),
+      {
+        ...company(4, "099000004", "ΔΟΚΙΜΑΣΤΙΚΗ ΕΠΙΧΕΙΡΗΣΗ"),
+        coTitlesEl: ["Δ.Ε.Η. Α.Ε. ή Δ.Ε.Η."],
+      },
+      {
+        ...company(5, "099000005", "ΔΟΚΙΜΑΣΤΙΚΗ ΥΔΡΕΥΣΗ"),
+        coTitlesEl: ["Ε.ΥΔ.Α.Π. Α.Ε. ή Ε.ΥΔ.Α.Π."],
+      },
+    ]);
+    const first = async (name: string) =>
+      (await findCompanies(sources, name)).matches[0]?.afm;
+
+    expect(await first("ΔΕΗ")).toBe("099000004");
+    expect(await first("δ.ε.η.")).toBe("099000004");
+    expect(await first("ευδαπ")).toBe("099000005");
+  });
+
+  it("puts active companies first and sole traders last", async () => {
+    const active = { status: { id: 3, descr: "Ενεργή" } };
+    const sources = answering([
+      {
+        ...company(1, "099000001", "ΔΟΚΙΜΑΣΤΙΚΟΣ ΕΝΑ"),
+        ...active,
+        coTitlesEl: ["ΔΟΚΙΜΗ"],
+        legalType: { id: 16, descr: "ΑΤΟΜΙΚΗ" },
+      },
+      {
+        ...company(2, "099000002", "ΔΟΚΙΜΗ"),
+        status: { id: 4, descr: "Διαγραφή" },
+      },
+      { ...company(3, "099000003", "ΔΟΚΙΜΗ"), ...active },
+    ]);
+
+    const { matches } = await findCompanies(sources, "δοκιμή");
+
+    expect(matches.map((match) => match.afm)).toEqual([
+      "099000003",
+      "099000001",
+      "099000002",
+    ]);
+  });
+
   it("keeps similar spellings when no name contains the query", async () => {
     const sources = {
       gemi: {

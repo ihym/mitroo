@@ -100,6 +100,27 @@ describe("the copy of GEMI", () => {
     ).toEqual(["ΠΑΡΑΔΕΙΓΜΑ"]);
   });
 
+  it("finds a company by its initials among many that sound like it", async () => {
+    const { db } = await copyOf([
+      ...Array.from({ length: 250 }, (_, i) =>
+        company(i + 1, `Δ.Η. ΔΟΚΙΜΗ ${i}`),
+      ),
+      company(900, "ΔΟΚΙΜΑΣΤΙΚΗ ΕΠΙΧΕΙΡΗΣΗ", {
+        coTitlesEl: ["Δ.Ε.Η. Α.Ε. ή Δ.Ε.Η."],
+      }),
+      company(901, "Κ.Δ.ΠΑΡΑΔΕΙΓΜΑ"),
+    ]);
+    const gemi = createCopiedGemi({ db });
+    for (const name of ["ΔΕΗ", "Δ.Ε.Η.", "δεη αε"]) {
+      const found = names(await gemi.searchCompanies({ name }));
+      expect(found).toContain("ΔΟΚΙΜΑΣΤΙΚΗ ΕΠΙΧΕΙΡΗΣΗ");
+    }
+    for (const name of ["κδ παράδειγμα", "δ παράδειγμα"]) {
+      const found = names(await gemi.searchCompanies({ name }));
+      expect(found).toEqual(["Κ.Δ.ΠΑΡΑΔΕΙΓΜΑ"]);
+    }
+  });
+
   it("lists the companies that may name a person, newest first", async () => {
     const { db } = await copyOf([
       ...COMPANIES,

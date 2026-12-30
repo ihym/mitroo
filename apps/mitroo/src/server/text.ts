@@ -102,6 +102,30 @@ export function readings(text: string): string[] {
   ];
 }
 
+/** Initials as one word: GEMI has ΔΕΗ as "Δ.Ε.Η." and ΕΥΔΑΠ as "Ε.ΥΔ.Α.Π.". */
+function joinInitials(name: string): string {
+  return name.replace(
+    /(?<![\p{L}\p{N}])\p{L}{1,2}(?:\.\p{L}{1,2})+(?![\p{L}\p{N}])/gu,
+    // A space, since a word can follow without one: "Κ.Δ.ΔΟΚΙΜΗ".
+    (initials) => `${initials.replaceAll(".", "")} `,
+  );
+}
+
+/** How a company's name sounds, for names typed another way. */
+export function nameReadings(name: string): string[] {
+  return readings(joinInitials(name));
+}
+
+/**
+ * A company's name as spelled, only its words: ΔΕΗ and "Δ.Η." sound the same,
+ * and over a thousand names in GEMI have a word that sounds like them.
+ */
+export function nameSpelling(name: string): string {
+  return fold(joinInitials(name))
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
 const euroFormat = new Intl.NumberFormat("el-GR", {
   style: "currency",
   currency: "EUR",

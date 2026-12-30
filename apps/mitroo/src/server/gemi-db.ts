@@ -10,7 +10,7 @@ import { dirname } from "node:path";
 import { deflateRawSync, inflateRawSync } from "node:zlib";
 import type { GemiCompany } from "@mitroo/sources/gemi";
 import { loadSqlite } from "./cache";
-import { readings } from "./text";
+import { nameReadings, nameSpelling, readings } from "./text";
 
 export type Value = string | number | Uint8Array | null;
 export type Row = Record<string, unknown>;
@@ -160,6 +160,14 @@ export function wholeName(reading: string): string {
   return `§${reading.replaceAll(" ", "")}`;
 }
 
+/** A name's words as spelled, marked apart from how they sound. */
+export function spelledWords(name: string): string[] {
+  return nameSpelling(name)
+    .split(" ")
+    .filter(Boolean)
+    .map((word) => `¤${word}`);
+}
+
 /** The words a company is found by, and each of its names whole. */
 export function nameWords(company: GemiCompany): string {
   const names = [
@@ -168,7 +176,16 @@ export function nameWords(company: GemiCompany): string {
     ...(company.coNamesEn ?? []),
     ...(company.coTitlesEn ?? []),
   ].filter(Boolean);
-  return wordsOf(names, wholeName);
+  // Initials joined and apart: "Δ.Ε.Η." is found as ΔΕΗ, "Κ.Δ. Δοκιμή" as Δ.
+  return wordsOf(names, (name) => {
+    const joined = nameReadings(name);
+    return [
+      ...readings(name),
+      ...joined,
+      ...joined.map(wholeName),
+      ...spelledWords(name),
+    ];
+  });
 }
 
 export function personWords(company: GemiCompany): string {
@@ -177,13 +194,10 @@ export function personWords(company: GemiCompany): string {
   );
 }
 
-function wordsOf(names: string[], whole?: (reading: string) => string): string {
+function wordsOf(names: string[], read = readings): string {
   const words = names
-    .flatMap(readings)
-    .filter(Boolean)
-    .flatMap((reading) => [
-      ...reading.split(" "),
-      ...(whole ? [whole(reading)] : []),
-    ]);
+    .flatMap(read)
+    .flatMap((reading) => reading.split(" "))
+    .filter((word) => /[\p{L}\p{N}]/u.test(word));
   return [...new Set(words)].join(" ");
 }
