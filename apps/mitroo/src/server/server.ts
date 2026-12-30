@@ -40,6 +40,13 @@ import {
 import { bodyById, describeBody, findBodies, loadBodyPayments } from "./body";
 import { trackLookup } from "./cache";
 import { describeChain } from "./chain";
+import {
+  describeContracts,
+  findContracts,
+  MAX_SEARCH_DAYS,
+  PROCEDURES,
+  PROCUREMENT_KINDS,
+} from "./contracts";
 import { forHost, pickOne, progress, type Waiting } from "./client";
 import { comparedCompany, describeComparison, MAX_COMPARED } from "./compare";
 import { describeLimit } from "./daily-limit";
@@ -48,6 +55,7 @@ import { describeError } from "./errors";
 import { describeOwnership, loadOwnership } from "./ownership";
 import { createLookupLoader, createSurnamesLoader } from "./people-lookup-file";
 import { describePerson, findPerson, type PeopleFiles } from "./person";
+import { isoDate } from "./periods";
 import { branchOf, MAX_BRANCHES } from "./register";
 import { describeSearch, findCompanies } from "./search";
 import { describeTenders, findOpenTenders, MAX_CLOSING_DAYS } from "./tenders";
@@ -61,6 +69,7 @@ const INSTRUCTIONS = `mitroo answers questions about Greek companies from public
 - Overview and public body texts give contracts' ΑΔΑΜ and payments' ΑΔΑ: read_document opens either, and contract_chain follows a contract from request to payment.
 - company_overview says whether ΑΑΔΕ lists the company among legal entities with debts over 150.000 € to the State or e-ΕΦΚΑ, overdue for more than a year. When you mention it, give the amounts as they are, name ΑΑΔΕ as the source and say what day the figures are from, since the debt may have been paid or arranged since. A company that is not listed can still owe money: never say it has no debts. A listed debt is not a fine or a violation, and mitroo has no data on those.
 - When a register does not answer, tell the person and suggest asking again in a minute; do not call the same tool again straight away.
+- search_contracts lists and totals a public body's or a company's awards, contracts or tenders, with the price of each item. To judge a price, compare it with the same item bought by other bodies, and open the document before calling it odd: the titles and quantities filed are often incomplete.
 - company_ownership follows a company's partner companies up to the people who own them. It starts from a company.
 - find_person lists the companies that name a person. Call it for someone the person asks about, never for a list of names. People type names roughly. Before calling, write the name as a Greek register would: surname first, nominative, official first name, Greeklish and plain typos put right. "του γιωργου δοκιμαστικου" and "giorgos dokimastikos" both become "Δοκιμαστικός Γεώργιος". A woman's surname keeps its own form, and a foreign name its Latin letters. When nothing is found, the answer gives the closest names in GEMI: search the first one straight away, without asking, and say which name the results are for. Namesakes are common and GEMI gives nothing to tell them apart, so do not present the entries as one person's companies.`;
 
@@ -483,63 +492,15 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       const scoped = sources.withSignal(ctx.mcpReq.signal);
       const report = progress(ctx);
 
-      let body: PublicBody | null = null;
-      // Other bodies matching the name, when one matched it exactly.
-      let others: PublicBody[] = [];
-      if (uid) {
-        body = await bodyById(scoped, uid);
-        if (!body) return failure(`No public body has the Diavgeia id ${uid}.`);
-      } else if (query) {
-        // About 2.5 MB the first time, then from the cache.
-        report?.("Reading the list of public bodies");
-        const { exact, matches } = await findBodies(scoped, query);
-        if (!matches.length) {
-          return text(`No public body on Diavgeia matches "${query}".`);
-        }
-        body = exact;
-        // A name can be exact and still not the one meant: two municipalities
-        // are named ΔΗΜΟΣ ΗΡΑΚΛΕΙΟΥ, one of them "(ΚΡΗΤΗΣ)".
-        others = matches.filter((match) => match.uid !== exact?.uid);
-        if (!body) {
-          const picked = await pickOne(server, ctx, {
-            field: "uid",
-            label: "Public body",
-            question: `Several public bodies match "${query}". Which one do you mean?`,
-            choices: matches.map((match) => ({
-              value: match.uid,
-              title: match.supervisor
-                ? `${match.name} (${match.supervisor})`
-                : match.name,
-            })),
-            waiting: { report, heartbeatMs },
-          });
-          if ("ask" in picked) return picked.ask;
-          if (!("value" in picked)) {
-            return text(
-              [
-                "declined" in picked
-                  ? "No body was chosen from the form. Ask the person which one they mean, then call public_body with its uid."
-                  : "Several public bodies match. Ask the person which one they mean, then call public_body with its uid.",
-                ...matches.map(
-                  (match) =>
-                    `- ${match.name}${match.afm ? `, ΑΦΜ ${match.afm}` : ""}${
-                      match.supervisor ? `, under ${match.supervisor}` : ""
-                    }: uid ${match.uid}`,
-                ),
-              ].join("\n"),
-            );
-          }
-          body = matches.find((match) => match.uid === picked.value) ?? null;
-          others = [];
-        }
-      } else {
-        return failure(
-          "Give the body's name or tax ID (body), or its Diavgeia id (uid).",
-        );
-      }
-      if (!body) return failure("That body is not on Diavgeia.");
-
-      const found = body;
+      const resolved = await resolveBody(server, scoped, ctx, {
+        query,
+        uid,
+        tool: "public_body",
+        waiting: { report, heartbeatMs },
+      });
+      if ("ask" in resolved) return resolved.ask;
+      if ("result" in resolved) return resolved.result;
+      const { body: found, others } = resolved;
       const period = overviewPeriod(year, now);
       const { result: payments, asOf } = await trackLookup(refresh, () =>
         loadBodyPayments(scoped, found, period, () =>
@@ -559,20 +520,157 @@ export function createMitrooServer(options: ServerOptions): McpServer {
         asOf: asOf.toISOString(),
         payments,
       };
-      const alsoMatching = others.length
-        ? `\nPicked by its exact name or abbreviation; also matching "${query}": ${others
-            .slice(0, 5)
-            .map((other) => `${other.name} (uid ${other.uid})`)
-            .join(
-              "; ",
-            )}. If one of those is meant, call public_body with its uid.`
-        : "";
       return forHost(server, ctx, {
         content: [
-          { type: "text", text: `${describeBody(overview)}${alsoMatching}` },
+          {
+            type: "text",
+            text: `${describeBody(overview)}${alsoMatching(query, others, "public_body")}`,
+          },
         ],
         structuredContent: { ...overview },
       });
+    },
+  );
+
+  // A step in a longer answer, which may take several searches: text only.
+  server.registerTool(
+    "search_contracts",
+    {
+      title: "Search public contracts and awards",
+      description:
+        "List and total what Greek public bodies buy, from KIMDIS: award decisions, contracts or calls for tender, by any mix of public body, contractor, procedure (such as direct awards), subject, CPV code, amount and dates. Gives the sums, the contractors with the most, and each act's items with quantity and price per unit, largest first. Covers the last 12 months unless dates are given. Use it for questions such as all the direct awards of a municipality, who sells fuel to hospitals, or prices that look out of line. For tenders still accepting offers use open_tenders.",
+      inputSchema: z.object({
+        kind: z
+          .enum(PROCUREMENT_KINDS)
+          .optional()
+          .describe(
+            "awards (the default) are decisions to buy, and small direct awards often have nothing after them; contracts are what was signed; tenders are calls for offers. The same purchase may be in all three: never add them together.",
+          ),
+        body: z
+          .string()
+          .min(3)
+          .optional()
+          .describe(
+            "The public body that buys: its name or part of it, abbreviation, or tax ID (ΑΦΜ).",
+          ),
+        uid: z
+          .string()
+          .regex(/^\d+$/)
+          .optional()
+          .describe("The body's id from an earlier answer, instead of body."),
+        contractor: z
+          .string()
+          .min(3)
+          .optional()
+          .describe(
+            "The company that sells: its tax ID (ΑΦΜ), or part of its name in Greek. Not for tenders.",
+          ),
+        procedure: z
+          .enum(PROCEDURES)
+          .optional()
+          .describe("direct_award is απευθείας ανάθεση."),
+        subject: z
+          .string()
+          .min(3)
+          .optional()
+          .describe(
+            "What is bought, in Greek: words or stems that must all appear, such as καύσιμ. Case and accents are ignored.",
+          ),
+        cpv: z
+          .array(z.string().regex(/^\d{8}(-\d)?$/))
+          .max(10)
+          .optional()
+          .describe(
+            "CPV codes. With a body or contractor each covers the codes under it, so 09000000 is all fuel.",
+          ),
+        minAmount: z
+          .number()
+          .nonnegative()
+          .optional()
+          .describe("The smallest amount before VAT, in euros."),
+        maxAmount: z
+          .number()
+          .nonnegative()
+          .optional()
+          .describe("The largest amount before VAT, in euros."),
+        from: z.iso.date().optional().describe("Filed from this day on."),
+        to: z.iso.date().optional().describe("Filed up to this day."),
+        page: z
+          .number()
+          .int()
+          .min(1)
+          .optional()
+          .describe("The next part of a long list, as the answer says."),
+        refresh: z
+          .boolean()
+          .optional()
+          .describe("Fetch again instead of using cached answers."),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async (
+      {
+        kind = "awards",
+        body: query,
+        uid,
+        contractor,
+        from,
+        to,
+        page,
+        refresh = false,
+        ...filters
+      },
+      ctx,
+    ): Promise<CallToolResult | InputRequiredResult> => {
+      const byBody = query !== undefined || uid !== undefined;
+      if (!byBody && !contractor && !filters.subject && !filters.cpv?.length) {
+        return failure(
+          "Give a public body, a contractor, a subject or CPV codes: KIMDIS lists some 90,000 awards a quarter.",
+        );
+      }
+      if (contractor && kind === "tenders") {
+        return failure("A call for tender has no contractor yet.");
+      }
+      const period = searchPeriod(from, to, today());
+      if (typeof period === "string") return failure(period);
+      const afm = contractor ? normalizeAfm(contractor) : null;
+      if (contractor && !afm && /^[\d\s]+$/.test(contractor)) {
+        return failure(
+          `"${contractor}" is not a valid Greek tax ID (ΑΦΜ): its check digit does not match, so no register was asked.`,
+        );
+      }
+      const scoped = sources.withSignal(ctx.mcpReq.signal);
+      const report = progress(ctx);
+      const resolved = byBody
+        ? await resolveBody(server, scoped, ctx, {
+            query,
+            uid,
+            tool: "search_contracts",
+            waiting: { report, heartbeatMs },
+          })
+        : { body: null, others: [] };
+      if ("ask" in resolved) return resolved.ask;
+      if ("result" in resolved) return resolved.result;
+      const { result } = await trackLookup(refresh, () =>
+        findContracts(
+          scoped,
+          {
+            ...filters,
+            kind,
+            body: resolved.body,
+            contractor: afm
+              ? { afm }
+              : contractor
+                ? { name: contractor }
+                : null,
+            period,
+          },
+          () => report?.("A quarter of KIMDIS read"),
+        ),
+      );
+      return text(
+        `${describeContracts(result, page)}${alsoMatching(query, resolved.others, "search_contracts")}`,
+      );
     },
   );
 
@@ -861,6 +959,125 @@ async function resolveName(
         : "Several companies match. Ask the person which one they mean, then call company_overview with its afm.",
     ),
   };
+}
+
+/**
+ * Turns a body's name or id into one body. As with companies, several matches
+ * go to the person to pick from, or back as a list.
+ */
+async function resolveBody(
+  server: McpServer,
+  sources: Sources,
+  ctx: ServerContext,
+  asked: {
+    query: string | undefined;
+    uid: string | undefined;
+    /** The tool to call again with the uid. */
+    tool: string;
+    waiting: Waiting;
+  },
+): Promise<
+  | {
+      body: PublicBody;
+      /** Others matching the name, when one matched it exactly. */
+      others: PublicBody[];
+    }
+  | { ask: InputRequiredResult }
+  | { result: CallToolResult }
+> {
+  const { query, uid, tool, waiting } = asked;
+  if (uid) {
+    const body = await bodyById(sources, uid);
+    return body
+      ? { body, others: [] }
+      : { result: failure(`No public body has the Diavgeia id ${uid}.`) };
+  }
+  if (!query) {
+    return {
+      result: failure(
+        "Give the body's name or tax ID (body), or its Diavgeia id (uid).",
+      ),
+    };
+  }
+  // About 2.5 MB the first time, then from the cache.
+  waiting.report?.("Reading the list of public bodies");
+  const { exact, matches } = await findBodies(sources, query);
+  if (!matches.length) {
+    return { result: text(`No public body on Diavgeia matches "${query}".`) };
+  }
+  // A name can be exact and still not the one meant: two municipalities are
+  // named ΔΗΜΟΣ ΗΡΑΚΛΕΙΟΥ, one of them "(ΚΡΗΤΗΣ)".
+  if (exact) {
+    return {
+      body: exact,
+      others: matches.filter((match) => match.uid !== exact.uid),
+    };
+  }
+  const picked = await pickOne(server, ctx, {
+    field: "uid",
+    label: "Public body",
+    question: `Several public bodies match "${query}". Which one do you mean?`,
+    choices: matches.map((match) => ({
+      value: match.uid,
+      title: match.supervisor
+        ? `${match.name} (${match.supervisor})`
+        : match.name,
+    })),
+    waiting,
+  });
+  if ("ask" in picked) return { ask: picked.ask };
+  if ("value" in picked) {
+    const body = matches.find((match) => match.uid === picked.value);
+    return body
+      ? { body, others: [] }
+      : { result: failure("That body is not on Diavgeia.") };
+  }
+  return {
+    result: text(
+      [
+        `${
+          "declined" in picked
+            ? "No body was chosen from the form."
+            : "Several public bodies match."
+        } Ask the person which one they mean, then call ${tool} with its uid.`,
+        ...matches.map(
+          (match) =>
+            `- ${match.name}${match.afm ? `, ΑΦΜ ${match.afm}` : ""}${
+              match.supervisor ? `, under ${match.supervisor}` : ""
+            }: uid ${match.uid}`,
+        ),
+      ].join("\n"),
+    ),
+  };
+}
+
+function alsoMatching(
+  query: string | undefined,
+  others: PublicBody[],
+  tool: string,
+): string {
+  if (!others.length) return "";
+  return `\nPicked by its exact name or abbreviation; also matching "${query}": ${others
+    .slice(0, 5)
+    .map((other) => `${other.name} (uid ${other.uid})`)
+    .join("; ")}. If one of those is meant, call ${tool} with its uid.`;
+}
+
+/** The last 12 months, unless the dates say otherwise; or what is wrong. */
+function searchPeriod(
+  from: string | undefined,
+  to: string | undefined,
+  now: Date,
+): OverviewPeriod | string {
+  const today = isoDate(now);
+  const end = to && to < today ? to : today;
+  const start = from ?? isoDate(new Date(Date.parse(end) - 364 * 86_400_000));
+  if (start < `${FIRST_YEAR}-01-01`) return `Dates start in ${FIRST_YEAR}.`;
+  if (start > end) return "The period must start before it ends.";
+  const days = (Date.parse(end) - Date.parse(start)) / 86_400_000;
+  return days > MAX_SEARCH_DAYS
+    ? "One search covers three years at most: ask for a shorter period."
+    : { ...overviewPeriod(undefined, now), from: start, to: end };
 }
 
 function searchResult(search: CompanySearch, note?: string): CallToolResult {

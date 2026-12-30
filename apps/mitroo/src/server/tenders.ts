@@ -109,7 +109,7 @@ export async function findOpenTenders(
  * deadline and value make one tender; without a value they stay apart,
  * since one body may close several calls the same day.
  */
-function mergeRefiled(
+export function mergeRefiled(
   notices: KimdisNotice[],
 ): { notice: KimdisNotice; alsoFiledAs: string[] }[] {
   const tenders = new Map<string, KimdisNotice[]>();

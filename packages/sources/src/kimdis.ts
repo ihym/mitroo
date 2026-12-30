@@ -17,6 +17,17 @@ const contractorSchema = z.object({
   country: codeSchema.nullish(),
 });
 
+/** One line of an act: what is bought, how much of it and for how much. */
+const itemSchema = z.object({
+  shortDescription: z.string().nullish(),
+  cpvs: z.array(codeSchema).nullish(),
+  quantity: z.number().nullish(),
+  /** The unit the quantity counts: Τεμάχιο, Λίτρο, Μήνας. */
+  type: codeSchema.nullish(),
+  /** For the whole quantity, not for each unit. */
+  costWithoutVAT: z.number().nullish(),
+});
+
 export const kimdisContractSchema = z.object({
   referenceNumber: z.string(),
   title: z.string().nullish(),
@@ -44,6 +55,29 @@ export const kimdisContractSchema = z.object({
   contractingDataDetails: z
     .object({ contractingMembersDataList: z.array(contractorSchema).nullish() })
     .nullish(),
+  objectDetailsList: z.array(itemSchema).nullish(),
+});
+
+/**
+ * An award decision (απόφαση ανάθεσης or κατακύρωσης). Small purchases often
+ * stop here, with no contract filed after it.
+ */
+export const kimdisAwardSchema = z.object({
+  referenceNumber: z.string(),
+  title: z.string().nullish(),
+  submissionDate: z.string().nullish(),
+  signedDate: z.string().nullish(),
+  cancelled: z.boolean().nullish(),
+  revoked: z.boolean().nullish(),
+  organization: codeSchema.nullish(),
+  procedureType: codeSchema.nullish(),
+  /** Whether it amends an earlier award, whose value it then restates. */
+  amendPreviousAuction: z.boolean().nullish(),
+  totalCostWithoutVAT: z.number().nullish(),
+  contractingDataDetails: z
+    .object({ contractingMembersDataList: z.array(contractorSchema).nullish() })
+    .nullish(),
+  objectDetailsList: z.array(itemSchema).nullish(),
 });
 
 /** A tender notice (πρόσκληση, προκήρυξη, διακήρυξη) inviting offers. */
@@ -65,14 +99,7 @@ export const kimdisNoticeSchema = z.object({
   nutsCity: z.string().nullish(),
   cancelled: z.boolean().nullish(),
   revoked: z.boolean().nullish(),
-  objectDetails: z
-    .array(
-      z.object({
-        shortDescription: z.string().nullish(),
-        cpvs: z.array(codeSchema).nullish(),
-      }),
-    )
-    .nullish(),
+  objectDetails: z.array(itemSchema).nullish(),
 });
 
 /** Any act by its ΑΔΑΜ: the fields every kind shares. */
@@ -115,11 +142,14 @@ function pageSchema<T extends z.ZodType>(item: T) {
 }
 
 const contractPageSchema = pageSchema(kimdisContractSchema);
+const awardPageSchema = pageSchema(kimdisAwardSchema);
 const actPageSchema = pageSchema(kimdisActSchema);
 const noticePageSchema = pageSchema(kimdisNoticeSchema);
 
 export type KimdisContract = z.infer<typeof kimdisContractSchema>;
 export type KimdisContractPage = z.infer<typeof contractPageSchema>;
+export type KimdisAward = z.infer<typeof kimdisAwardSchema>;
+export type KimdisItem = z.infer<typeof itemSchema>;
 export type KimdisNotice = z.infer<typeof kimdisNoticeSchema>;
 export type KimdisNoticePage = z.infer<typeof noticePageSchema>;
 export type KimdisAct = z.infer<typeof kimdisActSchema>;
@@ -138,15 +168,37 @@ export interface KimdisContractSearch {
   /** At most 30 characters. */
   contractorName?: string;
   title?: string;
-  /** KIMDIS's own keys, which Diavgeia's ids do not map to. */
+  /** Diavgeia's ids: all 206 bodies compared had the same one in both. */
   organizations?: readonly string[];
   cpvItems?: readonly string[];
+  /** One of KIMDIS_PROCEDURES. */
+  procedureType?: string;
   dateFrom?: string;
   dateTo?: string;
   totalCostFrom?: number;
   totalCostTo?: number;
   referenceNumber?: string;
 }
+
+/**
+ * A subset of AuctionSearchCriteria. Its totalCostFrom and totalCostTo are
+ * left out: KIMDIS finds no award at all with either (30 December 2026).
+ */
+export type KimdisAwardSearch = Omit<
+  KimdisContractSearch,
+  "totalCostFrom" | "totalCostTo"
+>;
+
+/** Procedures by KIMDIS's keys, the same for notices, awards and contracts. */
+export const KIMDIS_PROCEDURES = {
+  open: "1",
+  restricted: "2",
+  competitive_dialogue: "4",
+  direct_award: "6",
+  competitive_negotiation: "7",
+  innovation_partnership: "11",
+  negotiation_without_notice: "12",
+} as const;
 
 /**
  * A subset of NoticeSearchCriteria. `dateFrom`/`dateTo` are YYYY-MM-DD;
@@ -157,6 +209,7 @@ export interface KimdisNoticeSearch {
   title?: string;
   organizations?: readonly string[];
   cpvItems?: readonly string[];
+  procedureType?: string;
   dateFrom?: string;
   dateTo?: string;
   finalDateFrom?: string;
@@ -187,6 +240,12 @@ export interface KimdisContractList {
   /** How many contracts match, including any that were not read. */
   total: number;
   /** False when `maxPages` stopped the read before the last page. */
+  complete: boolean;
+}
+
+export interface KimdisAwardList {
+  awards: KimdisAward[];
+  total: number;
   complete: boolean;
 }
 
@@ -323,6 +382,18 @@ export function createKimdisClient(options: KimdisClientOptions = {}) {
         maxPages,
       );
       return { contracts: items, ...rest };
+    },
+
+    /** Award decisions, newest submission first. */
+    async listAwards(
+      search: KimdisAwardSearch,
+      { maxPages = 10 }: { maxPages?: number } = {},
+    ): Promise<KimdisAwardList> {
+      const { items, ...rest } = await listPages(
+        (page) => searchPage("auction", search, page, awardPageSchema),
+        maxPages,
+      );
+      return { awards: items, ...rest };
     },
 
     async listNotices(
