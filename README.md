@@ -1,5 +1,6 @@
 # mitroo
 
+[![mitroo on npm](https://img.shields.io/npm/v/%40ihym%2Fmitroo)](https://www.npmjs.com/package/@ihym/mitroo)
 [![mitroo MCP on mcprush](https://mcprush.com/badge/mitroo-mcp/score.svg)](https://mcprush.com/to/mitroo-mcp?ref=badge)
 
 An open-source MCP server for Greek company data from public registers: the
