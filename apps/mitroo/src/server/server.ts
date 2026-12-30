@@ -50,6 +50,7 @@ import {
 import { forHost, pickOne, progress, type Waiting } from "./client";
 import { comparedCompany, describeComparison, MAX_COMPARED } from "./compare";
 import { describeLimit } from "./daily-limit";
+import { decisionTypes, describeDecisions, findDecisions } from "./decisions";
 import { readDocument, type DocumentId } from "./documents";
 import { describeError } from "./errors";
 import { describeOwnership, loadOwnership } from "./ownership";
@@ -70,6 +71,7 @@ const INSTRUCTIONS = `mitroo answers questions about Greek companies from public
 - company_overview says whether ΑΑΔΕ lists the company among legal entities with debts over 150.000 € to the State or e-ΕΦΚΑ, overdue for more than a year. When you mention it, give the amounts as they are, name ΑΑΔΕ as the source and say what day the figures are from, since the debt may have been paid or arranged since. A company that is not listed can still owe money: never say it has no debts. A listed debt is not a fine or a violation, and mitroo has no data on those.
 - When a register does not answer, tell the person and suggest asking again in a minute; do not call the same tool again straight away.
 - search_contracts lists and totals a public body's or a company's awards, contracts or tenders, with the price of each item. To judge a price, compare it with the same item bought by other bodies, and open the document before calling it odd: the titles and quantities filed are often incomplete.
+- search_decisions finds any other decision of a public body on Diavgeia, such as hirings, budgets or grants, also by the words inside the documents.
 - company_ownership follows a company's partner companies up to the people who own them. It starts from a company.
 - find_person lists the companies that name a person. Call it for someone the person asks about, never for a list of names. People type names roughly. Before calling, write the name as a Greek register would: surname first, nominative, official first name, Greeklish and plain typos put right. "του γιωργου δοκιμαστικου" and "giorgos dokimastikos" both become "Δοκιμαστικός Γεώργιος". A woman's surname keeps its own form, and a foreign name its Latin letters. When nothing is found, the answer gives the closest names in GEMI: search the first one straight away, without asking, and say which name the results are for. Namesakes are common and GEMI gives nothing to tell them apart, so do not present the entries as one person's companies.`;
 
@@ -670,6 +672,133 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       );
       return text(
         `${describeContracts(result, page)}${alsoMatching(query, resolved.others, "search_contracts")}`,
+      );
+    },
+  );
+
+  // A step in a longer answer, which may take several searches: text only.
+  server.registerTool(
+    "search_decisions",
+    {
+      title: "Search public bodies' decisions",
+      description:
+        "Search every kind of decision Greek public bodies publish on Diavgeia, by any mix of public body, type, receiver, words and dates: hirings and appointments, awards, budgets, grants, circulars, payments and the rest. Can look inside the documents, not only in their subjects. Counts all that match and lists them latest first, with amounts and receivers. Covers the last 12 months unless dates are given. For awards and contracts with item prices use search_contracts; for totals of who a body paid use public_body.",
+      inputSchema: z.object({
+        body: z
+          .string()
+          .min(3)
+          .optional()
+          .describe(
+            "The public body: its name or part of it, abbreviation, or tax ID (ΑΦΜ).",
+          ),
+        uid: z
+          .string()
+          .regex(/^\d+$/)
+          .optional()
+          .describe("The body's id from an earlier answer, instead of body."),
+        types: z
+          .array(z.string())
+          .max(10)
+          .optional()
+          .describe(
+            "Diavgeia's type codes, any of which may match: Γ.3.1 job openings, Γ.3.2 lists of successful candidates, Γ.3.3 appointments, Γ.3.4 contracts, mostly employment, Γ.3.5 staff changes, Δ.1 awards, Δ.2.1 tenders, Δ.2.2 tender awards, Β.1.1 budgets, Β.1.3 commitments, Β.2.1 expense approvals, Β.2.2 payments, Β.3 annual accounts, Β.4 grants, Β.5 use of public property, Γ.2 committees, Α.2 regulations, Α.3 circulars, 2.4.6.1 planning, 2.4.7.1 other acts.",
+          ),
+        words: z
+          .string()
+          .min(3)
+          .optional()
+          .describe(
+            "Greek words that must all appear; other endings of a word match too.",
+          ),
+        inText: z
+          .boolean()
+          .optional()
+          .describe(
+            'Look for the words inside the documents instead of in their subjects. Finds more, as many subjects say only "Mayor\'s decision".',
+          ),
+        receiver: z
+          .string()
+          .optional()
+          .describe("The tax ID (ΑΦΜ) of the company or person that is paid."),
+        from: z.iso.date().optional().describe("Issued from this day on."),
+        to: z.iso.date().optional().describe("Issued up to this day."),
+        page: z
+          .number()
+          .int()
+          .min(1)
+          .optional()
+          .describe("The next part of a long list, as the answer says."),
+        refresh: z
+          .boolean()
+          .optional()
+          .describe("Fetch again instead of using cached answers."),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async (
+      {
+        body: query,
+        uid,
+        types: codes = [],
+        words,
+        inText = false,
+        receiver,
+        from,
+        to,
+        page = 1,
+        refresh = false,
+      },
+      ctx,
+    ): Promise<CallToolResult | InputRequiredResult> => {
+      const byBody = query !== undefined || uid !== undefined;
+      if (!byBody && !words && !receiver && !codes.length) {
+        return failure(
+          "Give a public body, a type, a receiver or words to look for.",
+        );
+      }
+      const period = searchPeriod(from, to, today());
+      if (typeof period === "string") return failure(period);
+      const receiverAfm = receiver ? normalizeAfm(receiver) : undefined;
+      if (receiverAfm === null) {
+        return failure(
+          `"${receiver}" is not a valid Greek tax ID (ΑΦΜ): its check digit does not match, so no register was asked.`,
+        );
+      }
+      const scoped = sources.withSignal(ctx.mcpReq.signal);
+      const checked = codes.length
+        ? await decisionTypes(scoped, codes)
+        : { types: [] };
+      if ("unknown" in checked) {
+        return failure(
+          `Diavgeia has no type ${checked.unknown.join(", ")}. Its types:\n${checked.known.join("\n")}`,
+        );
+      }
+      const resolved = byBody
+        ? await resolveBody(server, scoped, ctx, {
+            query,
+            uid,
+            tool: "search_decisions",
+            waiting: { report: progress(ctx), heartbeatMs },
+          })
+        : { body: null, others: [] };
+      if ("ask" in resolved) return resolved.ask;
+      if ("result" in resolved) return resolved.result;
+      const { result } = await trackLookup(refresh, () =>
+        findDecisions(
+          scoped,
+          {
+            body: resolved.body,
+            types: checked.types,
+            receiverAfm,
+            words,
+            inText,
+            period,
+          },
+          page,
+        ),
+      );
+      return text(
+        `${describeDecisions(result)}${alsoMatching(query, resolved.others, "search_decisions")}`,
       );
     },
   );

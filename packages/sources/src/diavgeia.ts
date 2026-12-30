@@ -143,6 +143,42 @@ export function diavgeiaOrganizationMatch(
     : `organizationUid:"${organizationUid}"`;
 }
 
+export interface DiavgeiaDecisionFilters {
+  organizationUid?: string;
+  /** Any of these, such as Δ.1. */
+  decisionTypeUids?: readonly string[];
+  receiverAfm?: string;
+  /** All of these. Diavgeia matches other endings of a word by itself. */
+  words?: readonly string[];
+  /** Looks for the words in the document's text, not in its subject. */
+  inText?: boolean;
+}
+
+/** Matches decisions by any mix of filters, each checked as above. */
+export function diavgeiaDecisionMatch(
+  filters: DiavgeiaDecisionFilters,
+): string {
+  const { organizationUid, decisionTypeUids = [], receiverAfm } = filters;
+  const field = filters.inText ? "content" : "subject";
+  const types = decisionTypeUids.map((uid) => {
+    if (!/^[\p{L}\d.]+$/u.test(uid)) {
+      throw new Error(`Not a Diavgeia decision type: ${uid}`);
+    }
+    return `decisionTypeUid:"${uid}"`;
+  });
+  const parts = [
+    ...(organizationUid ? [diavgeiaOrganizationMatch(organizationUid)] : []),
+    ...(types.length ? [`(${types.join(" OR ")})`] : []),
+    ...(receiverAfm ? [receiverMatch(receiverAfm)] : []),
+    ...(filters.words ?? [])
+      .map((word) => word.replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim())
+      .filter(Boolean)
+      .map((word) => `${field}:"${word}"`),
+  ];
+  if (!parts.length) throw new Error("Diavgeia search needs a filter");
+  return parts.join(" AND ");
+}
+
 /** Diavgeia cuts a longer range to end this many days after it starts. */
 const DIAVGEIA_MAX_WINDOW_DAYS = 180;
 
@@ -247,6 +283,44 @@ export function isDiavgeiaAda(value: string): boolean {
   return /^[0-9A-ZΑ-Ω]{5,10}-[0-9A-ZΑ-Ω]{1,3}$/u.test(value);
 }
 
+export interface DiavgeiaMoney {
+  /** In euros; null when the decision has no amount in a field of its own. */
+  amount: number | null;
+  /** Who the money goes to, as the body typed them. */
+  receivers: DiavgeiaParty[];
+}
+
+/** A decision's whole amount and who gets it, wherever its type keeps them. */
+export function diavgeiaMoney(decision: DiavgeiaDecision): DiavgeiaMoney {
+  const fields = decision.extraFieldValues ?? {};
+  const total = moneySchema.safeParse(
+    fields.awardAmount ?? fields.contractAmount,
+  ).data;
+  const beneficiaries = diavgeiaBeneficiaries(decision);
+  const lines = entries(budgetLineSchema, fields.amountWithKae);
+  const amounts = total
+    ? total.currency === "EUR"
+      ? [total.amount]
+      : []
+    : beneficiaries.length
+      ? beneficiaries.flatMap(({ expenseAmount }) =>
+          expenseAmount?.currency === "EUR" ? [expenseAmount.amount] : [],
+        )
+      : lines.flatMap(({ amountWithVAT }) => amountWithVAT ?? []);
+  const receivers = new Map<string, DiavgeiaParty>();
+  for (const party of [
+    ...entries(partySchema, fields.person),
+    ...[...beneficiaries, ...lines].map((entry) => entry.sponsorAFMName),
+  ]) {
+    const key = party?.afm || party?.name;
+    if (party && key && !receivers.has(key)) receivers.set(key, party);
+  }
+  return {
+    amount: amounts.length ? amounts.reduce((sum, value) => sum + value) : null,
+    receivers: [...receivers.values()],
+  };
+}
+
 /** The signed PDF of a decision. */
 export function diavgeiaDocumentUrl(ada: string): string {
   return `https://diavgeia.gov.gr/doc/${encodeURIComponent(ada)}`;
@@ -346,6 +420,15 @@ export function createDiavgeiaClient(options: DiavgeiaClientOptions = {}) {
   return {
     searchByReceiver: (search: DiavgeiaReceiverSearch) =>
       searchMatching(receiverMatch(search.receiverAfm), search),
+
+    /**
+     * One page of a search by any mix of filters, latest first. Its
+     * `info.total` counts them all, so counting needs no reading.
+     */
+    searchDecisions: (
+      filters: DiavgeiaDecisionFilters,
+      range: { from: string; to: string; page?: number; size?: number },
+    ) => searchMatching(diavgeiaDecisionMatch(filters), range),
 
     listByReceiver(
       search: { receiverAfm: string; from: string; to: string },
