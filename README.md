@@ -1,5 +1,7 @@
 # mitroo
 
+[![mitroo MCP on mcprush](https://mcprush.com/badge/mitroo-mcp/score.svg)](https://mcprush.com/to/mitroo-mcp?ref=badge)
+
 An open-source MCP server for Greek company data from public registers: the
 GEMI business register, KIMDIS public contracts, Diavgeia public payments and
 AADE's published list of companies with large overdue debts. Ask your assistant
