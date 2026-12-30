@@ -36,7 +36,7 @@ const SCHEMA = [
   )`,
   "CREATE INDEX IF NOT EXISTS company_afm ON company (afm)",
   // Words only, by GEMI number: the names themselves are in the record.
-  ...["company_name", "company_person"].map(
+  ...["company_name", "company_person", "company_filter"].map(
     (table) => `CREATE VIRTUAL TABLE IF NOT EXISTS ${table} USING fts5(
       words, content='', contentless_delete=1, detail=none, tokenize='ascii'
     )`,

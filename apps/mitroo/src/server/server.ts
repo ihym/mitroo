@@ -40,6 +40,7 @@ import {
 import { bodyById, describeBody, findBodies, loadBodyPayments } from "./body";
 import { trackLookup } from "./cache";
 import { describeChain } from "./chain";
+import { describeCompanies, listCompanies } from "./companies";
 import {
   describeContracts,
   findContracts,
@@ -70,6 +71,7 @@ const INSTRUCTIONS = `mitroo answers questions about Greek companies from public
 - Overview and public body texts give contracts' ΑΔΑΜ and payments' ΑΔΑ: read_document opens either, and contract_chain follows a contract from request to payment.
 - company_overview says whether ΑΑΔΕ lists the company among legal entities with debts over 150.000 € to the State or e-ΕΦΚΑ, overdue for more than a year. When you mention it, give the amounts as they are, name ΑΑΔΕ as the source and say what day the figures are from, since the debt may have been paid or arranged since. A company that is not listed can still owe money: never say it has no debts. A listed debt is not a fine or a violation, and mitroo has no data on those.
 - When a register does not answer, tell the person and suggest asking again in a minute; do not call the same tool again straight away.
+- search_companies counts and lists companies by place, activity, legal form, status and founding date.
 - search_contracts lists and totals a public body's or a company's awards, contracts or tenders, with the price of each item. To judge a price, compare it with the same item bought by other bodies, and open the document before calling it odd: the titles and quantities filed are often incomplete.
 - search_decisions finds any other decision of a public body on Diavgeia, such as hirings, budgets or grants, also by the words inside the documents.
 - company_ownership follows a company's partner companies up to the people who own them. It starts from a company.
@@ -254,6 +256,77 @@ export function createMitrooServer(options: ServerOptions): McpServer {
         },
       ],
     }),
+  );
+
+  // A step in a longer answer, so text only, as find_company.
+  server.registerTool(
+    "search_companies",
+    {
+      title: "List companies by filters",
+      description:
+        "Count and list the companies in GEMI, the Greek business register, by any mix of place, main activity, legal form, status and founding date, such as the active construction companies in Chios founded since 2025. To look for a company by its name use find_company. Needs a GEMI key.",
+      inputSchema: z.object({
+        places: z
+          .array(z.string().min(2))
+          .max(20)
+          .optional()
+          .describe(
+            "Prefectures or municipalities in Greek, any of which may match: Χίος is the prefecture, Δήμος Χίου the municipality, Αττική all of Athens and Piraeus, Δήμος Αθηναίων the city. For a region give all its prefectures.",
+          ),
+        activities: z
+          .array(z.string().regex(/^\d{2,8}$/))
+          .max(20)
+          .optional()
+          .describe(
+            "Codes of the main activity (ΚΑΔ, which start as NACE codes do), any of which may match, each with all codes under it: 41 is building construction, 56 food service, 4711 supermarkets.",
+          ),
+        legalForms: z
+          .array(z.string())
+          .max(10)
+          .optional()
+          .describe("ΑΕ, ΙΚΕ, ΕΠΕ, ΟΕ, ΕΕ, ΑΤΟΜΙΚΗ and so on."),
+        active: z
+          .boolean()
+          .optional()
+          .describe(
+            "true for active companies only, false for those closed, dormant or being wound up; both unless given.",
+          ),
+        foundedFrom: z.iso
+          .date()
+          .optional()
+          .describe("Founded from this day on."),
+        foundedTo: z.iso.date().optional().describe("Founded up to this day."),
+        page: z
+          .number()
+          .int()
+          .min(1)
+          .optional()
+          .describe("The next part of a long list, as the answer says."),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ page = 1, ...input }, ctx): Promise<CallToolResult> => {
+      if (
+        !input.places?.length &&
+        !input.activities?.length &&
+        !input.legalForms?.length &&
+        !input.foundedFrom
+      ) {
+        return failure(
+          "Give a place, an activity, a legal form or foundedFrom: GEMI has over a million companies.",
+        );
+      }
+      const { gemi } = sources.withSignal(ctx.mcpReq.signal);
+      if (!gemi) return failure("GEMI is not connected: it needs a key.");
+      try {
+        const found = await listCompanies(gemi, input, page, isoDate(today()));
+        return typeof found === "string"
+          ? failure(found)
+          : text(describeCompanies(found));
+      } catch (error) {
+        return failure(`GEMI did not answer: ${describeError(error)}.`);
+      }
+    },
   );
 
   // A widget, since the person browses the companies and opens them; the

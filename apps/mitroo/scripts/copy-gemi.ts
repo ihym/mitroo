@@ -27,6 +27,7 @@ try {
   const { liveGemi } = createSources({ gemiApiKey: key });
   let page = 0;
   let changes = 0;
+  let indexed = 0;
   const { next, total } = await copyGemi({
     db,
     gemi: liveGemi!,
@@ -35,6 +36,9 @@ try {
       : completeAt === null
         ? Number.POSITIVE_INFINITY
         : NIGHT,
+    onIndexed(upTo) {
+      if (indexed++ % 200 === 0) console.log(`Indexed up to GEMI ${upTo}`);
+    },
     onPage(progress, changed, skipped) {
       changes += changed;
       if (skipped) console.log(`${skipped} records could not be read`);

@@ -20,6 +20,7 @@ import {
   type Database,
   type Row,
 } from "./gemi-db";
+import { filteredNumbers, filtersReady, readList } from "./gemi-filters";
 import type { CandidateLookup } from "./people-lookup-file";
 import type { Gemi } from "./sources";
 import { nameReadings, readings } from "./text";
@@ -31,6 +32,9 @@ const MAX_CANDIDATES = 1_000;
 const FILINGS_FRESH_MS = 7 * 24 * 60 * 60_000;
 /** Everyone shares one key's quota, so the rest of an answer cannot wait. */
 const FILINGS_WAIT_MS = 10_000;
+
+const NOT_INDEXED =
+  "This copy of GEMI cannot be searched by filters until its next nightly update";
 
 export interface CopiedGemi extends Gemi {
   /** Finds people in the copy, in place of the published lookup file. */
@@ -154,6 +158,28 @@ export function createCopiedGemi({
         },
         searchResults: companies,
       };
+    },
+
+    async listMetadata(list) {
+      const entries = await readList(db, list);
+      if (!entries) throw new Error(NOT_INDEXED);
+      return entries;
+    },
+
+    async listCompanies(filters, page) {
+      if (!(await filtersReady(db))) throw new Error(NOT_INDEXED);
+      await complete();
+      const { numbers, ...counted } = await filteredNumbers(db, filters, page);
+      const found = numbers.length
+        ? await records(
+            await db.read(
+              `SELECT ${RECORD} FROM company c WHERE c.ar_gemi IN (${numbers.map(() => "?").join(", ")})
+                ORDER BY c.ar_gemi DESC`,
+              numbers,
+            ),
+          )
+        : [];
+      return { companies: found, ...counted };
     },
 
     async getCompany(arGemi) {

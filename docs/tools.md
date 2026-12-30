@@ -26,6 +26,20 @@ Find Greek companies by name and return their tax IDs (ΑΦΜ), to pass to compa
 
 Read-only.
 
+### `search_companies`
+
+Count and list the companies in GEMI, the Greek business register, by any mix of place, main activity, legal form, status and founding date, such as the active construction companies in Chios founded since 2025. To look for a company by its name use find_company. Needs a GEMI key.
+
+- `places` (array, optional): Prefectures or municipalities in Greek, any of which may match: Χίος is the prefecture, Δήμος Χίου the municipality, Αττική all of Athens and Piraeus, Δήμος Αθηναίων the city. For a region give all its prefectures.
+- `activities` (array, optional): Codes of the main activity (ΚΑΔ, which start as NACE codes do), any of which may match, each with all codes under it: 41 is building construction, 56 food service, 4711 supermarkets.
+- `legalForms` (array, optional): ΑΕ, ΙΚΕ, ΕΠΕ, ΟΕ, ΕΕ, ΑΤΟΜΙΚΗ and so on.
+- `active` (boolean, optional): true for active companies only, false for those closed, dormant or being wound up; both unless given.
+- `foundedFrom` (string, optional): Founded from this day on.
+- `foundedTo` (string, optional): Founded up to this day.
+- `page` (integer, optional): The next part of a long list, as the answer says.
+
+Read-only.
+
 ### `find_person`
 
 Find the Greek companies whose GEMI record names a person, as director, manager, partner or sole trader, now or in the past. Namesakes cannot be told apart. Needs a GEMI key. Each company is checked in GEMI, 8 a minute, so a common name may take more than one call.
@@ -71,6 +85,43 @@ Who a Greek public body (ministry, municipality, hospital, university and so on)
 - `refresh` (boolean, optional): Fetch again instead of using cached answers.
 
 Read-only. Shows the mitroo widget in hosts that support MCP Apps.
+
+### `search_contracts`
+
+List and total what Greek public bodies buy, from KIMDIS: award decisions, contracts or calls for tender, by any mix of public body, contractor, procedure (such as direct awards), subject, CPV code, amount and dates. Gives the sums, the contractors with the most, and each act's items with quantity and price per unit, largest first. Covers the last 12 months unless dates are given. Use it for questions such as all the direct awards of a municipality, who sells fuel to hospitals, or prices that look out of line. For tenders still accepting offers use open_tenders.
+
+- `kind` (string, optional): awards (the default) are decisions to buy, and small direct awards often have nothing after them; contracts are what was signed; tenders are calls for offers. The same purchase may be in all three: never add them together.
+- `body` (string, optional, at least 3 characters): The public body that buys: its name or part of it, abbreviation, or tax ID (ΑΦΜ).
+- `uid` (string, optional): The body's id from an earlier answer, instead of body.
+- `contractor` (string, optional, at least 3 characters): The company that sells: its tax ID (ΑΦΜ), or part of its name in Greek. Not for tenders.
+- `procedure` (string, optional): direct_award is απευθείας ανάθεση.
+- `subject` (string, optional, at least 3 characters): What is bought, in Greek: words or stems that must all appear, such as καύσιμ. Case and accents are ignored.
+- `cpv` (array, optional): CPV codes. With a body or contractor each covers the codes under it, so 09000000 is all fuel.
+- `minAmount` (number, optional): The smallest amount before VAT, in euros.
+- `maxAmount` (number, optional): The largest amount before VAT, in euros.
+- `from` (string, optional): Filed from this day on.
+- `to` (string, optional): Filed up to this day.
+- `page` (integer, optional): The next part of a long list, as the answer says.
+- `refresh` (boolean, optional): Fetch again instead of using cached answers.
+
+Read-only.
+
+### `search_decisions`
+
+Search every kind of decision Greek public bodies publish on Diavgeia, by any mix of public body, type, receiver, words and dates: hirings and appointments, awards, budgets, grants, circulars, payments and the rest. Can look inside the documents, not only in their subjects. Counts all that match and lists them latest first, with amounts and receivers. Covers the last 12 months unless dates are given. For awards and contracts with item prices use search_contracts; for totals of who a body paid use public_body.
+
+- `body` (string, optional, at least 3 characters): The public body: its name or part of it, abbreviation, or tax ID (ΑΦΜ).
+- `uid` (string, optional): The body's id from an earlier answer, instead of body.
+- `types` (array, optional): Diavgeia's type codes, any of which may match: Γ.3.1 job openings, Γ.3.2 lists of successful candidates, Γ.3.3 appointments, Γ.3.4 contracts, mostly employment, Γ.3.5 staff changes, Δ.1 awards, Δ.2.1 tenders, Δ.2.2 tender awards, Β.1.1 budgets, Β.1.3 commitments, Β.2.1 expense approvals, Β.2.2 payments, Β.3 annual accounts, Β.4 grants, Β.5 use of public property, Γ.2 committees, Α.2 regulations, Α.3 circulars, 2.4.6.1 planning, 2.4.7.1 other acts.
+- `words` (string, optional, at least 3 characters): Greek words that must all appear; other endings of a word match too.
+- `inText` (boolean, optional): Look for the words inside the documents instead of in their subjects. Finds more, as many subjects say only "Mayor's decision".
+- `receiver` (string, optional): The tax ID (ΑΦΜ) of the company or person that is paid.
+- `from` (string, optional): Issued from this day on.
+- `to` (string, optional): Issued up to this day.
+- `page` (integer, optional): The next part of a long list, as the answer says.
+- `refresh` (boolean, optional): Fetch again instead of using cached answers.
+
+Read-only.
 
 ### `open_tenders`
 

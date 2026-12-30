@@ -11,13 +11,20 @@ import {
 } from "@mitroo/sources/gemi";
 import { send, SourceHttpError, type FetchLike } from "@mitroo/sources/http";
 import { createKimdisClient, type KimdisClient } from "@mitroo/sources/kimdis";
+import { listLiveCompanies } from "./companies";
 import type { DocumentTexts } from "./document-texts";
+import type { CompanyFilters, CompanyPage } from "./gemi-filters";
 
 /** What the tools ask of GEMI, or of a copy of it (gemi-copy.ts). */
-export type Gemi = Pick<
+export interface Gemi extends Pick<
   GemiClient,
-  "searchCompanies" | "getCompany" | "getCompanyDocuments"
->;
+  "searchCompanies" | "getCompany" | "getCompanyDocuments" | "listMetadata"
+> {
+  listCompanies(
+    filters: CompanyFilters,
+    page: { offset: number; size: number },
+  ): Promise<CompanyPage>;
+}
 
 export interface Sources {
   /** Null without a GEMI API key or a copy of the register. */
@@ -189,7 +196,13 @@ export function createSources(options: {
         })
       : null;
     return {
-      gemi: options.gemiCopy ?? liveGemi,
+      gemi:
+        options.gemiCopy ??
+        (liveGemi && {
+          ...liveGemi,
+          listCompanies: (filters, page) =>
+            listLiveCompanies(liveGemi, filters, page),
+        }),
       liveGemi,
       kimdis: createKimdisClient(transport),
       diavgeia: createDiavgeiaClient(transport),

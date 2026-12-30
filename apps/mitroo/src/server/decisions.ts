@@ -150,7 +150,7 @@ export function describeDecisions(search: DecisionSearch): string {
   return [
     `${total} Diavgeia decision${total === 1 ? "" : "s"} ${scope}.`,
     decisions.length
-      ? `Latest first${pages > 1 ? `, page ${page} of ${pages}` : ""}:`
+      ? `Latest published first${pages > 1 ? `, page ${page} of ${pages}` : ""}:`
       : `There is no page ${page}: the last is ${pages}.`,
     ...decisions.map((decision) => {
       const { amount, receivers } = diavgeiaMoney(decision);

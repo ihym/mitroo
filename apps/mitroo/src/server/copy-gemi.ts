@@ -17,11 +17,20 @@ import {
   type Database,
   type Statement,
 } from "./gemi-db";
+import { filterStatements, indexFilters } from "./gemi-filters";
 import {
   registerPages,
   type PagesOptions,
   type RegisterPage,
 } from "./register-pages";
+
+/** GEMI's own lists, which a search by filters names things from. */
+export const LISTS = [
+  "prefectures",
+  "municipalities",
+  "legalTypes",
+  "companyStatuses",
+] as const;
 
 /** Read again from where the last run ended, in case companies left since. */
 const OVERLAP = 50;
@@ -48,6 +57,7 @@ export async function copyGemi({
   db,
   pages,
   onPage,
+  onIndexed,
   now = Date.now,
   ...options
 }: PagesOptions & {
@@ -55,12 +65,22 @@ export async function copyGemi({
   /** How many pages to read before stopping. */
   pages: number;
   onPage?: (progress: CopyProgress, changed: number, skipped: number) => void;
+  /** While what an older version copied is made searchable by filters. */
+  onIndexed?: (upTo: number) => void;
 }): Promise<CopyProgress> {
   await createSchema(db);
   const readPage = await registerPages({ ...options, now });
   let progress = await readProgress(db);
   const dictionary =
     (await readState(db, "dictionary")) ?? (await makeDictionary(db, readPage));
+
+  await indexFilters(db, dictionary, onIndexed);
+  for (const list of LISTS) {
+    const entries = Buffer.from(
+      JSON.stringify(await options.gemi.listMetadata(list)),
+    );
+    await db.write([stateStatement(`list:${list}`, entries)]);
+  }
 
   async function copyPage(offset: number, after: (page: RegisterPage) => void) {
     const page = await readPage(offset);
@@ -190,6 +210,7 @@ function write(
           },
         ]
       : []),
+    ...filterStatements([company]).map((statement) => ({ statement })),
   ];
 }
 
@@ -202,7 +223,7 @@ function remove(arGemi: number): { statement: Statement; changed?: boolean }[] {
         args: [arGemi],
       },
     },
-    ...["company_name", "company_person"].map((table) => ({
+    ...["company_name", "company_person", "company_filter"].map((table) => ({
       statement: {
         sql: `DELETE FROM ${table} WHERE rowid = ?`,
         args: [arGemi],

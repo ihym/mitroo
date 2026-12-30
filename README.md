@@ -172,10 +172,13 @@ private: do not commit it or paste it in a chat.
 | ------------------- | --------------------------------------------------------------------- |
 | `company_overview`  | A company's registration, public contracts, payments and debts        |
 | `find_company`      | Companies by name                                                     |
+| `search_companies`  | Companies by place, activity, legal form, status and founding date    |
 | `find_person`       | Companies that name a person                                          |
 | `company_ownership` | Who owns a company, up to three levels                                |
 | `compare_companies` | 2 to 4 companies side by side                                         |
 | `public_body`       | Who a public body paid                                                |
+| `search_contracts`  | Awards, contracts and tenders, with the price of each item            |
+| `search_decisions`  | Any decision of a public body, also by the words inside it            |
 | `open_tenders`      | Tenders that still accept offers                                      |
 | `contract_chain`    | One procurement, from the request to the payment                      |
 | `read_document`     | The text of a decision, a contract or a company's financial statement |
