@@ -6,13 +6,13 @@ import { BlockList } from "node:net";
 import type { LimitReached } from "../shared/limit";
 import { createRateLimit, PER_DAY, type SharedCount } from "./rate-limit";
 
-/** About 5 to 10 companies looked at closely. */
-const LOOKUPS_PER_PERSON = 30;
+/** Few people reach it: about 20 companies looked at closely. */
+const LOOKUPS_PER_PERSON = 100;
 /**
  * Vercel's free 4 CPU hours a month are about 60,000 calls at the 0.2 s each
  * takes, or half as many when the widget loads every time (measured 30/12/2026).
  */
-const LOOKUPS_FOR_EVERYONE = 1_000;
+const LOOKUPS_FOR_EVERYONE = 2_000;
 /** Longer than any id ChatGPT sends, so that a made-up one stays small. */
 const MAX_SUBJECT_LENGTH = 200;
 
@@ -24,7 +24,7 @@ const claude = new BlockList();
 claude.addSubnet("160.79.104.0", 21);
 claude.addSubnet("153.61.208.0", 20);
 
-const RUN_IT_YOURSELF = "https://potm.dev/mitroo";
+const RUN_IT_YOURSELF = "https://potm.dev/mitroo#run-it-yourself";
 
 export interface Asking {
   address: string;
