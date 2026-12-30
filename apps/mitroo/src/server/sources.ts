@@ -11,6 +11,7 @@ import {
 } from "@mitroo/sources/gemi";
 import { send, SourceHttpError, type FetchLike } from "@mitroo/sources/http";
 import { createKimdisClient, type KimdisClient } from "@mitroo/sources/kimdis";
+import type { DocumentTexts } from "./document-texts";
 
 /** What the tools ask of GEMI, or of a copy of it (gemi-copy.ts). */
 export type Gemi = Pick<
@@ -40,6 +41,8 @@ export interface Sources {
    * as every other request. Null when the register has no such document.
    */
   fetchDocument(url: string): Promise<Uint8Array | null>;
+  /** Text saved from earlier reads; null without a database to hold it. */
+  documentTexts: DocumentTexts | null;
   /**
    * The same registers with every request also tied to `signal`, so a tool
    * call the client cancels, or a lookup past its deadline, stops fetching,
@@ -68,6 +71,7 @@ export function createSources(options: {
   gemiApiKey?: string;
   /** Answers in place of GEMI. */
   gemiCopy?: Gemi;
+  documentTexts?: DocumentTexts;
   /** Another GEMI API, such as a local fake for previews; GEMI's own otherwise. */
   gemiBaseUrl?: string;
   /** The network, replaced in tests. */
@@ -168,6 +172,7 @@ export function createSources(options: {
       decisionTypeLabels,
       organizations: listOrganizations,
       debtors: listDebtors,
+      documentTexts: options.documentTexts ?? null,
       async fetchDocument(url) {
         // GEMI wants the key for its files too; no other register may see it.
         const gemiFile =

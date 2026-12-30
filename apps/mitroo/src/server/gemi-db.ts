@@ -50,6 +50,13 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS filing (
     ar_gemi INTEGER PRIMARY KEY, record BLOB NOT NULL, read_at INTEGER NOT NULL
   )`,
+  // Text of documents someone has read (document-texts.ts). `bytes_so_far` adds
+  // up everything saved until then, which tells the oldest to drop.
+  `CREATE TABLE IF NOT EXISTS document (
+    url TEXT PRIMARY KEY, pages BLOB NOT NULL, read_at INTEGER NOT NULL,
+    bytes_so_far INTEGER NOT NULL
+  )`,
+  "CREATE INDEX IF NOT EXISTS document_bytes ON document (bytes_so_far)",
   "CREATE TABLE IF NOT EXISTS state (name TEXT PRIMARY KEY, value BLOB NOT NULL)",
 ];
 
@@ -105,7 +112,7 @@ export function stateStatement(name: string, value: Uint8Array): Statement {
 }
 
 /** Turso sends blobs as ArrayBuffers, node:sqlite as Uint8Arrays. */
-function bytesOf(value: unknown): Buffer {
+export function bytesOf(value: unknown): Buffer {
   return value instanceof ArrayBuffer
     ? Buffer.from(value)
     : Buffer.from(value as Uint8Array);

@@ -64,7 +64,9 @@ The first copy takes about a day; if it stops, the same command goes on from
 there. Run again once complete, it reads a seventh of the register and writes
 what changed. `MITROO_GEMI_COPY=/path/to/gemi.sqlite` makes mitroo use it, and
 until the copy is complete mitroo says so instead of answering "none". Financial
-statements are not in the copy and still come from GEMI, with your key.
+statements are not in the copy: they come from GEMI, with your key, the first
+time someone opens one. The text of every document read is then saved in the
+same database, up to 3 GB.
 
 To host it, on Vercel with the copy in [Turso](https://turso.tech):
 

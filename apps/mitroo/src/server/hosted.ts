@@ -9,6 +9,7 @@ import { createMcpHandler } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import packageJson from "../../package.json" with { type: "json" };
 import { createResponseCache } from "./cache";
+import { createDocumentTexts } from "./document-texts";
 import { createCopiedGemi } from "./gemi-copy";
 import { createOverviewCache } from "./overview";
 import { createSurnamesLoader } from "./people-lookup-file";
@@ -35,11 +36,16 @@ const settings = {
   gemiApiKey: env.GEMI_API_KEY,
   cache: createResponseCache({ dir: DIR }),
 };
+const db = openTurso(env.TURSO_DATABASE_URL, env.TURSO_AUTH_TOKEN);
 const copy = createCopiedGemi({
-  db: openTurso(env.TURSO_DATABASE_URL, env.TURSO_AUTH_TOKEN),
+  db,
   live: createSources(settings).liveGemi,
 });
-const sources = createSources({ ...settings, gemiCopy: copy });
+const sources = createSources({
+  ...settings,
+  gemiCopy: copy,
+  documentTexts: createDocumentTexts({ db }),
+});
 const overviews = createOverviewCache();
 const people = {
   lookup: () => copy.peopleLookup(),

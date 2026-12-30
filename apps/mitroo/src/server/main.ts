@@ -15,6 +15,7 @@ import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
 import packageJson from "../../package.json" with { type: "json" };
 import { cacheDir, clearCache, createResponseCache } from "./cache";
+import { createDocumentTexts } from "./document-texts";
 import { createCopiedGemi } from "./gemi-copy";
 import { openDatabaseFile } from "./gemi-db";
 import { createOverviewCache } from "./overview";
@@ -97,13 +98,16 @@ function start() {
     gemiBaseUrl: env.GEMI_BASE_URL,
     cache: responses ?? undefined,
   };
-  const copy = env.MITROO_GEMI_COPY
-    ? createCopiedGemi({
-        db: openDatabaseFile(env.MITROO_GEMI_COPY),
-        live: createSources(settings).liveGemi,
-      })
+  const db = env.MITROO_GEMI_COPY
+    ? openDatabaseFile(env.MITROO_GEMI_COPY)
     : undefined;
-  const sources = createSources({ ...settings, gemiCopy: copy });
+  const copy =
+    db && createCopiedGemi({ db, live: createSources(settings).liveGemi });
+  const sources = createSources({
+    ...settings,
+    gemiCopy: copy,
+    documentTexts: db && createDocumentTexts({ db }),
+  });
   const overviews = createOverviewCache();
   const people = {
     lookup: copy ? () => copy.peopleLookup() : createLookupLoader({ dir }),

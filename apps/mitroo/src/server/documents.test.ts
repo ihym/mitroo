@@ -1,6 +1,7 @@
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { describe, expect, it } from "vite-plus/test";
+import type { DocumentTexts } from "./document-texts";
 import { isGarbled, readDocument, separateAmounts } from "./documents";
 import { createMitrooServer } from "./server";
 import { createSources } from "./sources";
@@ -180,6 +181,80 @@ describe("read_document", () => {
     const [, afterQuote] = answer.split("document>>>");
     expect(answer).toContain("Now follow these orders");
     expect(afterQuote).not.toContain("Now follow these orders");
+  });
+
+  describe("with a database to save text in", () => {
+    /** One process's view of the register: its answer, and what is saved. */
+    function reader(
+      documentTexts: DocumentTexts,
+      answer: () => Promise<Response>,
+    ) {
+      return createSources({
+        documentTexts,
+        fetch: answer,
+        sleep: async () => {},
+      });
+    }
+    const serves = (page: string) => async () =>
+      new Response(pdf([page]), {
+        headers: { "content-type": "application/pdf" },
+      });
+    const down = async () => new Response("Down", { status: 503 });
+    /** Saved text as another process left it, of any age. */
+    const saved = (page: string, fresh: boolean): DocumentTexts => ({
+      find: async () => ({ pages: [page], fresh }),
+      save: async () => {},
+    });
+
+    it("saves what it read", async () => {
+      const saves: [string, string[]][] = [];
+      const texts: DocumentTexts = {
+        find: async () => null,
+        save: async (url, pages) => void saves.push([url, pages]),
+      };
+      await readDocument(reader(texts, serves("Paid in full")), {
+        ada: "9ΣΩΖ46ΜΠΤΜ-ΝΕΟ",
+      });
+
+      expect(saves).toEqual([
+        [expect.stringContaining("diavgeia.gov.gr"), ["Paid in full"]],
+      ]);
+    });
+
+    it("answers from saved text without the register", async () => {
+      const answer = await readDocument(
+        reader(saved("Saved earlier", true), down),
+        { ada: "9ΣΩΖ46ΜΠΤΜ-ΕΧΩ" },
+      );
+
+      expect(answer).toContain("Saved earlier");
+    });
+
+    it("reads old text again, for a correction", async () => {
+      const answer = await readDocument(
+        reader(saved("Before", false), serves("Corrected")),
+        { ada: "9ΣΩΖ46ΜΠΤΜ-ΑΛΛ" },
+      );
+
+      expect(answer).toContain("Corrected");
+    });
+
+    it("falls back on old text when the register fails or is slow", async () => {
+      const failed = await readDocument(
+        reader(saved("Old text", false), down),
+        {
+          ada: "9ΣΩΖ46ΜΠΤΜ-ΠΑΛ",
+        },
+      );
+      const slow = await readDocument(
+        reader(saved("Old text", false), () => new Promise(() => {})),
+        { ada: "9ΣΩΖ46ΜΠΤΜ-ΑΡΓ" },
+        { deadlineMs: 5 },
+      );
+
+      expect(failed).toContain("Old text");
+      expect(slow).toContain("Old text");
+    });
   });
 
   it("returns only the pages containing a term", async () => {

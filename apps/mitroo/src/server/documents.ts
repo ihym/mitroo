@@ -23,9 +23,9 @@ interface Extracted {
 }
 
 /**
- * Extracted text, kept in memory only: documents name officials, so their
- * text never goes into the disk cache. The PDFs never change, so it can be
- * kept as long as the process runs, oldest dropped first.
+ * Extracted text, for as long as the process runs, oldest dropped first. Never
+ * in the disk cache; a mitroo with a database saves it there as well
+ * (document-texts.ts).
  */
 const extracted = new Map<string, Extracted>();
 
@@ -58,29 +58,12 @@ export async function readDocument(
   if (typeof found === "string") return found;
   const { url, label, link } = found;
 
-  let document = extracted.get(url);
+  const document = await load(sources, url, deadlineMs);
+  if (document === "late") {
+    return `${label} is still downloading, as the register is slow; call read_document again in a minute and it will be ready.`;
+  }
   if (!document) {
-    let pending = downloading.get(url);
-    if (!pending) {
-      pending = download(sources, url).finally(() => downloading.delete(url));
-      downloading.set(url, pending);
-    }
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const late = new Promise<"late">((resolve) => {
-      timer = setTimeout(() => resolve("late"), deadlineMs);
-    });
-    const result = await Promise.race([pending, late]).finally(() =>
-      clearTimeout(timer),
-    );
-    if (result === "late") {
-      // Still running; its failure, if any, is for the next call to meet.
-      pending.catch(() => {});
-      return `${label} is still downloading, as the register is slow; call read_document again in a minute and it will be ready.`;
-    }
-    if (!result) {
-      return `${label} has no document: check the id, or open ${link}.`;
-    }
-    document = result;
+    return `${label} has no document: check the id, or open ${link}.`;
   }
 
   const { pages } = document;
@@ -169,6 +152,40 @@ async function locate(
   };
 }
 
+/** A document's text, from an earlier read if there was one. */
+async function load(
+  sources: Sources,
+  url: string,
+  deadlineMs: number,
+): Promise<Extracted | "late" | null> {
+  const known = extracted.get(url);
+  if (known) return known;
+  const saved = await sources.documentTexts?.find(url);
+  if (saved?.fresh) return remember(url, saved);
+
+  let pending = downloading.get(url);
+  if (!pending) {
+    pending = download(sources, url).finally(() => downloading.delete(url));
+    downloading.set(url, pending);
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<"late">((resolve) => {
+    timer = setTimeout(() => resolve("late"), deadlineMs);
+  });
+  try {
+    const result = await Promise.race([pending, late]);
+    // Still running; its failure, if any, is for the next call to meet.
+    if (result === "late") pending.catch(() => {});
+    return result === "late" && saved ? saved : result;
+  } catch (error) {
+    // Last month's text beats none.
+    if (saved) return saved;
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Fetches and reads a document, keeping its text; null if there is none. */
 async function download(
   sources: Sources,
@@ -177,6 +194,13 @@ async function download(
   const bytes = await sources.fetchDocument(url);
   if (!bytes) return null;
   const document = { pages: await extractPages(bytes) };
+  // Before the answer: a hosted mitroo may be paused right after it.
+  await sources.documentTexts?.save(url, document.pages);
+  return remember(url, document);
+}
+
+function remember(url: string, { pages }: Extracted): Extracted {
+  const document = { pages };
   extracted.set(url, document);
   if (extracted.size > KEEP_DOCUMENTS) {
     extracted.delete(extracted.keys().next().value!);
