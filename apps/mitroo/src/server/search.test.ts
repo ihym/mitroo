@@ -99,6 +99,26 @@ describe("findCompanies in GEMI", () => {
     expect(await first("ευδαπ")).toBe("099000005");
   });
 
+  it.each([
+    ["ΔΟΚΙΜΗ ΚΑΤΑΣΚΕΥΗ", "dokimi kataskevi", "dokimh kataskeyh"],
+    ["ΔΟΚΙΜΗ ΑΥΤΟΚΙΝΗΤΩΝ", "dokimi aftokiniton", "dokimh aytokinhtwn"],
+    ["ΕΜΠΟΡΙΚΗ ΤΕΧΝΙΚΗ", "eboriki tehniki", "emporikh texnikh"],
+    ["ΝΤΟΠΙΑ ΔΟΚΙΜΗ", "dopia dokimi", "ntopia dokimh"],
+    ["ΕΛΕΓΧΟΣ ΔΟΚΙΜΗΣ", "elenchos dokimis", "elegxos dokimhs"],
+    [
+      "ΘΗΡΑΙΚΗ ΔΟΚΙΜΗ ΠΑΓΚΟΣ",
+      "thiraiki dokimi pagos",
+      "thhraikh dokimh pagkos",
+    ],
+  ])("finds %s by sound and by look", async (name, bySound, byLook) => {
+    const sources = answering([company(1, "099000001", name)]);
+    for (const query of [bySound, byLook]) {
+      const { matches } = await findCompanies(sources, query);
+      // Not merely similar, which is said of any name GEMI returns.
+      expect(matches[0]?.detail).toBeNull();
+    }
+  });
+
   it("puts active companies first and sole traders last", async () => {
     const active = { status: { id: 3, descr: "Ενεργή" } };
     const sources = answering([

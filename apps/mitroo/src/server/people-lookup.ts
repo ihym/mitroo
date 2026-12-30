@@ -15,7 +15,7 @@ import { readings } from "./text";
  * The published file. Its number goes up when the codes or the layout change,
  * so an older mitroo keeps finding the file it can read.
  */
-export const LOOKUP_ASSET = "people-lookup-1.bin";
+export const LOOKUP_ASSET = "people-lookup-2.bin";
 /**
  * Few enough that a code holds several companies on average, which keeps it
  * from pointing at one person, and enough that a search asks GEMI about few.

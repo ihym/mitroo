@@ -25,7 +25,7 @@ concurrency:
   group: people-lookup
 
 env:
-  ASSET: people-lookup-1.bin
+  ASSET: people-lookup-2.bin
   SURNAMES: surnames-1.gz
 
 jobs:

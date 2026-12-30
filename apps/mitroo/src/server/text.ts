@@ -26,6 +26,7 @@ const LOOKALIKES: Record<string, string> = {
   X: "Χ",
   Y: "Υ",
   Z: "Ζ",
+  TH: "Θ",
 };
 
 const GREEK_IN_LATIN: Record<string, string> = {
@@ -56,39 +57,61 @@ const GREEK_IN_LATIN: Record<string, string> = {
   Ω: "o",
 };
 
-/** Greeklish spellings of one sound, folded to one form, longest first. */
+/** Spellings of one sound in Latin letters, made one, in this order. */
 const SOUNDS: [RegExp, string][] = [
+  // At the start of a word μπ and ντ sound like b and d.
+  [/\bmp/g, "b"],
+  [/\bnt/g, "d"],
   [/th/g, "8"],
-  [/ch|kh|ks/g, "x"],
+  [/ch|kh|ks|h/g, "x"],
   [/ph/g, "f"],
   [/ou/g, "u"],
+  [/b/g, "v"],
+  // αυ and ευ: av, af, au.
+  [/(?<=[ae])[fuv]+/g, "v"],
   [/ei|oi/g, "i"],
   [/ai/g, "e"],
   [/c/g, "k"],
-  [/[hy]/g, "i"],
+  [/y/g, "i"],
   [/w/g, "o"],
-  [/b/g, "v"],
+  // γχ: gx, nch. γγ and γκ: gg, ng, gk, g.
+  [/[gn]x/g, "x"],
+  [/n?g[gk]+|n[gk]/g, "g"],
+  [/nd/g, "nt"],
   [/(.)\1+/g, "$1"],
 ];
 
 /**
  * How a name reads in Latin letters, so "icon techniki" meets ICON TEXNIKH
  * and "tria con" meets ΤΡΙΑ CON: Greek letters transliterated and Greeklish
- * spellings of one sound made one (χ, ch, kh, x; η, ι, υ, ει, h, y). Latin
- * letters that look Greek are read both ways, as registers use them for
- * either; a match on any reading counts.
+ * spellings of one sound made one (χ, ch, h, x; η, ι, υ, ει, y). Some Latin
+ * letters stand for one Greek letter by sound and another by look, so a name
+ * with them reads several ways; a match on any reading counts.
  */
 export function readings(text: string): string[] {
   const plain = text.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase();
-  const asGreek = plain.replace(
-    /[ABEHIKMNOPTXYZ]/g,
-    (letter) => LOOKALIKES[letter]!,
-  );
+  const byLook = (letters: RegExp) =>
+    plain.replace(letters, (letter) => LOOKALIKES[letter]!);
   return [
     ...new Set(
-      [plain, asGreek].map((variant) => {
-        // ΟΥ is one sound, not Ο and Υ, which would read as "oi".
-        let read = [...variant.replaceAll("ΟΥ", "u")]
+      [
+        plain,
+        // The register's own mix, "ΣKPOYTZ".
+        byLook(/[ABEHIKMNOPTXYZ]/g),
+        // Typed by look, "panagiwths": H is η, but P is still π, and TH before
+        // a vowel is θ.
+        byLook(/TH(?=[AEHIOUWY])|[ABEHIKMNOTXYZ]/g),
+        // Typed by sound, "eboriki": μπ within a word. "savas" is the more
+        // common, so B is β in the readings above.
+        plain.replace(/(?<=\p{L})M?B/gu, "MP"),
+      ].map((variant) => {
+        let read = [
+          ...variant
+            // ΟΥ is one sound, not Ο and Υ, which would read as "oi"; the Υ
+            // of ΑΥ and ΕΥ sounds like Β or Φ.
+            .replaceAll("ΟΥ", "u")
+            .replace(/(?<=[ΑΕ])Υ/g, "Β"),
+        ]
           .map((letter) => GREEK_IN_LATIN[letter] ?? letter.toLowerCase())
           .join("")
           .replace(/[^a-z0-9]+/g, " ")

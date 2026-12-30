@@ -67,6 +67,16 @@ describe("the people lookup", () => {
     expect(lookup.candidates(name)).toEqual(companies);
   });
 
+  it.each(["Stavros", "Stauros", "Σταύρος"])(
+    "finds a first name typed %s",
+    (first) => {
+      const held = "ΔΟΚΙΜΑΣΤΙΚΟΣ ΣΤΑΥΡΟΣ ΕΥΑΓΓΕΛΟΣ";
+      const asked = `Dokimastikos ${first} Evangelos`;
+      expect(lookupOf(company(5, held)).candidates(asked)).toEqual([5000]);
+      expect(namesPerson(held, asked)).toBe(true);
+    },
+  );
+
   it("files no code for two first names, which thousands share", () => {
     expect(codesOf("ΔΟΚΙΜΑΣΤΙΚΟΣ ΓΕΩΡΓΙΟΣ ΠΕΤΡΟΣ").size).toBe(2);
     expect(lookup.candidates("Γεώργιος Πέτρος")).toEqual([]);
