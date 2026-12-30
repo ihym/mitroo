@@ -19,20 +19,89 @@ mitroo is unofficial: none of these registers runs or endorses it.
 - "Who did the Municipality of … pay the most last year?"
 - "Which tenders for cleaning services in Crete close this month?"
 - "Compare these three companies: …"
-- "Who owns …?" (needs a [GEMI key](#gemi-key))
-- "Which companies is … involved in?" (needs a [GEMI key](#gemi-key))
+- "Who owns …?"
+- "Which companies is … involved in?"
 
-Questions in Greek work too.
+Questions in Greek work too. On your own computer, the last two need a
+[GEMI key](#gemi-key).
 
 ## Getting started
 
-mitroo runs on your own machine and needs [Node.js](https://nodejs.org/) 22.13
-or later.
+The simplest way is to add mitroo's address to your assistant. You can also
+[run it on your own computer](#on-your-own-computer).
+
+### Add the address
+
+```
+https://mitroo.potm.dev/mcp
+```
+
+It needs no account, no GEMI key and nothing to install. What it keeps is on its
+[privacy page](https://potm.dev/mitroo/privacy).
+
+It is free for 100 lookups a day. Claude's website and apps share a common 2,000
+a day instead.
+
+**Claude, on the web and desktop**: under
+[Connectors](https://claude.ai/customize/connectors), choose Add → Add custom
+connector, paste the address, then Continue and Add. The free plan allows one
+custom connector. On Team and Enterprise, an owner adds it.
 
 **Claude Code**
 
 ```bash
-claude mcp add mitroo --env GEMI_API_KEY=your-key -- npx -y @ihym/mitroo@latest --stdio
+claude mcp add --scope user --transport http mitroo https://mitroo.potm.dev/mcp
+```
+
+**ChatGPT on the web**: under [Plugins](https://chatgpt.com/plugins), choose + →
+Add custom MCP server, paste the address, choose No authentication and create
+the plugin. Install it, then type `@` in a chat to pick it. OpenAI offers this
+on Business (to admins and owners), Enterprise and Edu plans.
+
+**ChatGPT desktop app**: under Settings → MCP servers → Add server, choose
+Streamable HTTP, paste the address, save and restart.
+
+**Codex**
+
+```bash
+codex mcp add mitroo --url https://mitroo.potm.dev/mcp
+```
+
+**Cursor**, now called Grok Build: add this to `~/.cursor/mcp.json`.
+
+```json
+{
+  "mcpServers": {
+    "mitroo": { "url": "https://mitroo.potm.dev/mcp" }
+  }
+}
+```
+
+**VS Code**: [add it with one click](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522mitroo%2522%252C%2522type%2522%253A%2522http%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fmitroo.potm.dev%252Fmcp%2522%257D),
+or run "MCP: Add Server" from the Command Palette, choose HTTP and paste the
+address.
+
+**Gemini CLI**, which now needs a company licence or a paid API key:
+
+```bash
+gemini mcp add --scope user --transport http mitroo https://mitroo.potm.dev/mcp
+```
+
+**Antigravity CLI**, which replaced it for personal Google accounts:
+
+```bash
+agy mcp add mitroo https://mitroo.potm.dev/mcp
+```
+
+### On your own computer
+
+This has no daily limit. It needs [Node.js](https://nodejs.org/) 22.13 or later
+and your own free [GEMI key](#gemi-key).
+
+**Claude Code**
+
+```bash
+claude mcp add --scope user mitroo --env GEMI_API_KEY=your-key -- npx -y @ihym/mitroo@latest --stdio
 ```
 
 **Codex**
@@ -80,8 +149,8 @@ Without a GEMI key yet, leave out the part that sets `GEMI_API_KEY`.
 
 ### GEMI key
 
-The GEMI business register needs a free API key, which each person gets for
-themselves:
+To run mitroo on your own computer, you need a free API key for the GEMI
+business register, which each person gets for themselves:
 
 1. Apply at https://opendata.businessportal.gr/register.
 2. GEMI sends you the key once it approves your application.
@@ -119,7 +188,8 @@ every parameter.
 
 ### Searching for a person
 
-GEMI cannot search by person. mitroo downloads a small file that says which
+GEMI cannot search by person. The hosted mitroo looks in its own copy of the
+register. On your own computer, mitroo downloads a small file that says which
 companies to check, then asks GEMI about each one.
 
 - **The file holds no names**, only GEMI numbers and codes that several names
@@ -137,10 +207,11 @@ companies to check, then asks GEMI about each one.
 
 ## Cache
 
-mitroo saves the registers' answers on your computer, so asking again is faster.
-Every reply says when its data was fetched, and you can ask for the latest. Only
-your user account can read the files. Company records, which can name people,
-expire after a week and are deleted the next time mitroo cleans up at startup.
+When it runs on your own computer, mitroo saves the registers' answers there, so
+asking again is faster. Every reply says when its data was fetched, and you can
+ask for the latest. Only your user account can read the files. Company records,
+which can name people, expire after a week and are deleted the next time mitroo
+cleans up at startup.
 
 - The files are in `~/Library/Caches/mitroo` on macOS, `~/.cache/mitroo` on Linux
   and `%LOCALAPPDATA%\mitroo\Cache` on Windows; `MITROO_CACHE_DIR` moves them.
