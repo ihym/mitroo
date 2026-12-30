@@ -1,7 +1,7 @@
 # Security
 
 Report a vulnerability
-[privately on GitHub](https://github.com/ihym/mitroo/security/advisories/new),
+[privately on GitHub](https://github.com/potmlabs/mitroo/security/advisories/new),
 not in a public issue. Say what someone could do with it and how to reproduce
 it. Fixes go into the latest version only.
 

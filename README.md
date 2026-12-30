@@ -180,7 +180,7 @@ private: do not commit it or paste it in a chat.
 | `contract_chain`    | One procurement, from the request to the payment                      |
 | `read_document`     | The text of a decision, a contract or a company's financial statement |
 
-[docs/tools.md](https://github.com/ihym/mitroo/blob/main/docs/tools.md) lists
+[docs/tools.md](https://github.com/potmlabs/mitroo/blob/main/docs/tools.md) lists
 every parameter.
 
 ### Searching for a person
@@ -227,6 +227,6 @@ registers, and each sets its own terms. All of them ask you to name the source:
 
 ## Development
 
-See [CONTRIBUTING.md](https://github.com/ihym/mitroo/blob/main/CONTRIBUTING.md)
+See [CONTRIBUTING.md](https://github.com/potmlabs/mitroo/blob/main/CONTRIBUTING.md)
 to run mitroo from source or change it. Report security problems
-[privately](https://github.com/ihym/mitroo/blob/main/SECURITY.md).
+[privately](https://github.com/potmlabs/mitroo/blob/main/SECURITY.md).

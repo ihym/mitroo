@@ -30,7 +30,7 @@ env:
 
 jobs:
   night:
-    if: github.repository == 'ihym/mitroo' && !inputs.whole
+    if: github.repository == 'potmlabs/mitroo' && !inputs.whole
     runs-on: ubuntu-latest
     timeout-minutes: 180
     permissions:
@@ -76,7 +76,7 @@ jobs:
   # seven; the eighth is there for when it has grown, and otherwise does
   # nothing. If GEMI is down for long, "Re-run all jobs" goes on from there.
   whole:
-    if: github.repository == 'ihym/mitroo' && inputs.whole
+    if: github.repository == 'potmlabs/mitroo' && inputs.whole
     runs-on: ubuntu-latest
     timeout-minutes: 180
     permissions:

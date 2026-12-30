@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   copy:
-    if: github.repository == 'ihym/mitroo' && vars.TURSO_DATABASE_URL
+    if: github.repository == 'potmlabs/mitroo' && vars.TURSO_DATABASE_URL
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:

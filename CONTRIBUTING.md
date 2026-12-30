@@ -9,7 +9,7 @@ You need pnpm and Node.js 22.18, 24.11 or 26, or a later release of one of
 these.
 
 ```bash
-git clone https://github.com/ihym/mitroo.git && cd mitroo
+git clone https://github.com/potmlabs/mitroo.git && cd mitroo
 pnpm install --frozen-lockfile && pnpm --filter mitroo build
 ```
 

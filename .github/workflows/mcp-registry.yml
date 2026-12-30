@@ -18,7 +18,7 @@ env:
 
 jobs:
   list:
-    if: github.repository == 'ihym/mitroo' && github.ref == 'refs/heads/main'
+    if: github.repository == 'potmlabs/mitroo' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
