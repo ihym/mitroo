@@ -34,7 +34,31 @@ or later.
 claude mcp add mitroo --env GEMI_API_KEY=your-key -- npx -y @ihym/mitroo@latest --stdio
 ```
 
-**Claude Desktop and other clients with a settings file**
+**Codex**
+
+```bash
+codex mcp add mitroo --env GEMI_API_KEY=your-key -- npx -y @ihym/mitroo@latest --stdio
+```
+
+**ChatGPT desktop app**: it shares Codex's settings, so run the command above or
+add this to `~/.codex/config.toml`, then restart ChatGPT.
+
+```toml
+[mcp_servers.mitroo]
+command = "npx"
+args = ["-y", "@ihym/mitroo@latest", "--stdio"]
+env = { GEMI_API_KEY = "your-key" }
+```
+
+**VS Code**
+
+```bash
+code --add-mcp '{"name":"mitroo","command":"npx","args":["-y","@ihym/mitroo@latest","--stdio"],"env":{"GEMI_API_KEY":"your-key"}}'
+```
+
+**Claude Desktop, Cursor, Gemini CLI and most other clients**: add this to the
+client's settings file. In Claude Desktop it opens from Settings → Developer →
+Edit Config; in Cursor it is `~/.cursor/mcp.json`.
 
 ```json
 {
@@ -48,7 +72,7 @@ claude mcp add mitroo --env GEMI_API_KEY=your-key -- npx -y @ihym/mitroo@latest 
 }
 ```
 
-Without a GEMI key yet, leave out `--env GEMI_API_KEY=your-key` or `env`.
+Without a GEMI key yet, leave out the part that sets `GEMI_API_KEY`.
 
 **Clients that connect over HTTP**: `npx @ihym/mitroo@latest` serves
 `http://127.0.0.1:3001/mcp`, reachable only from your machine.
