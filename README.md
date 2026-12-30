@@ -36,11 +36,8 @@ The simplest way is to add mitroo's address to your assistant. You can also
 https://mitroo.potm.dev/mcp
 ```
 
-It needs no account, no GEMI key and nothing to install. What it keeps is on its
-[privacy page](https://potm.dev/mitroo/privacy).
-
-It is free for 100 lookups a day. Claude's website and apps share a common 2,000
-a day instead.
+It is free, with a daily limit, and needs no account or key. What it keeps is on
+its [privacy page](https://potm.dev/mitroo/privacy).
 
 **Claude, on the web and desktop**: under
 [Connectors](https://claude.ai/customize/connectors), choose Add → Add custom
