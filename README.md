@@ -9,9 +9,9 @@ AADE's published list of companies with large overdue debts. Ask your assistant
 about a company by name or tax ID (ΑΦΜ). Hosts that support MCP Apps, such as
 Claude and ChatGPT, also show an interactive widget, in Greek.
 
-![A company overview in the mitroo widget, with invented data](.github/widget.png)
+![A company overview in the mitroo widget](.github/widget.png)
 
-mitroo is unofficial: none of these registers runs or endorses it.
+Not affiliated with any of these registers.
 
 ## What you can ask
 
@@ -41,7 +41,7 @@ its [privacy page](https://potm.dev/mitroo/privacy).
 
 **Claude, on the web and desktop**: under
 [Connectors](https://claude.ai/customize/connectors), choose Add → Add custom
-connector, paste the address, then Continue and Add.
+connector and paste the address.
 
 **Claude Code**
 
@@ -49,13 +49,12 @@ connector, paste the address, then Continue and Add.
 claude mcp add --scope user --transport http mitroo https://mitroo.potm.dev/mcp
 ```
 
-**ChatGPT on the web**: under [Plugins](https://chatgpt.com/plugins), choose + →
-Add custom MCP server, paste the address, choose No authentication and create
-the plugin. Install it, then type `@` in a chat to pick it. OpenAI offers this
-on Business (to admins and owners), Enterprise and Edu plans.
+**ChatGPT on the web** (Business, Enterprise and Edu plans): under
+[Plugins](https://chatgpt.com/plugins), choose + → Add custom MCP server, paste
+the address and choose No authentication.
 
 **ChatGPT desktop app**: under Settings → MCP servers → Add server, choose
-Streamable HTTP, paste the address, save and restart.
+Streamable HTTP and paste the address.
 
 **Codex**
 
@@ -63,7 +62,7 @@ Streamable HTTP, paste the address, save and restart.
 codex mcp add mitroo --url https://mitroo.potm.dev/mcp
 ```
 
-**Cursor**, now called Grok Build: add this to `~/.cursor/mcp.json`.
+**Cursor**: add this to `~/.cursor/mcp.json`.
 
 ```json
 {
@@ -74,16 +73,15 @@ codex mcp add mitroo --url https://mitroo.potm.dev/mcp
 ```
 
 **VS Code**: [add it with one click](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522mitroo%2522%252C%2522type%2522%253A%2522http%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fmitroo.potm.dev%252Fmcp%2522%257D),
-or run "MCP: Add Server" from the Command Palette, choose HTTP and paste the
-address.
+or run "MCP: Add Server", choose HTTP and paste the address.
 
-**Gemini CLI**, which now needs a company licence or a paid API key:
+**Gemini CLI**
 
 ```bash
 gemini mcp add --scope user --transport http mitroo https://mitroo.potm.dev/mcp
 ```
 
-**Antigravity CLI**, which replaced it for personal Google accounts:
+**Antigravity CLI**
 
 ```bash
 agy mcp add mitroo https://mitroo.potm.dev/mcp
