@@ -1,5 +1,19 @@
 # mitroo
 
+## 0.3.2
+
+### Patch Changes
+
+- 7b0f304: A document can no longer end its own quote in what `read_document` returns, which could have passed its text off as mitroo's.
+- 9ec4843: Names typed in Greeklish are found however you write them: "kataskevi", "hatzis", "bakalis" and "Stavros" now match Κατασκευή, Χατζής, Μπακάλης and Σταύρος.
+- 511c0dc: Searching for "ΔΕΗ" or "ΕΥΔΑΠ" finds them: GEMI has them with full stops, "Δ.Ε.Η.", and mitroo left them out. Names spelled as you typed them now come before names that only sound alike, and active companies before closed ones.
+- 45a5b2e: The instructions mitroo gives the assistant are shorter, without the personal data warnings.
+- 29ee9e3: `read_document` opens every decision on Diavgeia: a municipality's shorter ΑΔΑ, such as ΨΕΥΙΩΗ5-ΓΚΖ, and those of 2010 and 2011 were refused. When Diavgeia has no PDF for a decision, it says so at once, not after 40 seconds.
+
+  `public_body` finds a body however its abbreviation is written: "ΕΟΠΥΥ" and "eopyy" find "Ε.Ο.Π.Υ.Υ.". Names in Greeklish work too, such as "dimos chanion".
+
+- 6f9efab: With your own copy of GEMI, the text of a document is saved after its first read, so opening it again is immediate.
+
 ## 0.3.1
 
 ### Patch Changes
