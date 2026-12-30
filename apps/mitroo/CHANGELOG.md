@@ -1,5 +1,11 @@
 # mitroo
 
+## 0.4.1
+
+### Patch Changes
+
+- 7394d0c: mitroo is now `@potmlabs/mitroo` on npm, `io.github.potmlabs/mitroo` in the MCP Registry and potmlabs/mitroo on GitHub. `@ihym/mitroo` gets no more updates.
+
 ## 0.4.0
 
 ### Minor Changes
