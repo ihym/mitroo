@@ -2,6 +2,7 @@
 // key, from the copy of GEMI in Turso. vite.hosted.config.ts builds it. It
 // never logs a request or an error's text, since both can name people.
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { toNodeHandler } from "@modelcontextprotocol/node";
@@ -13,7 +14,7 @@ import { createDocumentTexts } from "./document-texts";
 import { createCopiedGemi } from "./gemi-copy";
 import { createOverviewCache } from "./overview";
 import { createSurnamesLoader } from "./people-lookup-file";
-import { createRateLimit } from "./rate-limit";
+import { countInUpstash, createRateLimit } from "./rate-limit";
 import { createMitrooServer } from "./server";
 import { createSources } from "./sources";
 import { openTurso } from "./turso";
@@ -22,6 +23,11 @@ import { openTurso } from "./turso";
 const DIR = "/tmp/mitroo";
 /** Generous, since everyone who uses claude.ai shares its few addresses. */
 const CALLS_PER_MINUTE = 120;
+/**
+ * Of GEMI's 8 a minute for everyone, for the filing lists the copy does not
+ * hold: half, so one caller leaves some for the rest.
+ */
+const GEMI_REQUESTS_PER_MINUTE = 4;
 
 const env = z
   .object({
@@ -29,6 +35,9 @@ const env = z
     TURSO_AUTH_TOKEN: z.string().min(1).optional(),
     // For filing lists and their files, which the copy does not hold.
     GEMI_API_KEY: z.string().min(1).optional(),
+    // As Vercel's Upstash integration names them.
+    KV_REST_API_URL: z.string().min(1).optional(),
+    KV_REST_API_TOKEN: z.string().min(1).optional(),
   })
   .parse(process.env);
 
@@ -36,10 +45,35 @@ const settings = {
   gemiApiKey: env.GEMI_API_KEY,
   cache: createResponseCache({ dir: DIR }),
 };
+const shared =
+  env.KV_REST_API_URL && env.KV_REST_API_TOKEN
+    ? countInUpstash({ url: env.KV_REST_API_URL, token: env.KV_REST_API_TOKEN })
+    : undefined;
+const mayCall = createRateLimit({
+  name: "calls",
+  perMinute: CALLS_PER_MINUTE,
+  shared,
+});
+const mayAskGemi = createRateLimit({
+  name: "gemi",
+  perMinute: GEMI_REQUESTS_PER_MINUTE,
+  shared,
+});
+/** Who the request being answered came from. */
+const asking = new AsyncLocalStorage<string>();
+
 const db = openTurso(env.TURSO_DATABASE_URL, env.TURSO_AUTH_TOKEN);
+const { liveGemi } = createSources(settings);
 const copy = createCopiedGemi({
   db,
-  live: createSources(settings).liveGemi,
+  live: liveGemi && {
+    async getCompanyDocuments(arGemi) {
+      if (!(await mayAskGemi(asking.getStore() ?? ""))) {
+        throw new Error("too many companies looked up in the last minute");
+      }
+      return liveGemi.getCompanyDocuments(arGemi);
+    },
+  },
 });
 const sources = createSources({
   ...settings,
@@ -67,7 +101,6 @@ const handle = toNodeHandler(
     onerror: (error) => console.error(`Request failed: ${error.name}`),
   },
 );
-const mayCall = createRateLimit(CALLS_PER_MINUTE);
 
 export default async function mcp(req: IncomingMessage, res: ServerResponse) {
   // Nothing here depends on who asks, so any page may call it.
@@ -81,9 +114,9 @@ export default async function mcp(req: IncomingMessage, res: ServerResponse) {
   }
   // Vercel sets it, over anything the caller sent.
   const caller = String(req.headers["x-real-ip"] ?? "");
-  if (!mayCall(caller)) {
+  if (!(await mayCall(caller))) {
     res.writeHead(429, { "retry-after": "60" }).end();
     return;
   }
-  await handle(req, res);
+  await asking.run(caller, () => handle(req, res));
 }
