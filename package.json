@@ -5,7 +5,7 @@
   "packageManager": "pnpm@11.5.2",
   "scripts": {
     "prepare": "vp config --no-agent",
-    "version-packages": "changeset version && node scripts/server-json.mjs",
+    "version-packages": "changeset version && node scripts/server-json.mjs && vp fmt apps/mitroo/CHANGELOG.md",
     "check": "node --test scripts/*.test.mjs && node scripts/check-repo.mjs",
     "lint": "vp lint",
     "format": "vp fmt",
