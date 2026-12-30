@@ -237,11 +237,14 @@ export function diavgeiaReceiverShare(
 }
 
 /**
- * A decision's id (ΑΔΑ): ten letters or digits, a dash, and three more, with
- * Greek capitals, such as 9ΒΨΜ46ΜΠΤΜ-ΔΡΘ.
+ * A decision's id (ΑΔΑ): letters or digits with Greek capitals around a dash,
+ * such as 9ΒΨΜ46ΜΠΤΜ-ΔΡΘ. How long it is depends on the body and the year: of
+ * 5,100 from every kind of body, 2010 to 2026, the first part had 5 to 10
+ * (a municipality's ΨΕΥΙΩΗ5-ΓΚΖ), and the second three, or one or two in 2010
+ * and 2011 (4ΑΘΓΙ-ΦΡ). Checked 30 December 2026.
  */
 export function isDiavgeiaAda(value: string): boolean {
-  return /^[0-9A-ZΑ-Ω]{10}-[0-9A-ZΑ-Ω]{3}$/u.test(value);
+  return /^[0-9A-ZΑ-Ω]{5,10}-[0-9A-ZΑ-Ω]{1,3}$/u.test(value);
 }
 
 /** The signed PDF of a decision. */

@@ -1,5 +1,7 @@
 import { GEMI_BASE_URL } from "@mitroo/sources/gemi";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { createDocumentTexts } from "./document-texts";
+import { createSchema, openDatabaseFile } from "./gemi-db";
 import { createSources, GEMI_SHORT_WAIT_MS, paceByQuota } from "./sources";
 
 describe("createSources", () => {
@@ -209,4 +211,21 @@ it("sends the GEMI key for GEMI's files and to no other register", async () => {
   await sources.fetchDocument(`${GEMI_BASE_URL}/downloadFile?elementId=1`);
   await sources.fetchDocument("https://diavgeia.gov.gr/doc/1");
   expect(keys).toEqual(["test-key", null]);
+});
+
+it("reads the list of public bodies once for every process on a database", async () => {
+  const db = openDatabaseFile(":memory:");
+  await createSchema(db);
+  const bodies = [{ uid: "1", label: "ΔΗΜΟΣ ΔΟΚΙΜΗΣ" }];
+  const start = (fetch: () => Promise<Response>) =>
+    createSources({ documentTexts: createDocumentTexts({ db }), fetch });
+
+  await start(async () =>
+    Response.json({ organizations: bodies }),
+  ).organizations();
+  const later = start(async () => {
+    throw new Error("asked Diavgeia again");
+  });
+
+  expect(await later.organizations()).toEqual(bodies);
 });

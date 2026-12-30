@@ -10,7 +10,14 @@ import type { BodyOverview, BodyPayments, PublicBody } from "../shared/body";
 import { PAYMENT_TYPE_ID, type OverviewPeriod } from "../shared/overview";
 import { inQuarters, isoDate, unique, within } from "./periods";
 import type { Sources } from "./sources";
-import { euros, fold, plural } from "./text";
+import {
+  euros,
+  fold,
+  nameReadings,
+  nameSpelling,
+  plural,
+  readings,
+} from "./text";
 
 /** Up to 1,000 payments read per quarter; large bodies make more. */
 const MAX_PAGES_PER_QUARTER = 10;
@@ -20,9 +27,9 @@ const MAX_MATCHES = 10;
 
 /**
  * Bodies matching a tax ID, or a name or abbreviation, best first: an exact
- * name, then shorter names, so a municipality comes before its units. Names
- * match word by word, punctuation aside, so "Ηρακλείου Κρήτης" finds
- * "ΔΗΜΟΣ ΗΡΑΚΛΕΙΟΥ (ΚΡΗΤΗΣ)".
+ * name, an exact abbreviation, then shorter names, so a municipality comes
+ * before its units. Names match word by word, punctuation aside, so
+ * "Ηρακλείου Κρήτης" finds "ΔΗΜΟΣ ΗΡΑΚΛΕΙΟΥ (ΚΡΗΤΗΣ)".
  */
 export async function findBodies(
   sources: Sources,
@@ -30,36 +37,81 @@ export async function findBodies(
 ): Promise<{ exact: PublicBody | null; matches: PublicBody[] }> {
   const organizations = await sources.organizations();
   const afm = normalizeAfm(query);
-  const wanted = words(query);
-  const matches = organizations
-    .filter((organization) => {
-      if (afm) return organization.vatNumber === afm;
-      const label = words(organization.label);
-      return (
-        wanted.split(" ").every((word) => label.includes(word)) ||
-        (organization.abbreviation &&
-          fold(organization.abbreviation) === fold(query))
-      );
-    })
-    .sort(
-      (a, b) =>
-        Number(words(b.label) === wanted) - Number(words(a.label) === wanted) ||
-        a.label.length - b.label.length,
-    )
-    .slice(0, MAX_MATCHES)
-    .map(publicBody);
-  const exact =
-    matches.length === 1 || (matches[0] && words(matches[0].name) === wanted)
-      ? matches[0]!
-      : null;
-  return { exact, matches };
+  const found = afm
+    ? organizations
+        .filter(({ vatNumber }) => vatNumber === afm)
+        .map((organization) => ({ organization, rank: 0 }))
+    : byName(organizations, query);
+  found.sort(
+    (a, b) =>
+      b.rank - a.rank ||
+      a.organization.label.length - b.organization.label.length,
+  );
+  const [first, second] = found;
+  const picked =
+    first &&
+    (!second ||
+      first.rank === EXACT_NAME ||
+      // Several bodies can share an abbreviation, as two do "Δ.Ε.Υ.Α.Χ.".
+      (first.rank === ABBREVIATION && second.rank < ABBREVIATION));
+  return {
+    exact: picked ? publicBody(first.organization) : null,
+    matches: found
+      .slice(0, MAX_MATCHES)
+      .map(({ organization }) => publicBody(organization)),
+  };
 }
 
-/** Folded, with punctuation turned to single spaces. */
-function words(text: string): string {
-  return fold(text)
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
+const EXACT_NAME = 3;
+const ABBREVIATION = 2;
+/** Too loose to pick by when something else matches: ΔΕΗ sounds like Δ.Υ. */
+const SOUNDS_LIKE_ABBREVIATION = 1;
+
+function byName(organizations: DiavgeiaOrganization[], query: string) {
+  const wanted = nameSpelling(query);
+  const words = wanted.split(" ").map((word) => [word]);
+  const initials = joined(wanted);
+  const sounds = readings(joined(query));
+  const found = organizations.flatMap((organization) => {
+    const { label, abbreviation } = organization;
+    // Diavgeia writes "Ε.Ο.Π.Υ.Υ.", "Κ. Κ. Κ." and "ΔΕΥΑ" alike.
+    const short = abbreviation ? joined(abbreviation) : "";
+    const rank =
+      nameSpelling(label) === wanted
+        ? EXACT_NAME
+        : short && fold(short) === initials
+          ? ABBREVIATION
+          : short && readings(short).some((sound) => sounds.includes(sound))
+            ? SOUNDS_LIKE_ABBREVIATION
+            : 0;
+    const names = nameSpelling(`${label} ${abbreviation ?? ""}`);
+    return rank || hasWords([names], words) ? [{ organization, rank }] : [];
+  });
+  if (found.length) return found;
+  // Greeklish, "dimos chanion". Only now, since names that sound alike are
+  // many, and reading every one takes longer.
+  // Word by word, as "deya chanion" has Y by look and CH by sound.
+  const asked = query.trim().split(/\s+/).map(nameReadings);
+  return organizations
+    .filter(({ label, abbreviation }) => {
+      const names = nameReadings(`${label} ${abbreviation ?? ""}`);
+      return hasWords(names, asked);
+    })
+    .map((organization) => ({ organization, rank: 0 }));
+}
+
+/** Whether a name, in any reading, has every word asked for, in any of its. */
+function hasWords(names: string[], asked: string[][]): boolean {
+  // Initials typed apart, "Ε Ο Π Υ Υ", are in every name.
+  if (!asked.flat().some((word) => word.length > 1)) return false;
+  return asked.every((word) =>
+    word.some((reading) => names.some((name) => name.includes(reading))),
+  );
+}
+
+/** Only the letters and digits, so that initials make one word. */
+function joined(text: string): string {
+  return text.normalize("NFD").replace(/[^\p{L}\p{N}]+/gu, "");
 }
 
 export async function bodyById(

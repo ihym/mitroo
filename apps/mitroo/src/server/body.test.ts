@@ -27,6 +27,11 @@ const ORGANIZATIONS = [
   { uid: "7000", label: "ΝΟΣΟΚΟΜΕΙΟ ΔΟΚΙΜΗΣ", vatNumber: "090055634" },
   // A namesake elsewhere, told apart only in brackets, as with Heraklion.
   { uid: "6137", label: "ΔΗΜΟΣ ΔΟΚΙΜΗΣ (ΚΡΗΤΗΣ)", category: "MUNICIPALITY" },
+  { uid: "8001", label: "ΟΡΓΑΝΙΣΜΟΣ ΥΛΙΚΩΝ", abbreviation: "Ο. Δ. Υ.Κ." },
+  { uid: "8002", label: "ΤΑΜΕΙΟ ΣΧΕΔΙΩΝ", abbreviation: "TSEF" },
+  { uid: "8005", label: "ΗΛΕΚΤΡΟΝΙΚΟ ΑΡΧΕΙΟ", abbreviation: "E-Η.Λ.Α.Ρ." },
+  { uid: "8003", label: "ΥΔΡΕΥΣΗ ΑΝΩ ΧΩΡΙΟΥ", abbreviation: "Δ.Ε.Υ.Α.Χ." },
+  { uid: "8004", label: "ΥΔΡΕΥΣΗ ΚΑΤΩ ΧΩΡΙΟΥ", abbreviation: "ΔΕΥΑΧ" },
 ];
 const SUPPLIER = { afm: "800863970", name: "ΔΟΚΙΜΑΣΤΙΚΗ Α.Ε." };
 const OTHER = { afm: "094019245", name: "ΑΛΛΗ ΕΤΑΙΡΕΙΑ" };
@@ -173,6 +178,58 @@ describe("public_body", () => {
     expect(result.structuredContent).toMatchObject({
       body: { uid: "7000" },
     });
+  });
+
+  it("finds a body by its abbreviation, however either is written", async () => {
+    const { client } = await connect();
+
+    for (const [body, uid] of [
+      ["ΟΔΥΚ", "8001"],
+      ["Ο.Δ.Υ.Κ.", "8001"],
+      ["Ο Δ Υ Κ", "8001"],
+      ["odyk", "8001"],
+      ["O.D.Y.K.", "8001"],
+      // Diavgeia has this one without full stops, and in Latin letters.
+      ["Τ.Σ.Ε.Φ.", "8002"],
+      ["τσεφ", "8002"],
+      // Part of an abbreviation, as people say ΕΦΚΑ for "E-Ε.Φ.Κ.Α.".
+      ["ΗΛΑΡ", "8005"],
+    ] as const) {
+      const result = await client.callTool({
+        name: "public_body",
+        arguments: { body },
+      });
+      expect(result.structuredContent, body).toMatchObject({ body: { uid } });
+    }
+  });
+
+  it("finds a body by its name in Greeklish", async () => {
+    const { client } = await connect();
+
+    for (const [body, uid] of [
+      ["nosokomeio dokimis", "7000"],
+      // Y for υ by its look beside CH for χ by its sound.
+      ["ydreysi choriou ano", "8003"],
+    ] as const) {
+      const result = await client.callTool({
+        name: "public_body",
+        arguments: { body },
+      });
+      expect(result.structuredContent, body).toMatchObject({ body: { uid } });
+    }
+  });
+
+  it("asks which body is meant when two share an abbreviation", async () => {
+    const { client } = await connect();
+
+    const result = await client.callTool({
+      name: "public_body",
+      arguments: { body: "ΔΕΥΑΧ" },
+    });
+
+    expect(text(result)).toMatch(/Ask the person which one/);
+    expect(text(result)).toContain("uid 8003");
+    expect(text(result)).toContain("uid 8004");
   });
 
   it("asks which body is meant, or lists them with their ids", async () => {

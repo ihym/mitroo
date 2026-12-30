@@ -42,6 +42,13 @@ describe("isDiavgeiaAda", () => {
   it("accepts decision ids with Greek or Latin capitals", () => {
     expect(isDiavgeiaAda("9ΒΨΜ46ΜΠΤΜ-ΔΡΘ")).toBe(true);
     expect(isDiavgeiaAda("9BPM46MPTM-DRT")).toBe(true);
+    // Real ones, as long as each body and year makes them.
+    for (const ada of ["ΨΕΥΙΩΗ5-ΓΚΖ", "Β41ΓΟΡ1Ι-ΣΨΕ", "Β4ΛΡ1-9ΕΓ"]) {
+      expect(isDiavgeiaAda(ada), ada).toBe(true);
+    }
+    for (const ada of ["4ΙΗΝΕΝ-2", "4ΑΘΓΙ-ΦΡ", "4Α3Π4691ΩΓ-ΨΗ"]) {
+      expect(isDiavgeiaAda(ada), ada).toBe(true);
+    }
     expect(isDiavgeiaAda("../../etc/passwd")).toBe(false);
     expect(isDiavgeiaAda("9ΒΨΜ46ΜΠΤΜ")).toBe(false);
   });

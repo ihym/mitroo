@@ -167,6 +167,24 @@ describe("read_document", () => {
     expect(downloads).toBe(1);
   });
 
+  it("says at once when Diavgeia has no PDF for a decision", async () => {
+    const answer = await readDocument(
+      createSources({
+        // What it does for an unknown ΑΔΑ, and for some decisions of 2010.
+        fetch: async () =>
+          new Response(null, {
+            status: 302,
+            headers: {
+              location: "http://static.old.diavgeia.gov.gr/doc/4%CE%99-2",
+            },
+          }),
+      }),
+      { ada: "4ΙΗΝΕΝ-2" },
+    );
+
+    expect(answer).toContain("4ΙΗΝΕΝ-2 has no document: check the id");
+  });
+
   it("keeps a document from ending its own quote", async () => {
     const answer = await readDocument(
       createSources({

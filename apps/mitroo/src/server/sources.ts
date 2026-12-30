@@ -41,7 +41,10 @@ export interface Sources {
    * as every other request. Null when the register has no such document.
    */
   fetchDocument(url: string): Promise<Uint8Array | null>;
-  /** Text saved from earlier reads; null without a database to hold it. */
+  /**
+   * Text saved from earlier reads, and the list of public bodies; null
+   * without a database to hold it.
+   */
   documentTexts: DocumentTexts | null;
   /**
    * The same registers with every request also tied to `signal`, so a tool
@@ -66,6 +69,9 @@ const GEMI_RECOVERY_MS = 60_000;
 
 /** ΑΑΔΕ publishes about once a year; a long-running server checks daily. */
 const DEBTORS_TTL_MS = 24 * 60 * 60_000;
+
+/** What the list of public bodies is saved under. */
+const ORGANIZATIONS = "https://diavgeia.gov.gr/opendata/organizations.json";
 
 export function createSources(options: {
   gemiApiKey?: string;
@@ -115,13 +121,31 @@ export function createSources(options: {
 
   let organizations: Promise<DiavgeiaOrganization[]> | undefined;
   function listOrganizations() {
-    organizations ??= labelClient
-      .listOrganizations()
-      .catch((error: unknown) => {
-        organizations = undefined;
-        throw error;
-      });
+    organizations ??= readOrganizations().catch((error: unknown) => {
+      organizations = undefined;
+      throw error;
+    });
     return organizations;
+  }
+
+  /**
+   * Diavgeia takes 16 to 23 seconds to send the list (measured 30 December
+   * 2026), and a hosted mitroo starts with an empty disk, so it is saved
+   * beside the documents, for as long as they are.
+   */
+  async function readOrganizations(): Promise<DiavgeiaOrganization[]> {
+    const saved = await options.documentTexts?.find(ORGANIZATIONS);
+    const earlier = saved?.pages[0];
+    if (earlier && saved.fresh) return JSON.parse(earlier);
+    try {
+      const list = await labelClient.listOrganizations();
+      await options.documentTexts?.save(ORGANIZATIONS, [JSON.stringify(list)]);
+      return list;
+    } catch (error) {
+      // Last month's list beats none.
+      if (earlier) return JSON.parse(earlier);
+      throw error;
+    }
   }
 
   const aade = createAadeClient({
@@ -178,9 +202,13 @@ export function createSources(options: {
         const gemiFile =
           new URL(url).origin ===
           new URL(options.gemiBaseUrl ?? GEMI_BASE_URL).origin;
+        const diavgeia = new URL(url).hostname === "diavgeia.gov.gr";
         const response = await send(
           url,
           {
+            // Without a decision's PDF, Diavgeia sends you to its old server,
+            // which never answers (checked 30 December 2026).
+            redirect: diavgeia ? "manual" : "follow",
             headers: {
               accept: "application/pdf",
               ...(gemiFile &&
@@ -189,7 +217,12 @@ export function createSources(options: {
           },
           transport,
         );
-        if (response.status === 404) {
+        const noPdf =
+          response.status === 404 ||
+          response.headers
+            .get("location")
+            ?.includes("//static.old.diavgeia.gov.gr/");
+        if (noPdf) {
           await response.body?.cancel();
           return null;
         }
