@@ -294,10 +294,12 @@ export interface DiavgeiaMoney {
 export function diavgeiaMoney(decision: DiavgeiaDecision): DiavgeiaMoney {
   const fields = decision.extraFieldValues ?? {};
   const total = moneySchema.safeParse(
-    fields.awardAmount ?? fields.contractAmount,
+    fields.awardAmount ?? fields.contractAmount ?? fields.estimatedAmount,
   ).data;
   const beneficiaries = diavgeiaBeneficiaries(decision);
   const lines = entries(budgetLineSchema, fields.amountWithKae);
+  // Grants have only this one; a commitment also has its budget lines.
+  const whole = moneySchema.safeParse(fields.amountWithVAT).data;
   const amounts = total
     ? total.currency === "EUR"
       ? [total.amount]
@@ -306,10 +308,16 @@ export function diavgeiaMoney(decision: DiavgeiaDecision): DiavgeiaMoney {
       ? beneficiaries.flatMap(({ expenseAmount }) =>
           expenseAmount?.currency === "EUR" ? [expenseAmount.amount] : [],
         )
-      : lines.flatMap(({ amountWithVAT }) => amountWithVAT ?? []);
+      : lines.length
+        ? lines.flatMap(({ amountWithVAT }) => amountWithVAT ?? [])
+        : whole?.currency === "EUR"
+          ? [whole.amount]
+          : [];
   const receivers = new Map<string, DiavgeiaParty>();
   for (const party of [
     ...entries(partySchema, fields.person),
+    ...entries(partySchema, fields.donationReceiver),
+    ...entries(partySchema, fields.grantee),
     ...[...beneficiaries, ...lines].map((entry) => entry.sponsorAFMName),
   ]) {
     const key = party?.afm || party?.name;

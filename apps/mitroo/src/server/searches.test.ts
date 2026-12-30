@@ -237,6 +237,24 @@ describe("search_decisions", () => {
     );
   });
 
+  it("gives a grant's amount and who gets it", async () => {
+    const { call } = await connect({
+      decisions: [
+        decision(1, "2026-10-01", {
+          decisionTypeId: "Β.4",
+          extraFieldValues: {
+            amountWithVAT: { amount: 3_000, currency: "EUR" },
+            donationGiver: { afm: "090000045", name: "ΔΗΜΟΣ ΔΟΚΙΜΗΣ" },
+            donationReceiver: [{ afm: "094000001", name: "ΣΥΛΛΟΓΟΣ ΔΟΚΙΜΗΣ" }],
+          },
+        }),
+      ],
+    });
+    expect(await call("search_decisions", { uid: "6320" })).toMatch(
+      /3\.000,00\s€, to ΣΥΛΛΟΓΟΣ ΔΟΚΙΜΗΣ \(ΑΦΜ 094000001\): Απόφαση 1/,
+    );
+  });
+
   it("pages through a year that Diavgeia only gives in parts", async () => {
     const decisions = Array.from({ length: 95 }, (_, index) =>
       decision(

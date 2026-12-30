@@ -15,6 +15,8 @@ const LISTS: Record<string, Record<string, unknown>[]> = {
   prefectures: [
     { id: "51", descr: "ΧΙΟΥ" },
     { id: "5", descr: "ΑΤΤΙΚΗΣ" },
+    { id: "20", descr: "ΗΡΑΚΛΕΙΟΥ" },
+    { id: "21", descr: "ΛΑΣΙΘΙΟΥ" },
     // An old one, which no municipality is in.
     { id: "54", descr: "ΑΘΗΝΩΝ" },
   ],
@@ -22,6 +24,9 @@ const LISTS: Record<string, Record<string, unknown>[]> = {
     { id: "1", descr: "ΧΙΟΥ / ΧΙΟΥ", prefectureId: "51" },
     { id: "2", descr: "ΟΙΝΟΥΣΣΩΝ / ΧΙΟΥ", prefectureId: "51" },
     { id: "3", descr: "ΑΘΗΝΑΙΩΝ / ΚΕΝΤΡΙΚΟΥ ΤΟΜΕΑ ΑΘΗΝΩΝ", prefectureId: "5" },
+    { id: "4", descr: "ΒΙΑΝΝΟΥ / ΗΡΑΚΛΕΙΟΥ", prefectureId: "20" },
+    { id: "6", descr: "ΣΗΤΕΙΑΣ / ΛΑΣΙΘΙΟΥ", prefectureId: "21" },
+    { id: "7", descr: "ΗΡΑΚΛΕΙΑΣ / ΣΕΡΡΩΝ", prefectureId: "40" },
   ],
   legalTypes: [
     { id: 1, descr: "ΑΕ" },
@@ -169,6 +174,17 @@ describe.each([
     const answer = await list(await open(), { places: ["Αθήνα"] });
     expect(answer).toContain("Close to it: ΑΘΗΝΑΙΩΝ");
   });
+});
+
+it.each([
+  ["Λασίθι", "prefecture ΛΑΣΙΘΙΟΥ"],
+  ["Ηράκλειο", "prefecture ΗΡΑΚΛΕΙΟΥ"],
+  ["Ηράκλεια", "municipality ΗΡΑΚΛΕΙΑΣ / ΣΕΡΡΩΝ"],
+  ["νομός Χίου", "prefecture ΧΙΟΥ"],
+])("knows the place %s", async (place, meant) => {
+  const found = await listCompanies(live, { places: [place] }, 1, TODAY);
+  if (typeof found === "string") throw new Error(found);
+  expect(found.scope).toEqual([`in ${meant}`]);
 });
 
 it("says how many there are, and that closed ones may be missing", async () => {

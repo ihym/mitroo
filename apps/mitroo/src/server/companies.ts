@@ -138,10 +138,14 @@ function isIn(municipality: GemiMetadataEntry, prefecture: string | number) {
   return String(municipality.prefectureId) === String(prefecture);
 }
 
+/** What the genitive adds to a feminine, a neuter in -ο and one in -ι. */
+const GENITIVE = ["", "Σ", "Υ", "ΟΥ"];
+
 /**
  * GEMI has places in the genitive, "ΧΙΟΥ", and people say Χίος. A name that
  * is both is taken as the prefecture, unless it is asked for as a
- * municipality (Δήμος Χίου). A prefecture is all its municipalities, which
+ * municipality (Δήμος Χίου). Endings are only dropped when nothing else fits,
+ * since Ηράκλειο and Ηράκλεια, or Θέρμη and Θέρμο, differ in nothing else. A prefecture is all its municipalities, which
  * nearly every active company has.
  */
 function findPlace(
@@ -156,29 +160,34 @@ function findPlace(
   // A municipality is listed as "ΧΙΟΥ / ΧΙΟΥ", with its prefecture second.
   const nameOf = ({ descr }: GemiMetadataEntry) =>
     fold(descr.split("/")[0] ?? "");
-  const among = (entries: GemiMetadataEntry[]) => {
-    const exact = entries.filter((entry) => nameOf(entry) === name);
-    return exact.length
-      ? exact
-      : entries.filter((entry) => stems(nameOf(entry)) === stems(name));
-  };
-  const [prefecture] = kind.startsWith("ΔΗΜ") ? [] : among(prefectures);
-  if (prefecture) {
-    return {
-      name: `prefecture ${prefecture.descr}`,
-      municipalities: municipalities.filter((entry) =>
-        isIn(entry, prefecture.id),
-      ),
-    };
-  }
-  const found = kind && !kind.startsWith("ΔΗΜ") ? [] : among(municipalities);
-  return found.length
-    ? { name: `municipality ${named(found)}`, municipalities: found }
-    : {
-        close: municipalities.filter((entry) =>
-          nameOf(entry).startsWith(stems(name)),
+  const isMunicipality = kind.startsWith("ΔΗΜ");
+  for (const fits of [
+    (entry: string) => GENITIVE.some((ending) => entry === name + ending),
+    (entry: string) => stems(entry) === stems(name),
+  ]) {
+    const prefecture =
+      !isMunicipality && prefectures.find((entry) => fits(nameOf(entry)));
+    if (prefecture) {
+      return {
+        name: `prefecture ${prefecture.descr}`,
+        municipalities: municipalities.filter((entry) =>
+          isIn(entry, prefecture.id),
         ),
       };
+    }
+    const found =
+      kind && !isMunicipality
+        ? []
+        : municipalities.filter((entry) => fits(nameOf(entry)));
+    if (found.length) {
+      return { name: `municipality ${named(found)}`, municipalities: found };
+    }
+  }
+  return {
+    close: [...prefectures, ...municipalities].filter((entry) =>
+      nameOf(entry).startsWith(stems(name)),
+    ),
+  };
 }
 
 /** Each word without its case ending: Χανιά and Χανίων are both ΧΑΝΙ. */
@@ -187,7 +196,7 @@ function stems(name: string): string {
     .split(/[^\p{L}]+/u)
     .filter(Boolean)
     .map((word) =>
-      word.replace(/(?<=..)(ΕΩΣ|ΟΣ|ΟΥ|ΩΝ|ΩΣ|ΑΣ|ΗΣ|ΕΣ|Α|Η|Ο|Ι|Υ|Σ)$/u, ""),
+      word.replace(/(?<=..)(ΕΩΣ|ΟΣ|ΟΥ|ΟΙ|ΩΝ|ΩΣ|ΑΣ|ΗΣ|ΕΣ|Α|Η|Ο|Υ|Σ)$/u, ""),
     )
     .join(" ");
 }
@@ -284,7 +293,8 @@ export function describeCompanies(listing: CompanyListing): string {
       ? "GEMI has no place for many closed companies, so those are missing."
       : null,
     companies.length
-      ? `Latest first${pages > 1 ? `, page ${page} of ${pages}` : ""}:`
+      ? // The copy goes by registration, which can come long after founding.
+        `Roughly latest first${pages > 1 ? `, page ${page} of ${pages}` : ""}:`
       : `There is no page ${page}: the last is ${pages}.`,
     ...companies.map((company) => {
       const activity = mainActivity(company);
