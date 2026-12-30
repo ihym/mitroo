@@ -1,6 +1,6 @@
 # mitroo
 
-[![mitroo on npm](https://img.shields.io/npm/v/%40ihym%2Fmitroo)](https://www.npmjs.com/package/@ihym/mitroo)
+[![mitroo on npm](https://img.shields.io/npm/v/%40potmlabs%2Fmitroo)](https://www.npmjs.com/package/@potmlabs/mitroo)
 [![mitroo MCP on mcprush](https://mcprush.com/badge/mitroo-mcp/score.svg)](https://mcprush.com/to/mitroo-mcp?ref=badge)
 
 An open-source MCP server for Greek company data from public registers: the
@@ -95,13 +95,13 @@ and your own free [GEMI key](#gemi-key).
 **Claude Code**
 
 ```bash
-claude mcp add --scope user mitroo --env GEMI_API_KEY=your-key -- npx -y @ihym/mitroo@latest --stdio
+claude mcp add --scope user mitroo --env GEMI_API_KEY=your-key -- npx -y @potmlabs/mitroo@latest --stdio
 ```
 
 **Codex**
 
 ```bash
-codex mcp add mitroo --env GEMI_API_KEY=your-key -- npx -y @ihym/mitroo@latest --stdio
+codex mcp add mitroo --env GEMI_API_KEY=your-key -- npx -y @potmlabs/mitroo@latest --stdio
 ```
 
 **ChatGPT desktop app**: it shares Codex's settings, so run the command above or
@@ -110,14 +110,14 @@ add this to `~/.codex/config.toml`, then restart ChatGPT.
 ```toml
 [mcp_servers.mitroo]
 command = "npx"
-args = ["-y", "@ihym/mitroo@latest", "--stdio"]
+args = ["-y", "@potmlabs/mitroo@latest", "--stdio"]
 env = { GEMI_API_KEY = "your-key" }
 ```
 
 **VS Code**
 
 ```bash
-code --add-mcp '{"name":"mitroo","command":"npx","args":["-y","@ihym/mitroo@latest","--stdio"],"env":{"GEMI_API_KEY":"your-key"}}'
+code --add-mcp '{"name":"mitroo","command":"npx","args":["-y","@potmlabs/mitroo@latest","--stdio"],"env":{"GEMI_API_KEY":"your-key"}}'
 ```
 
 **Claude Desktop, Cursor, Gemini CLI and most other clients**: add this to the
@@ -129,7 +129,7 @@ Edit Config; in Cursor it is `~/.cursor/mcp.json`.
   "mcpServers": {
     "mitroo": {
       "command": "npx",
-      "args": ["-y", "@ihym/mitroo@latest", "--stdio"],
+      "args": ["-y", "@potmlabs/mitroo@latest", "--stdio"],
       "env": { "GEMI_API_KEY": "your-key" }
     }
   }
@@ -138,7 +138,7 @@ Edit Config; in Cursor it is `~/.cursor/mcp.json`.
 
 Without a GEMI key yet, leave out the part that sets `GEMI_API_KEY`.
 
-**Clients that connect over HTTP**: `npx @ihym/mitroo@latest` serves
+**Clients that connect over HTTP**: `npx @potmlabs/mitroo@latest` serves
 `http://127.0.0.1:3001/mcp`, reachable only from your machine.
 
 ### GEMI key
@@ -212,7 +212,7 @@ cleans up at startup.
 
 - The files are in `~/Library/Caches/mitroo` on macOS, `~/.cache/mitroo` on Linux
   and `%LOCALAPPDATA%\mitroo\Cache` on Windows; `MITROO_CACHE_DIR` moves them.
-- `npx @ihym/mitroo@latest cache clear` deletes them, and `MITROO_CACHE=off` saves nothing.
+- `npx @potmlabs/mitroo@latest cache clear` deletes them, and `MITROO_CACHE=off` saves nothing.
 
 ## Data and licences
 

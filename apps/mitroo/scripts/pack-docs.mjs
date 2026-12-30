@@ -12,6 +12,6 @@ writeFileSync(
   new URL("README.md", app),
   readFileSync(new URL("README.md", root), "utf8").replaceAll(
     "](.github/",
-    "](https://raw.githubusercontent.com/ihym/mitroo/main/.github/",
+    "](https://raw.githubusercontent.com/potmlabs/mitroo/main/.github/",
   ),
 );

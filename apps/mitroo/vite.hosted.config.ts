@@ -50,7 +50,9 @@ function vercelOutput(): Plugin {
             {
               src: "/",
               status: 307,
-              headers: { location: "https://github.com/ihym/mitroo#readme" },
+              headers: {
+                location: "https://github.com/potmlabs/mitroo#readme",
+              },
             },
           ],
         }),

@@ -1,10 +1,10 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.ihym/mitroo",
+  "name": "io.github.potmlabs/mitroo",
   "title": "mitroo",
   "description": "Greek companies in public registers: GEMI, contracts (KIMDIS), payments (Diavgeia), AADE debts",
   "repository": {
-    "url": "https://github.com/ihym/mitroo",
+    "url": "https://github.com/potmlabs/mitroo",
     "source": "github",
     "id": "1512999286",
     "subfolder": "apps/mitroo"
@@ -13,7 +13,7 @@
   "packages": [
     {
       "registryType": "npm",
-      "identifier": "@ihym/mitroo",
+      "identifier": "@potmlabs/mitroo",
       "version": "0.4.0",
       "runtimeHint": "npx",
       "transport": {

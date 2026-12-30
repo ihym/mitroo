@@ -1,7 +1,7 @@
 {
-  "name": "@ihym/mitroo",
+  "name": "@potmlabs/mitroo",
   "version": "0.4.0",
-  "mcpName": "io.github.ihym/mitroo",
+  "mcpName": "io.github.potmlabs/mitroo",
   "description": "Greek company data from public registers (GEMI, KIMDIS, Diavgeia, AADE) as an MCP server, with widgets for MCP Apps hosts.",
   "keywords": [
     "mcp",
@@ -16,7 +16,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ihym/mitroo.git",
+    "url": "git+https://github.com/potmlabs/mitroo.git",
     "directory": "apps/mitroo"
   },
   "type": "module",

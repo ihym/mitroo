@@ -10,7 +10,7 @@ import { decodeLookup, LOOKUP_ASSET, type LookupHeader } from "./people-lookup";
 import { decodeSurnames, SURNAMES_ASSET, type SurnameList } from "./surnames";
 
 const RELEASE_URL =
-  "https://github.com/ihym/mitroo/releases/download/people-lookup";
+  "https://github.com/potmlabs/mitroo/releases/download/people-lookup";
 const FRESH_MS = 24 * 60 * 60_000;
 /** After a failed download, the copy at hand serves this long. */
 const RETRY_MS = 5 * 60_000;
