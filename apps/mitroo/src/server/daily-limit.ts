@@ -6,8 +6,12 @@ import { BlockList } from "node:net";
 import type { LimitReached } from "../shared/limit";
 import { createRateLimit, PER_DAY, type SharedCount } from "./rate-limit";
 
-/** Few people reach it: about 20 companies looked at closely. */
-const LOOKUPS_PER_PERSON = 100;
+/**
+ * About 100 companies looked at closely. At 100 lookups someone was refused on
+ * each of the first two days (checked 31/12/2026), and an office can share one
+ * address. A quarter of what everyone has, so one caller cannot use it all.
+ */
+const LOOKUPS_PER_PERSON = 500;
 /**
  * Vercel's free 4 CPU hours a month are about 60,000 calls at the 0.2 s each
  * takes, or half as many when the widget loads every time (measured 30/12/2026).
