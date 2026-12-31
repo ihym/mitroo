@@ -1,8 +1,13 @@
 // Asks the real registers for something and opens one document of each, to
 // notice when a register changes: the tests answer for the registers, so
 // they cannot. Run every night by .github/workflows/check-registers.yml.
-// ΑΑΔΕ is left out, since it refuses GitHub's servers.
+// ΑΑΔΕ is not asked, since it refuses GitHub's servers. The hosted mitroo is
+// asked too: a register can answer GitHub and refuse Vercel.
 
+import {
+  Client,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
 import { GEMI_STATEMENT_SUBJECTS } from "@mitroo/sources/gemi";
 import { SourceHttpError } from "@mitroo/sources/http";
 import { type DocumentId, readDocument } from "../src/server/documents";
@@ -10,6 +15,7 @@ import { createSources } from "../src/server/sources";
 
 /** ΟΤΕ, which files statements every year and always has public contracts. */
 const AFM = "094019245";
+const HOSTED = new URL("https://mitroo.potm.dev/mcp");
 const RETRY_AFTER_MS = 5 * 60_000;
 
 const gemiApiKey = process.env.GEMI_API_KEY;
@@ -55,6 +61,25 @@ const checks = {
       ...range,
     });
     await open(decisions[0] && { ada: decisions[0].ada });
+  },
+  /** An overview reads every register, and names each that failed. */
+  async "hosted mitroo"() {
+    const client = new Client({ name: "check-registers", version: "0.0.0" });
+    await client.connect(new StreamableHTTPClientTransport(HOSTED));
+    try {
+      const { content, isError } = await client.callTool({
+        name: "company_overview",
+        arguments: { afm: AFM },
+      });
+      const text = content
+        .map((part) => (part.type === "text" ? part.text : ""))
+        .join("\n");
+      if (isError || !text.includes(AFM)) throw new Error("no overview");
+      const failed = text.match(/^.*(?=: lookup failed)/gm);
+      if (failed) throw new Error(`failed: ${failed.join(", ")}`);
+    } finally {
+      await client.close();
+    }
   },
 };
 

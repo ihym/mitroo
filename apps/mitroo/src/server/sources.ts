@@ -84,6 +84,8 @@ export function createSources(options: {
   gemiApiKey?: string;
   /** Answers in place of GEMI. */
   gemiCopy?: Gemi;
+  /** A saved list of debtors, in place of asking ΑΑΔΕ. */
+  savedDebtors?: () => Promise<AadeDebtorList>;
   documentTexts?: DocumentTexts;
   /** Another GEMI API, such as a local fake for previews; GEMI's own otherwise. */
   gemiBaseUrl?: string;
@@ -163,7 +165,10 @@ export function createSources(options: {
   let debtors: { list: Promise<AadeDebtorList>; since: number } | undefined;
   function listDebtors() {
     if (!debtors || Date.now() - debtors.since > DEBTORS_TTL_MS) {
-      const loading = { list: aade.getDebtorList(), since: Date.now() };
+      const loading = {
+        list: (options.savedDebtors ?? aade.getDebtorList)(),
+        since: Date.now(),
+      };
       loading.list.catch(() => {
         if (debtors === loading) debtors = undefined;
       });

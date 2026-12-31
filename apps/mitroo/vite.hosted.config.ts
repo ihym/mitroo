@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { defineConfig, type Plugin } from "vite-plus";
+import { createAadeClient } from "../../packages/sources/src/aade";
 
 const OUTPUT = ".vercel/output";
 
@@ -25,6 +26,14 @@ function vercelOutput(): Plugin {
       const emit = (fileName: string, source: string) =>
         this.emitFile({ type: "asset", fileName, source });
       emit("widget.html", await readFile("dist/widget.html", "utf8"));
+      // ΑΑΔΕ answers HTTP 403 to Vercel (checked 31 December 2026), and
+      // publishes about once a year, so the build brings the list. It fails
+      // without one: run it from a computer ΑΑΔΕ answers.
+      const list = await createAadeClient().getDebtorList();
+      emit(
+        "debtors.json",
+        JSON.stringify({ ...list, debtors: [...list.debtors] }),
+      );
       emit("package.json", JSON.stringify({ type: "module" }));
       emit(
         ".vc-config.json",

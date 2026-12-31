@@ -5,6 +5,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import type { AadeDebtorList } from "@mitroo/sources/aade";
 import { toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { z } from "zod";
@@ -82,6 +83,7 @@ const copy = createCopiedGemi({
 const sources = createSources({
   ...settings,
   gemiCopy: copy,
+  savedDebtors: readDebtors,
   documentTexts: createDocumentTexts({ db }),
 });
 const overviews = createOverviewCache();
@@ -90,6 +92,13 @@ const people = {
   surnames: createSurnamesLoader({ dir: DIR }),
 };
 const widget = new URL("widget.html", import.meta.url);
+
+/** The list vite.hosted.config.ts saved, since ΑΑΔΕ refuses Vercel. */
+async function readDebtors(): Promise<AadeDebtorList> {
+  const file = new URL("debtors.json", import.meta.url);
+  const saved = JSON.parse(await readFile(file, "utf8"));
+  return { ...saved, debtors: new Map(saved.debtors) };
+}
 
 const handle = toNodeHandler(
   createMcpHandler(() =>

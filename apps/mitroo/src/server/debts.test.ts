@@ -67,6 +67,19 @@ describe("published debts", () => {
     expect(asked).toBe(2);
   });
 
+  it("answers from a saved list without asking ΑΑΔΕ", async () => {
+    const list = await sources().debtors();
+    const refused = createSources({
+      fetch: async () => new Response("", { status: 403 }),
+      savedDebtors: async () => list,
+    });
+
+    expect(await loadDebts(refused, FAKE_DEBTOR_AFM)).toMatchObject({
+      status: "listed",
+      asOf: "2025-06-24",
+    });
+  });
+
   it("asks again after a failure instead of keeping it", async () => {
     let down = true;
     const flaky = createSources({

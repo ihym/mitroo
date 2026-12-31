@@ -76,5 +76,7 @@ To host it, on Vercel with the copy in [Turso](https://turso.tech):
 3. Add Upstash Redis to the project from Vercel's Marketplace, on its free plan,
    for the rate limits. Without it each instance counts on its own.
 4. In `apps/mitroo`, run `pnpm build:hosted`, then `vercel deploy --prebuilt`.
+   The build downloads ΑΑΔΕ's list of debtors, so run it where ΑΑΔΕ answers: it
+   refuses GitHub and Vercel.
 5. Set the variable `TURSO_DATABASE_URL` and the secret `TURSO_AUTH_TOKEN` on
    GitHub, for `.github/workflows/copy-gemi.yml` to update the copy each night.
