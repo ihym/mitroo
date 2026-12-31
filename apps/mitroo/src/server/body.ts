@@ -182,7 +182,9 @@ export async function loadBodyPayments(
       largest: { ada: string; amount: number } | null;
     }
   >();
+  let withoutAmount = 0;
   for (const decision of decisions) {
+    let counted = false;
     for (const entry of diavgeiaBeneficiaries(decision)) {
       const amount =
         entry.expenseAmount?.currency === "EUR"
@@ -192,6 +194,7 @@ export async function loadBodyPayments(
       const afm = entry.sponsorAFMName?.afm ?? null;
       const key = afm ?? (name ? fold(name) : null);
       if (!key) continue;
+      counted ||= amount !== 0;
       const receiver = receivers.get(key) ?? {
         afm,
         names: new Map<string, number>(),
@@ -207,6 +210,7 @@ export async function loadBodyPayments(
       if (name) receiver.names.set(name, (receiver.names.get(name) ?? 0) + 1);
       receivers.set(key, receiver);
     }
+    if (!counted) withoutAmount++;
   }
   const ranked = [...receivers.values()].sort((a, b) => b.amount - a.amount);
   const complete = lists.every((list) => list.complete);
@@ -218,6 +222,7 @@ export async function loadBodyPayments(
     read: decisions.length,
     complete,
     paid: ranked.reduce((sum, receiver) => sum + receiver.amount, 0),
+    withoutAmount,
     receivers: ranked.length,
     top: ranked.slice(0, TOP_RECEIVERS).map((receiver) => {
       const name =
@@ -320,6 +325,12 @@ export function describeBody(overview: BodyOverview): string {
           ? ""
           : ` read of ${payments.total} (Diavgeia has more than the read limit; totals cover those read)`
       }, ${euros(payments.paid)} to ${payments.receivers} receivers. Revoked decisions are left out.`,
+      // In 430 of 500 payments of ΕΟΠΥΥ (checked 31 December 2026).
+      ...(payments.withoutAmount
+        ? [
+            `${payments.withoutAmount} of them name no receiver or amount on Diavgeia, so the sum and the ranking leave them out: the body paid more than this.`,
+          ]
+        : []),
       `Largest receivers${payments.complete ? "" : ` among the ${payments.read} payments read`}, each with its largest payment's ΑΔΑ for read_document:`,
       ...payments.top
         .slice(0, 15)

@@ -1,4 +1,4 @@
-// Looking for words in KIMDIS titles.
+// Looking for words in titles and documents, whatever their endings.
 
 import { stem } from "./text";
 

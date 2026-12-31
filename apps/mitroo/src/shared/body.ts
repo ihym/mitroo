@@ -28,6 +28,8 @@ export interface BodyPayments {
   complete: boolean;
   /** The sum over the payments read, revoked ones left out. */
   paid: number;
+  /** Of those read, how many name no receiver or amount on Diavgeia. */
+  withoutAmount: number;
   receivers: number;
   /** Receivers ranked by amount. */
   top: BodyReceiver[];

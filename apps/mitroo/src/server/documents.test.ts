@@ -224,6 +224,20 @@ describe("read_document", () => {
       save: async () => {},
     });
 
+    it("finds a term in another grammatical form", async () => {
+      const pages = ["Έκθεση", "Μεταβολή κύκλου εργασιών: 5%"];
+      const answer = await readDocument(
+        reader(
+          { find: async () => ({ pages, fresh: true }), save: async () => {} },
+          down,
+        ),
+        { ada: "9ΣΩΖ46ΜΠΤΜ-ΚΥΚ" },
+        { find: "Κύκλος εργασιών" },
+      );
+      expect(answer).toContain("Μεταβολή κύκλου εργασιών");
+      expect(answer).not.toContain("Έκθεση");
+    });
+
     it("saves what it read", async () => {
       const saves: [string, string[]][] = [];
       const texts: DocumentTexts = {

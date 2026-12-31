@@ -9,8 +9,8 @@ import { rarestStem, searchStems } from "./titles";
 
 /** KIMDIS silently cuts longer deadline ranges. */
 export const MAX_CLOSING_DAYS = 90;
-/** Up to 200 notices read per search. */
-const MAX_PAGES = 4;
+/** Up to 500 notices read per search, as the region is looked for in them. */
+const MAX_PAGES = 10;
 const READ_LIMIT = MAX_PAGES * 50;
 const MAX_ITEMS = 100;
 
@@ -237,19 +237,18 @@ export function describeTenders(search: TenderSearch): string {
   ]
     .filter(Boolean)
     .join(" ");
+  const partial = search.complete
+    ? ""
+    : ` (KIMDIS matched ${search.total} notices and only the newest ${search.readLimit} were read${
+        filters.region
+          ? ", before the region was applied, which KIMDIS cannot filter by"
+          : ""
+      }; for a complete list narrow it with CPV codes, a longer title stem or fewer days)`;
   if (!search.items.length) {
-    return `No open KIMDIS tenders ${scope} close by ${filters.closingBy.slice(0, 10)}.`;
+    return `No open KIMDIS tenders ${scope} close by ${filters.closingBy.slice(0, 10)}${partial}.`;
   }
   const lines = [
-    `${search.items.length} open KIMDIS tenders ${scope} close by ${filters.closingBy.slice(0, 10)}${
-      search.complete
-        ? ""
-        : ` (KIMDIS matched ${search.total} notices and only the newest ${search.readLimit} were read${
-            filters.region
-              ? ", before the region was applied, which KIMDIS cannot filter by"
-              : ""
-          }; for a complete list narrow it with CPV codes, a longer title stem or fewer days)`
-    }, soonest first:`,
+    `${search.items.length} open KIMDIS tenders ${scope} close by ${filters.closingBy.slice(0, 10)}${partial}, soonest first:`,
     ...search.items
       .slice(0, 15)
       .map(

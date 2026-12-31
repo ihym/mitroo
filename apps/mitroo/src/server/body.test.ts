@@ -162,6 +162,20 @@ describe("public_body", () => {
     expect(text(result)).toContain("ΔΗΜΟΣ ΔΟΚΙΜΗΣ (ΚΡΗΤΗΣ) (uid 6137)");
   });
 
+  it("counts the payments that name no receiver", async () => {
+    const { client } = await connect({
+      payments: [...PAYMENTS, payment("ΑΔΑ-4", "2026-09-01", [])],
+    });
+    const result = await client.callTool({
+      name: "public_body",
+      arguments: { uid: "6135" },
+    });
+    expect(result.structuredContent).toMatchObject({
+      payments: { read: 3, paid: 850, withoutAmount: 1 },
+    });
+    expect(text(result)).toContain("1 of them name no receiver or amount");
+  });
+
   it("ranks by every payment of a body that makes thousands", async () => {
     const small = Array.from({ length: 4_000 }, (_, index) =>
       payment(`ΑΔΑ-${index}`, "2026-08-20", [[OTHER, 1]]),

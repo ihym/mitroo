@@ -54,7 +54,7 @@ const NOTICES = [
   }),
 ];
 
-async function connect() {
+async function connect({ last = true } = {}) {
   const requests: Record<string, unknown>[] = [];
   const server = createMitrooServer({
     sources: createSources({
@@ -66,7 +66,7 @@ async function connect() {
           totalPages: 1,
           number: 0,
           size: 50,
-          last: true,
+          last,
         });
       },
     }),
@@ -123,6 +123,17 @@ describe("open_tenders", () => {
     expect(text?.text).toMatch(/^3 open KIMDIS tenders/);
     expect(text?.text).toContain("perhaps only for invited firms");
     expect(text?.text).toContain("also filed as 26PROC000000006");
+  });
+
+  it("says when it found nothing but did not read them all", async () => {
+    const { client } = await connect({ last: false });
+    const result = await client.callTool({
+      name: "open_tenders",
+      arguments: { keywords: "καθαρισμ", region: "Ήπειρος" },
+    });
+    const [text] = result.content as { text: string }[];
+    expect(text?.text).toContain("No open KIMDIS tenders");
+    expect(text?.text).toContain("before the region was applied");
   });
 
   it("asks for keywords or CPV codes instead of listing everything", async () => {

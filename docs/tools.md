@@ -145,7 +145,7 @@ Get the text of a public document to read, quote or summarise: a Diavgeia decisi
 - `adam` (string, optional): A KIMDIS act's ΑΔΑΜ.
 - `arGemi` (integer, optional): The company's GEMI number, with kak.
 - `kak` (string, optional): A GEMI filing's ΚΑΚ, with arGemi.
-- `find` (string, optional, at least 2 characters): Only the pages containing this text, such as Κύκλος εργασιών or a name; case and accents are ignored. Saves reading a long report whole.
+- `find` (string, optional, at least 2 characters): Only the pages containing this text, such as Κύκλος εργασιών or a name; case and accents are ignored. Saves reading a long report whole. Accounts may call turnover Πωλήσεις or Έσοδα instead.
 - `fromPage` (integer, optional): The page to start from; 1 unless continuing.
 
 Read-only.

@@ -229,7 +229,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
         report && ((register) => report(`${register} read`)),
       );
       return forHost(server, ctx, {
-        content: [{ type: "text", text: summarizeOverview(overview) }],
+        content: [{ type: "text", text: summarizeOverview(overview, refresh) }],
         structuredContent: { ...overview },
       });
     },
@@ -980,7 +980,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
           .min(2)
           .optional()
           .describe(
-            "Only the pages containing this text, such as Κύκλος εργασιών or a name; case and accents are ignored. Saves reading a long report whole.",
+            "Only the pages containing this text, such as Κύκλος εργασιών or a name; case and accents are ignored. Saves reading a long report whole. Accounts may call turnover Πωλήσεις or Έσοδα instead.",
           ),
         fromPage: z
           .number()

@@ -99,6 +99,14 @@ export function BodyView({
               value={payments.receivers.toLocaleString("el-GR")}
             />
           </div>
+          {payments.withoutAmount > 0 && (
+            <p className="text-sm text-pretty text-muted-foreground">
+              {payments.withoutAmount === 1
+                ? "1 πληρωμή δεν αναφέρει"
+                : `${payments.withoutAmount.toLocaleString("el-GR")} πληρωμές δεν αναφέρουν`}{" "}
+              δικαιούχο ή ποσό στη Διαύγεια, οπότε το σύνολο είναι μεγαλύτερο.
+            </p>
+          )}
           {payments.top.length ? (
             <div className="flex flex-col gap-2">
               <Table>

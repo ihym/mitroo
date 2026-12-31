@@ -383,13 +383,17 @@ async function settle<T>(
   }
 }
 
-export function summarizeOverview(overview: CompanyOverview): string {
+export function summarizeOverview(
+  overview: CompanyOverview,
+  /** Whether the person just asked for the latest. */
+  refreshed = false,
+): string {
   const { period, register, contracts, payments, debts } = overview;
   const lines = [
     `${overview.name ?? "Unknown name"} (ΑΦΜ ${overview.afm}), ${
       period.year === null ? "last 12 months" : period.year
     }: ${period.from} to ${period.to}.`,
-    `Data as of ${athensTime(overview.asOf)} (Athens time); call again with refresh: true for the latest.`,
+    `Data as of ${athensTime(overview.asOf)} (Athens time)${refreshed ? "." : "; call again with refresh: true for the latest."}`,
   ];
 
   lines.push(...describeRegister(register));

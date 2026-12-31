@@ -8,6 +8,7 @@ import { GEMI_KEY_HELP } from "../shared/gemi-key";
 import { diavgeiaDecisionUrl } from "../shared/overview";
 import type { Sources } from "./sources";
 import { fold, plural } from "./text";
+import { searchStems } from "./titles";
 
 /** About 8,000 words: enough to work with, small enough for any context. */
 const MAX_CHARS = 30_000;
@@ -76,9 +77,14 @@ export async function readDocument(
   // A long report costs a whole call per 30,000 characters; a term finds
   // the pages a question is about.
   const term = find && fold(find);
-  const wanted = pages.flatMap((page, index) =>
-    !term || fold(page).includes(term) ? [index] : [],
-  );
+  const containing = (texts: string[]) =>
+    pages.flatMap((page, index) => {
+      const read = fold(page);
+      return texts.every((text) => read.includes(text)) ? [index] : [];
+    });
+  const exact = containing(term ? [term] : []);
+  // Otherwise its words in another form: "Κύκλου εργασιών".
+  const wanted = exact.length ? exact : containing(searchStems(find).map(fold));
   if (term && !wanted.length) {
     return `${label}, ${plural(pages.length, "page")}: no page contains "${find}". Try another word, or read it page by page: ${link}`;
   }
