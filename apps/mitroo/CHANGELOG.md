@@ -1,5 +1,11 @@
 # mitroo
 
+## 0.6.0
+
+### Minor Changes
+
+- 43b63fc: New `related_companies` tool: starting from one company, the others in GEMI with the same partners, managers or partner companies, with the share each holds. It answers which companies a group has. The Ownership tab opens it too.
+
 ## 0.5.0
 
 ### Minor Changes
