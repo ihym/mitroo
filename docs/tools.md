@@ -65,6 +65,15 @@ Who owns a Greek company, by tax ID (ΑΦΜ): its current partners and sharehold
 
 Read-only. Shows the mitroo widget in hosts that support MCP Apps.
 
+### `related_companies`
+
+Which companies a group has: starting from one Greek company, by tax ID (ΑΦΜ), the other companies in GEMI that list the same partners, managers or partner companies, with the share each holds. GEMI does not record groups, so this is what the companies have in common. Needs a GEMI key. Each company is checked in GEMI, 8 a minute, so a large group may take more than one call.
+
+- `afm` (string, required): The nine-digit Greek tax ID (ΑΦΜ) of any company of the group.
+- `refresh` (boolean, optional): Fetch everything again instead of using cached answers.
+
+Read-only. Shows the mitroo widget in hosts that support MCP Apps.
+
 ### `compare_companies`
 
 Set 2 to 4 Greek companies side by side by tax ID (ΑΦΜ): GEMI registration, public contracts and their largest authority, finalised public payments and their largest payer. Covers the last 12 months unless a year is given. Use find_company first if you only have names.

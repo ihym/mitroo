@@ -67,6 +67,8 @@ interface CompanyViewProps {
   onOpen: (afm: string, ownership: OwnershipGraph) => void;
   /** Looks for a person's name in other companies, from one of the tabs. */
   onPerson: (name: string, tab: string, ownership?: OwnershipGraph) => void;
+  /** Looks for the companies with the same people. */
+  onGroup: (ownership: OwnershipGraph) => void;
   /** Returns to the list the company was opened from. */
   back?: { label: string; onBack: () => void };
   /** The tab to open on, coming back to this company. */
@@ -81,6 +83,7 @@ export function CompanyView({
   onResult,
   onOpen,
   onPerson,
+  onGroup,
   back,
   tab,
   ownership: loaded,
@@ -389,6 +392,9 @@ export function CompanyView({
                 onPerson={(name) =>
                   ownership.status === "ready" &&
                   onPerson(name, "ownership", ownership.graph)
+                }
+                onGroup={() =>
+                  ownership.status === "ready" && onGroup(ownership.graph)
                 }
                 onRetry={() => void loadOwnership()}
               />

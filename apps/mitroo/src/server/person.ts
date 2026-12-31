@@ -7,6 +7,7 @@ import { GEMI_SOLE_TRADER, type GemiCompany } from "@mitroo/sources/gemi";
 import { GEMI_KEY_HELP } from "../shared/gemi-key";
 import type { PersonMatch, PersonSearch } from "../shared/person";
 import type { CompanyMatch } from "../shared/search";
+import { checkCompanies, deadlineIn } from "./company-checks";
 import { describeError } from "./errors";
 import { shareOf } from "./ownership";
 import { isFullName, namesPerson } from "./people-lookup";
@@ -23,9 +24,6 @@ const GEMI_DEADLINE_MS = 25_000;
  * clients give up on a tool after 60 seconds.
  */
 const ROLES_DEADLINE_MS = 40_000;
-const AT_ONCE = 4;
-/** Failures after which GEMI is not asked about more companies. */
-const MAX_FAILURES = 3;
 /** Suggestions are extra: a first download this slow serves the next search. */
 const SURNAMES_WAIT_MS = 5_000;
 
@@ -88,19 +86,12 @@ async function findRoles(
   if (!isFullName(name)) return { status: "short-name" };
 
   const wait = sources.gemiWait(ROLES_DEADLINE_MS);
-  let isLate = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<"late">((resolve) => {
-    timer = setTimeout(() => {
-      isLate = true;
-      resolve("late");
-    }, wait);
-  });
+  const deadline = deadlineIn(wait);
   try {
     const loading = loadLookup();
     // A download that is late still serves the next call.
     loading.catch(() => {});
-    const lookup = await Promise.race([loading, late]);
+    const lookup = await Promise.race([loading, deadline.late]);
     if (lookup === "late") {
       return {
         status: "error",
@@ -110,33 +101,13 @@ async function findRoles(
 
     const candidates = await lookup.candidates(name);
     const matches: PersonMatch[] = [];
-    let next = 0;
-    let checked = 0;
-    let failures = 0;
-    let failure: unknown;
-    const checkOneByOne = async () => {
-      while (
-        next < candidates.length &&
-        !isLate &&
-        failures < MAX_FAILURES &&
-        matches.length < MAX_MATCHES
-      ) {
-        try {
-          const company = await gemi.getCompany(candidates[next++]!);
-          if (company) matches.push(...rolesIn(company, name, today));
-          checked++;
-        } catch (error) {
-          failures++;
-          failure = error;
-        }
-      }
-    };
-    // Requests under way when time is up still end in the cache, so asking
-    // again goes on from there.
-    await Promise.race([
-      Promise.all(Array.from({ length: AT_ONCE }, checkOneByOne)),
-      late,
-    ]);
+    const { checked, failure } = await checkCompanies(
+      gemi,
+      candidates,
+      deadline,
+      (company) => matches.push(...rolesIn(company, name, today)),
+      () => matches.length >= MAX_MATCHES,
+    );
     if (candidates.length) sources.gemiAnswered(checked > 0);
     if (candidates.length && !checked) {
       return {
@@ -167,7 +138,7 @@ async function findRoles(
       message: `The list of companies to check did not download (${describeError(error)})`,
     };
   } finally {
-    clearTimeout(timer);
+    deadline.clear();
   }
 }
 

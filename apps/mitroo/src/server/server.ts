@@ -20,6 +20,7 @@ import { isKimdisReference } from "@mitroo/sources/kimdis";
 import { z } from "zod";
 import type { BodyOverview, PublicBody } from "../shared/body";
 import type { CompanyComparison } from "../shared/compare";
+import type { CompanyGroup } from "../shared/group";
 import type { LimitReached } from "../shared/limit";
 import type {
   Branch,
@@ -55,6 +56,7 @@ import { describeLimit } from "./daily-limit";
 import { decisionTypes, describeDecisions, findDecisions } from "./decisions";
 import { readDocument, type DocumentId } from "./documents";
 import { describeError } from "./errors";
+import { describeGroup, loadGroup } from "./group";
 import { describeOwnership, loadOwnership } from "./ownership";
 import { createLookupLoader, createSurnamesLoader } from "./people-lookup-file";
 import { describePerson, findPerson, type PeopleFiles } from "./person";
@@ -76,6 +78,7 @@ const INSTRUCTIONS = `mitroo answers questions about Greek companies from public
 - search_contracts lists and totals a public body's or a company's awards, contracts or tenders, with the price of each item. To judge a price, compare it with the same item bought by other bodies, and open the document before calling it odd: the titles and quantities filed are often incomplete.
 - search_decisions finds any other decision of a public body on Diavgeia, such as hirings, budgets or grants, also by the words inside the documents.
 - company_ownership follows a company's partner companies up to the people who own them. It starts from a company.
+- related_companies answers which companies a group has: it starts from one company and finds those with the same partners and managers. For a group known by a brand or a shop name, first find the ΑΦΜ of one of its companies, such as from the terms page of its website.
 - find_person lists the companies that name a person. Call it for someone the person asks about, never for a list of names. People type names roughly. Before calling, write the name as a Greek register would: surname first, nominative, official first name, Greeklish and plain typos put right. "του γιωργου δοκιμαστικου" and "giorgos dokimastikos" both become "Δοκιμαστικός Γεώργιος". A woman's surname keeps its own form, and a foreign name its Latin letters. When nothing is found, the answer gives the closest names in GEMI: search the first one straight away, without asking, and say which name the results are for. Namesakes are common and GEMI gives nothing to tell them apart, so do not present the entries as one person's companies.`;
 
 export interface ServerOptions {
@@ -449,6 +452,58 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       return forHost(server, ctx, {
         content: [{ type: "text", text: describeOwnership(graph) }],
         structuredContent: { ...graph },
+      });
+    },
+  );
+
+  // A widget, since the person browses the companies and opens them; the
+  // Ownership tab calls it too.
+  registerAppTool(
+    server,
+    "related_companies",
+    {
+      title: "Related companies",
+      description:
+        "Which companies a group has: starting from one Greek company, by tax ID (ΑΦΜ), the other companies in GEMI that list the same partners, managers or partner companies, with the share each holds. GEMI does not record groups, so this is what the companies have in common. Needs a GEMI key. Each company is checked in GEMI, 8 a minute, so a large group may take more than one call.",
+      inputSchema: z.object({
+        afm: z
+          .string()
+          .describe(
+            "The nine-digit Greek tax ID (ΑΦΜ) of any company of the group.",
+          ),
+        refresh: z
+          .boolean()
+          .optional()
+          .describe("Fetch everything again instead of using cached answers."),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: true },
+      _meta: { ui: { resourceUri: WIDGET_URI } },
+    },
+    async ({ afm: input, refresh = false }, ctx): Promise<CallToolResult> => {
+      const afm = normalizeAfm(input);
+      if (!afm) {
+        return failure(
+          `"${input}" is not a valid Greek tax ID (ΑΦΜ): its check digit does not match, so no register was asked.`,
+        );
+      }
+      const scoped = sources.withSignal(ctx.mcpReq.signal);
+      const { result, asOf } = await trackLookup(refresh, () =>
+        loadGroup(
+          scoped,
+          people.lookup,
+          afm,
+          today().toISOString().slice(0, 10),
+        ),
+      );
+      const group: CompanyGroup = {
+        view: "group",
+        afm,
+        asOf: asOf.toISOString(),
+        result,
+      };
+      return forHost(server, ctx, {
+        content: [{ type: "text", text: describeGroup(group) }],
+        structuredContent: { ...group },
       });
     },
   );

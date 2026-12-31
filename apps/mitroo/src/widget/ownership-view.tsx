@@ -33,12 +33,14 @@ export function OwnershipPanel({
   state,
   onOpen,
   onPerson,
+  onGroup,
   onRetry,
 }: {
   app: App;
   state: OwnershipState;
   onOpen: (afm: string) => void;
   onPerson: (name: string) => void;
+  onGroup: () => void;
   onRetry: () => void;
 }) {
   if (state.status === "idle" || state.status === "loading") {
@@ -61,6 +63,7 @@ export function OwnershipPanel({
       graph={state.graph}
       onOpen={onOpen}
       onPerson={onPerson}
+      onGroup={onGroup}
       onRetry={onRetry}
     />
   );
@@ -72,6 +75,7 @@ export function OwnershipView({
   graph,
   onOpen,
   onPerson,
+  onGroup,
   onResult,
   back,
 }: {
@@ -79,6 +83,7 @@ export function OwnershipView({
   graph: OwnershipGraph;
   onOpen: (afm: string) => void;
   onPerson: (name: string) => void;
+  onGroup: () => void;
   onResult: (result: CallToolResult) => void;
   back?: { label: string; onBack: () => void };
 }) {
@@ -133,6 +138,7 @@ export function OwnershipView({
         graph={graph}
         onOpen={onOpen}
         onPerson={onPerson}
+        onGroup={onGroup}
         onRetry={() => void reload(false)}
       />
       <footer className="flex flex-col gap-2 text-xs text-muted-foreground">
@@ -154,12 +160,14 @@ function OwnershipResult({
   graph,
   onOpen,
   onPerson,
+  onGroup,
   onRetry,
 }: {
   app: App;
   graph: OwnershipGraph;
   onOpen: (afm: string) => void;
   onPerson: (name: string) => void;
+  onGroup: () => void;
   onRetry: () => void;
 }) {
   const { result } = graph;
@@ -178,22 +186,36 @@ function OwnershipResult({
     );
   }
   const { root } = result;
+  const group = (
+    <Button
+      variant="outline"
+      size="sm"
+      className="self-start"
+      onClick={onGroup}
+    >
+      Συνδεδεμένες εταιρείες
+    </Button>
+  );
   if (!root.owners.length) {
     return (
-      <NothingFound
-        title="Δεν αναφέρονται εταίροι"
-        description={
-          /ΑΕ/.test(root.legalType ?? "")
-            ? "Το ΓΕΜΗ δεν αναφέρει εταίρους ή μετόχους για αυτή την εταιρεία. Για τις ΑΕ δίνει συνήθως μόνο το Δ.Σ., που φαίνεται στην καρτέλα «Πρόσωπα»."
-            : "Το ΓΕΜΗ δεν αναφέρει σημερινούς εταίρους ή μετόχους για αυτή την εταιρεία."
-        }
-      />
+      <div className="flex flex-col gap-3">
+        <NothingFound
+          title="Δεν αναφέρονται εταίροι"
+          description={
+            /ΑΕ/.test(root.legalType ?? "")
+              ? "Το ΓΕΜΗ δεν αναφέρει εταίρους ή μετόχους για αυτή την εταιρεία. Για τις ΑΕ δίνει συνήθως μόνο το Δ.Σ., που φαίνεται στην καρτέλα «Πρόσωπα»."
+              : "Το ΓΕΜΗ δεν αναφέρει σημερινούς εταίρους ή μετόχους για αυτή την εταιρεία."
+          }
+        />
+        {group}
+      </div>
     );
   }
   const notes = notesOf(root);
   return (
     <div className="flex flex-col gap-3">
       <Graph root={root} onOpen={onOpen} onPerson={onPerson} />
+      {group}
       {notes.length > 0 && (
         <ul className="flex flex-col gap-2 text-xs">
           {notes.map((note) => (

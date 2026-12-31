@@ -17,6 +17,7 @@ import type {
   RegisterCompany,
   StatementsFiling,
 } from "@/shared/overview";
+import type { CompanyGroup, GroupFound } from "@/shared/group";
 import type { OwnedCompany, OwnershipGraph } from "@/shared/ownership";
 import type { PersonSearch } from "@/shared/person";
 import type { CompanySearch } from "@/shared/search";
@@ -789,6 +790,82 @@ export const personMisspelled: PersonSearch = {
   suggestions: ["ΔΟΚΙΜΑΣΤΙΚΟΣ ΕΤΑΙΡΟΣ", "ΔΟΚΙΜΑΣΤΑΚΟΣ ΕΤΑΙΡΟΣ"],
 };
 
+// Companies with the same people.
+
+const alfaGroupFound: GroupFound = {
+  status: "found",
+  company: {
+    name: alfaRegister.name,
+    title: null,
+    afm: AFM.alfa,
+    legalType: "ΑΕ",
+    status: "Ενεργή",
+    municipality: "ΔΟΚΙΜΗΣ",
+    activity: "Υπηρεσίες εστιατορίου",
+  },
+  people: ["ΔΟΚΙΜΑΣΤΙΚΟΣ ΕΤΑΙΡΟΣ", "ΔΟΚΙΜΑΣΤΙΚΟ ΠΡΟΣΩΠΟ Δ"],
+  peopleLeft: 0,
+  peopleAsOf: timestamp(-12),
+  possible: 2,
+  checked: 2,
+  full: false,
+  related: [
+    {
+      name: beta.name!,
+      title: "ΤΑΒΕΡΝΑ ΔΟΚΙΜΗ",
+      afm: AFM.beta,
+      legalType: "ΙΚΕ",
+      status: "Ενεργή",
+      municipality: "ΔΟΚΙΜΗΣ",
+      activity: "Υπηρεσίες παροχής γευμάτων με πλήρη εξυπηρέτηση εστιατορίου",
+      shared: [
+        { name: "ΔΟΚΙΜΑΣΤΙΚΟΣ ΕΤΑΙΡΟΣ", kind: "person", share: "60%" },
+        { name: "ΔΟΚΙΜΑΣΤΙΚΟ ΠΡΟΣΩΠΟ Δ", kind: "person", share: "20%" },
+        { name: "ΔΟΚΙΜΑΣΤΙΚΗ HOLDING B.V.", kind: "company", share: "20%" },
+      ],
+      ownership: null,
+      close: true,
+    },
+    {
+      name: gamma.name!,
+      title: null,
+      afm: AFM.gamma,
+      legalType: "ΑΕ",
+      status: "Διαγραμμένη",
+      municipality: "ΔΟΚΙΜΟΠΟΛΗΣ",
+      activity: null,
+      shared: [{ name: "ΔΟΚΙΜΑΣΤΙΚΟΣ ΕΤΑΙΡΟΣ", kind: "person", share: null }],
+      ownership: null,
+      close: false,
+    },
+  ],
+};
+
+export const alfaGroup: CompanyGroup = {
+  view: "group",
+  afm: AFM.alfa,
+  asOf,
+  result: alfaGroupFound,
+};
+
+export const groupInPart: CompanyGroup = {
+  ...alfaGroup,
+  result: { ...alfaGroupFound, possible: 41, checked: 7 },
+};
+
+export const groupWithoutPeople: CompanyGroup = {
+  ...alfaGroup,
+  result: { status: "no-people", company: alfaGroupFound.company },
+};
+
+export const groupFailing: CompanyGroup = {
+  ...alfaGroup,
+  result: {
+    status: "error",
+    message: "GEMI did not answer within 40 seconds",
+  },
+};
+
 // Comparisons.
 
 function compared(overview: CompanyOverview): ComparedCompany {
@@ -1070,6 +1147,11 @@ export function answer(
             "Not in GEMI.",
           );
     }
+    case "related_companies":
+      return result(
+        { ...alfaGroup, afm: String(args.afm) },
+        "Related companies.",
+      );
     case "find_person":
       return result(
         { ...personFound, query: String(args.name) },

@@ -258,10 +258,13 @@ function namesOf(record: GemiCompany): string[] {
 
 /** Whether a record carries a partner's name, legal form aside. */
 export function sameName(name: string, record: GemiCompany): boolean {
-  const wanted = key(withoutLegalForm(name) || name);
-  return namesOf(record).some(
-    (other) => key(withoutLegalForm(other) || other) === wanted,
-  );
+  const wanted = companyKey(name);
+  return namesOf(record).some((other) => companyKey(other) === wanted);
+}
+
+/** A company's name to compare by, legal form aside. */
+export function companyKey(name: string): string {
+  return key(withoutLegalForm(name) || name);
 }
 
 /** Letters and digits alone, accents dropped and look-alikes read as Greek. */

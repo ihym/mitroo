@@ -11,6 +11,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { BodyOverview } from "@/shared/body";
 import type { CompanyComparison } from "@/shared/compare";
+import type { CompanyGroup } from "@/shared/group";
 import type { LimitReached } from "@/shared/limit";
 import type { CompanyOverview } from "@/shared/overview";
 import type { OwnershipGraph } from "@/shared/ownership";
@@ -21,6 +22,7 @@ import { BodyView } from "./body-view";
 import { CompanyView } from "./company-view";
 import { CompareView } from "./compare-view";
 import { plural } from "./format";
+import { GroupView } from "./group-view";
 import { OwnershipView } from "./ownership-view";
 import { PersonView } from "./person-view";
 import { SearchView } from "./search-view";
@@ -39,6 +41,7 @@ export type View =
     }
   | { kind: "ownership"; graph: OwnershipGraph; back?: Back }
   | { kind: "person"; search: PersonSearch; back?: Back }
+  | { kind: "group"; group: CompanyGroup; back?: Back }
   | { kind: "compare"; comparison: CompanyComparison }
   | { kind: "body"; overview: BodyOverview }
   | { kind: "tenders"; search: TenderSearch }
@@ -148,6 +151,24 @@ export function Screen({
     }
   }
 
+  /** Looks for the companies with the same people, or checks more of them. */
+  async function openGroup(afm: string, back?: Back) {
+    if (!app) return;
+    setView({ kind: "waiting", label: "Αναζήτηση συνδεδεμένων εταιρειών…" });
+    try {
+      const result = await app.callServerTool({
+        name: "related_companies",
+        arguments: { afm },
+      });
+      setView(viewOf(result, back));
+      if (!result.isError) {
+        void app.updateModelContext({ content: result.content });
+      }
+    } catch (error) {
+      setView({ kind: "error", message: String(error) });
+    }
+  }
+
   const insets = app?.getHostContext()?.safeAreaInsets;
   return (
     <main
@@ -177,6 +198,21 @@ export function Screen({
           }
           onOpen={(afm) =>
             void openCompany(afm, { label: view.search.query, view })
+          }
+          back={
+            view.back && {
+              label: view.back.label,
+              onBack: () => view.back && setView(view.back.view),
+            }
+          }
+        />
+      ) : view.kind === "group" && app ? (
+        <GroupView
+          app={app}
+          group={view.group}
+          onAgain={() => void openGroup(view.group.afm, view.back)}
+          onOpen={(afm) =>
+            void openCompany(afm, { label: "Συνδεδεμένες εταιρείες", view })
           }
           back={
             view.back && {
@@ -226,6 +262,9 @@ export function Screen({
           onPerson={(name) =>
             void openPerson(name, { label: "Ιδιοκτησία", view })
           }
+          onGroup={() =>
+            void openGroup(view.graph.afm, { label: "Ιδιοκτησία", view })
+          }
           back={
             view.back && {
               label: view.back.label,
@@ -253,6 +292,12 @@ export function Screen({
             void openPerson(name, {
               label: view.overview.name ?? `ΑΦΜ ${view.overview.afm}`,
               view: { ...view, tab, ownership },
+            })
+          }
+          onGroup={(ownership) =>
+            void openGroup(view.overview.afm, {
+              label: view.overview.name ?? `ΑΦΜ ${view.overview.afm}`,
+              view: { ...view, tab: "ownership", ownership },
             })
           }
           back={
@@ -287,6 +332,7 @@ function viewOf(result: CallToolResult, back?: Back): View {
     | TenderSearch
     | OwnershipGraph
     | PersonSearch
+    | CompanyGroup
     | LimitReached
     | undefined;
   if (data?.view === "limit") {
@@ -308,6 +354,8 @@ function viewOf(result: CallToolResult, back?: Back): View {
         return { kind: "ownership", graph: data, back };
       case "person":
         return { kind: "person", search: data, back };
+      case "group":
+        return { kind: "group", group: data, back };
     }
   }
   const text = result.content?.find((block) => block.type === "text");

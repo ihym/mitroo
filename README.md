@@ -20,9 +20,10 @@ Not affiliated with any of these registers.
 - "Which tenders for cleaning services in Crete close this month?"
 - "Compare these three companies: …"
 - "Who owns …?"
+- "Which companies does the … group have?"
 - "Which companies is … involved in?"
 
-Questions in Greek work too. On your own computer, the last two need a
+Questions in Greek work too. On your own computer, the last three need a
 [GEMI key](#gemi-key).
 
 ## Getting started
@@ -171,6 +172,7 @@ private: do not commit it or paste it in a chat.
 | `search_companies`  | Companies by place, activity, legal form, status and founding date    |
 | `find_person`       | Companies that name a person                                          |
 | `company_ownership` | Who owns a company, up to three levels                                |
+| `related_companies` | Companies with the same partners and managers, as in a group          |
 | `compare_companies` | 2 to 4 companies side by side                                         |
 | `public_body`       | Who a public body paid                                                |
 | `search_contracts`  | Awards, contracts and tenders, with the price of each item            |
