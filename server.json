@@ -9,12 +9,12 @@
     "id": "1512999286",
     "subfolder": "apps/mitroo"
   },
-  "version": "0.4.1",
+  "version": "0.5.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@potmlabs/mitroo",
-      "version": "0.4.1",
+      "version": "0.5.0",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
