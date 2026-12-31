@@ -204,11 +204,47 @@ export function diavgeiaDateWindows(
   return windows;
 }
 
-/** Diavgeia calls a decision's beneficiaries "sponsors"; malformed entries are skipped. */
+/**
+ * Whether an amount is a receiver's tax ID typed into the wrong field, as in
+ * 9ΝΣ8ΟΚΟΙ-ΠΤΞ: a phone bill of 94,019,245 € to 094019245 (checked 31 December
+ * 2026). Placeholders such as 000000010 can equal a real amount.
+ */
+function isTaxId(
+  amount: number,
+  ...parties: (DiavgeiaParty | null | undefined)[]
+): boolean {
+  return (
+    amount >= 1_000_000 &&
+    parties.some((party) => Number(party?.afm) === amount)
+  );
+}
+
+/**
+ * Diavgeia calls a decision's beneficiaries "sponsors"; malformed entries are
+ * skipped, and an amount that is a tax ID is left out.
+ */
 export function diavgeiaBeneficiaries(
   decision: DiavgeiaDecision,
 ): DiavgeiaBeneficiary[] {
-  return entries(beneficiarySchema, decision.extraFieldValues?.sponsor);
+  return entries(beneficiarySchema, decision.extraFieldValues?.sponsor).map(
+    (entry) =>
+      entry.expenseAmount &&
+      isTaxId(entry.expenseAmount.amount, entry.sponsorAFMName)
+        ? { ...entry, expenseAmount: null }
+        : entry,
+  );
+}
+
+/** A commitment's budget lines, without the amounts that are tax IDs. */
+function budgetLines(decision: DiavgeiaDecision) {
+  return entries(
+    budgetLineSchema,
+    decision.extraFieldValues?.amountWithKae,
+  ).map((line) =>
+    line.amountWithVAT && isTaxId(line.amountWithVAT, line.sponsorAFMName)
+      ? { ...line, amountWithVAT: null }
+      : line,
+  );
 }
 
 export interface DiavgeiaReceiverShare {
@@ -249,7 +285,7 @@ export function diavgeiaReceiverShare(
       amounts.push(entry.expenseAmount.amount);
     }
   }
-  for (const line of entries(budgetLineSchema, fields.amountWithKae)) {
+  for (const line of budgetLines(decision)) {
     if (
       mention(line.sponsorAFMName) &&
       typeof line.amountWithVAT === "number"
@@ -263,7 +299,9 @@ export function diavgeiaReceiverShare(
     const total = moneySchema.safeParse(
       fields.awardAmount ?? fields.contractAmount,
     ).data;
-    if (total?.currency === "EUR") amounts.push(total.amount);
+    if (total?.currency === "EUR" && !isTaxId(total.amount, ...contractors)) {
+      amounts.push(total.amount);
+    }
   }
 
   return {
@@ -297,7 +335,7 @@ export function diavgeiaMoney(decision: DiavgeiaDecision): DiavgeiaMoney {
     fields.awardAmount ?? fields.contractAmount ?? fields.estimatedAmount,
   ).data;
   const beneficiaries = diavgeiaBeneficiaries(decision);
-  const lines = entries(budgetLineSchema, fields.amountWithKae);
+  const lines = budgetLines(decision);
   // Grants have only this one; a commitment also has its budget lines.
   const whole = moneySchema.safeParse(fields.amountWithVAT).data;
   const amounts = total
@@ -323,8 +361,11 @@ export function diavgeiaMoney(decision: DiavgeiaDecision): DiavgeiaMoney {
     const key = party?.afm || party?.name;
     if (party && key && !receivers.has(key)) receivers.set(key, party);
   }
+  const real = amounts.filter(
+    (amount) => !isTaxId(amount, ...receivers.values()),
+  );
   return {
-    amount: amounts.length ? amounts.reduce((sum, value) => sum + value) : null,
+    amount: real.length ? real.reduce((sum, value) => sum + value) : null,
     receivers: [...receivers.values()],
   };
 }

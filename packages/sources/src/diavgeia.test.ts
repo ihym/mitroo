@@ -7,6 +7,7 @@ import {
   isDiavgeiaAda,
   diavgeiaPayer,
   diavgeiaReceiverQuery,
+  diavgeiaMoney,
   diavgeiaReceiverShare,
   type DiavgeiaDecision,
 } from "./diavgeia";
@@ -123,6 +124,27 @@ describe("diavgeiaReceiverShare", () => {
       amountWithKae: [{ sponsorAFMName: us, amountWithVAT: 37200 }],
     });
     expect(diavgeiaReceiverShare(commitment, us.afm).amount).toBe(37200);
+  });
+
+  it("leaves out an amount that is the receiver's tax ID", () => {
+    const amount = Number(us.afm);
+    const payment = decision("Β.2.2", {
+      sponsor: [
+        { sponsorAFMName: us, expenseAmount: euros(amount) },
+        { sponsorAFMName: us, expenseAmount: euros(40) },
+      ],
+    });
+    const commitment = decision("Β.1.3", {
+      amountWithKae: [{ sponsorAFMName: us, amountWithVAT: amount }],
+    });
+    const award = decision("Δ.1", { person: [us], awardAmount: euros(amount) });
+
+    expect(diavgeiaReceiverShare(payment, us.afm).amount).toBe(40);
+    expect(diavgeiaMoney(payment).amount).toBe(40);
+    for (const wrong of [commitment, award]) {
+      expect(diavgeiaReceiverShare(wrong, us.afm).amount).toBeNull();
+      expect(diavgeiaMoney(wrong)).toEqual({ amount: null, receivers: [us] });
+    }
   });
 
   it("counts an award's total only for a sole contractor", () => {
