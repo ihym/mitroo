@@ -48,9 +48,9 @@ connector and paste the address.
 claude mcp add --scope user --transport http mitroo https://mitroo.potm.dev/mcp
 ```
 
-**ChatGPT on the web** (Business, Enterprise and Edu plans): under
-[Plugins](https://chatgpt.com/plugins), choose + → Add custom MCP server, paste
-the address and choose No authentication.
+**ChatGPT on the web** (Pro, Business, Enterprise and Edu plans): under
+[Plugins](https://chatgpt.com/plugins), choose Add → Add custom MCP server,
+paste the address and choose No authentication.
 
 **ChatGPT desktop app**: under Settings → MCP servers → Add server, choose
 Streamable HTTP and paste the address.
