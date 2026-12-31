@@ -1,5 +1,22 @@
 # mitroo
 
+## 0.5.0
+
+### Minor Changes
+
+- efbf8b4: - `public_body` reads every payment of all but the very largest bodies, up to 5,000 a quarter instead of 1,000, so the ranking of who it paid is right.
+  - Searches of contracts and tenders find other endings of a Greek word, in any order: "καύσιμα" also finds "προμήθεια υγρών καυσίμων".
+  - CPV codes work without their check digit.
+  - When KIMDIS is busy, mitroo waits longer before giving up, and answers with what it has read after 40 seconds.
+  - A public body's full name in Greeklish, such as "dimos athinaion", finds it without asking.
+- 25adf62: - `public_body` says how many payments name no receiver or amount on Diavgeia, as most of ΕΟΠΥΥ's do, so its total is lower than what was paid.
+  - `read_document` finds a word in another form: "Κύκλος εργασιών" also finds "κύκλου εργασιών".
+  - `open_tenders` reads up to 500 calls instead of 200, and says so when it finds none in a region without having read them all.
+
+### Patch Changes
+
+- c2de8ec: - An amount on Diavgeia that is really the receiver's tax ID, typed into the wrong field, no longer counts as money paid.
+
 ## 0.4.1
 
 ### Patch Changes
