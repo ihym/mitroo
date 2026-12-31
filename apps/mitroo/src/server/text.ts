@@ -149,6 +149,24 @@ export function nameSpelling(name: string): string {
     .trim();
 }
 
+/** Endings of Greek nouns and adjectives, folded, the longest first. */
+const ENDINGS = /(?:ΕΩΣ|ΕΩΝ|ΕΙΣ|ΟΥΣ|ΩΝ|ΟΥ|ΟΣ|ΟΙ|ΕΣ|ΑΣ|ΗΣ|[ΑΕΗΙΟΥΩ])$/u;
+/** Shorter ones would match unrelated words. */
+const MIN_STEM = 4;
+
+/**
+ * A Greek word without its ending, so that καύσιμα also finds καυσίμων.
+ * Other words, and those that would become too short, stay as they are.
+ */
+export function stem(word: string): string {
+  const typed = word.normalize("NFC");
+  if (!/^\p{Script=Greek}+$/u.test(typed)) return typed;
+  const ending = ENDINGS.exec(fold(typed))?.[0].length ?? 0;
+  return typed.length - ending < MIN_STEM
+    ? typed
+    : typed.slice(0, typed.length - ending);
+}
+
 const euroFormat = new Intl.NumberFormat("el-GR", {
   style: "currency",
   currency: "EUR",

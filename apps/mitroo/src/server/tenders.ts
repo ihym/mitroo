@@ -5,6 +5,7 @@ import type { KimdisNotice } from "@mitroo/sources/kimdis";
 import type { TenderItem, TenderSearch } from "../shared/tenders";
 import type { Sources } from "./sources";
 import { euros, fold } from "./text";
+import { rarestStem, searchStems } from "./titles";
 
 /** KIMDIS silently cuts longer deadline ranges. */
 export const MAX_CLOSING_DAYS = 90;
@@ -59,23 +60,35 @@ export async function findOpenTenders(
   const closingBy = new Date(
     now.getTime() + filters.closingWithinDays * 86_400_000,
   );
-  const list = await sources.kimdis.listNotices(
-    {
-      title: filters.keywords,
-      cpvItems: filters.cpv,
-      // Whole days, so the same request repeats all day and the cache keeps
-      // answering it; notices closed earlier today are dropped below.
-      finalDateFrom: `${athensMinute(now).slice(0, 10)} 00:00`,
-      finalDateTo: `${athensMinute(closingBy).slice(0, 10)} 23:59`,
-      totalCostFrom: filters.minValue,
-      totalCostTo: filters.maxValue,
-    },
-    { maxPages: MAX_PAGES },
+  const stems = searchStems(filters.keywords);
+  const read = (title: string | undefined, maxPages: number) =>
+    sources.kimdis.listNotices(
+      {
+        title,
+        cpvItems: filters.cpv,
+        // Whole days, so the same request repeats all day and the cache keeps
+        // answering it; notices closed earlier today are dropped below.
+        finalDateFrom: `${athensMinute(now).slice(0, 10)} 00:00`,
+        finalDateTo: `${athensMinute(closingBy).slice(0, 10)} 23:59`,
+        totalCostFrom: filters.minValue,
+        totalCostTo: filters.maxValue,
+      },
+      { maxPages },
+    );
+  const title = await rarestStem(
+    stems,
+    async (word) => (await read(word, 1)).total,
   );
+  const list = await read(title, MAX_PAGES);
   const inRegion = regionMatcher(filters.region);
+  const words = stems.length > 1 ? stems.map(fold) : [];
   const notices = list.notices
     .filter((notice) => !notice.cancelled && !notice.revoked)
-    .filter(inRegion);
+    .filter(inRegion)
+    .filter((notice) => {
+      const title = fold(notice.title ?? "");
+      return words.every((word) => title.includes(word));
+    });
   const items = mergeRefiled(notices)
     .flatMap(({ notice, alsoFiledAs }) => {
       const item = tenderItem(notice, alsoFiledAs);

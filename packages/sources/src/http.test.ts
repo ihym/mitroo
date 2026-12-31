@@ -29,6 +29,33 @@ describe("send", () => {
     expect(noSleep).toHaveBeenCalledWith(3000);
   });
 
+  it("waits out a 429 that does not say for how long", async () => {
+    const waits: number[] = [];
+    const elapsed = () => waits.reduce((sum, ms) => sum + ms, 0);
+    const sleep = async (ms: number) => void waits.push(ms);
+    // KIMDIS refuses for about 20 seconds at a time.
+    const busy = vi.fn(async () =>
+      elapsed() < 20_000
+        ? new Response("later", { status: 429 })
+        : Response.json({ ok: true }),
+    );
+    const answered = await send(
+      "https://example.test",
+      {},
+      { fetch: busy, sleep },
+    );
+    expect(answered.status).toBe(200);
+
+    waits.length = 0;
+    const refused = await send(
+      "https://example.test",
+      {},
+      { fetch: async () => new Response("no", { status: 429 }), sleep },
+    );
+    expect(refused.status).toBe(429);
+    expect(elapsed()).toBeLessThan(45_000);
+  });
+
   it("gives up after the retry budget and returns the last response", async () => {
     const fetch = vi.fn(async () => new Response("down", { status: 503 }));
 

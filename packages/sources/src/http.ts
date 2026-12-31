@@ -38,6 +38,13 @@ export class SourceHttpError extends Error {
 // back-to-back requests, so both are worth waiting out.
 const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
 
+/**
+ * How long to wait out a 429 that does not say for how long. KIMDIS refuses
+ * for up to 20 seconds at a time and Diavgeia for less (31 December 2026).
+ */
+const THROTTLED_FOR_MS = 40_000;
+const MAX_THROTTLED_WAIT_MS = 4_000;
+
 export async function send(
   url: string,
   init: RequestInit,
@@ -47,6 +54,7 @@ export async function send(
   const sleep = options.sleep ?? defaultSleep;
   const retries = options.retries ?? 4;
   const timeoutMs = options.timeoutMs ?? 30_000;
+  let throttledFor = 0;
 
   for (let attempt = 0; ; attempt++) {
     let response: Response;
@@ -62,6 +70,20 @@ export async function send(
       // cancellation (AbortError) is not.
       if (isAbort(error) || attempt >= retries) throw error;
       await sleep(Math.min(1000 * 2 ** attempt, 30_000));
+      continue;
+    }
+    if (
+      response.status === 429 &&
+      !response.headers.has("retry-after") &&
+      retries > 0
+    ) {
+      if (throttledFor >= THROTTLED_FOR_MS) return response;
+      await response.body?.cancel();
+      const delay = Math.min(1000 + throttledFor, MAX_THROTTLED_WAIT_MS);
+      await sleep(delay);
+      throttledFor += delay;
+      // Being told to slow down is not a failure, so no retry is spent.
+      attempt--;
       continue;
     }
     if (!RETRYABLE_STATUSES.has(response.status) || attempt >= retries) {

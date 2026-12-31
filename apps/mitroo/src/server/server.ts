@@ -13,6 +13,7 @@ import {
   type RegisteredTool,
   type ServerContext,
 } from "@modelcontextprotocol/server";
+import { SourceHttpError } from "@mitroo/sources/http";
 import { normalizeAfm } from "@mitroo/sources/afm";
 import { isDiavgeiaAda } from "@mitroo/sources/diavgeia";
 import { isKimdisReference } from "@mitroo/sources/kimdis";
@@ -155,6 +156,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
     },
   );
 
+  explainFailures(server);
   if (options.countLookup) limitLookups(server, options.countLookup);
 
   registerAppTool(
@@ -649,7 +651,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
           .min(3)
           .optional()
           .describe(
-            "What is bought, in Greek: words or stems that must all appear, such as καύσιμ. Case and accents are ignored.",
+            "What is bought, in Greek: words that must all appear, such as καύσιμα. Other endings of a word match too; case and accents are ignored.",
           ),
         cpv: z
           .array(z.string().regex(/^\d{8}(-\d)?$/))
@@ -889,7 +891,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
           .min(3)
           .optional()
           .describe(
-            "A word, stem or phrase from the tender title, in Greek; case and accents are ignored.",
+            "Words from the tender title, in Greek, that must all appear. Other endings of a word match too; case and accents are ignored.",
           ),
         cpv: z
           .array(z.string().regex(/^\d{8}(-\d)?$/))
@@ -1092,6 +1094,18 @@ export function createMitrooServer(options: ServerOptions): McpServer {
   return server;
 }
 
+/** Tells of a register that refused a request in words a person can use. */
+function explainFailures(server: McpServer) {
+  wrapTools(server, (_name, run) => async (args, ctx) => {
+    try {
+      return await run(args, ctx);
+    } catch (error) {
+      if (!(error instanceof SourceHttpError)) throw error;
+      return failure(`${describeError(error)}. Ask again in a minute.`);
+    }
+  });
+}
+
 /**
  * Has every tool registered after this ask `countLookup` before it runs,
  * except the one the widget calls by itself as someone opens a tab.
@@ -1100,25 +1114,32 @@ function limitLookups(
   server: McpServer,
   countLookup: NonNullable<ServerOptions["countLookup"]>,
 ) {
-  type Run = (args: unknown, ctx: ServerContext) => unknown;
+  wrapTools(server, (name, run) => async (args, ctx) => {
+    const reached =
+      name === "company_branches" ? null : await countLookup(ctx.mcpReq._meta);
+    if (!reached) return run(args, ctx);
+    return forHost(server, ctx, {
+      ...failure(describeLimit(reached)),
+      structuredContent: { ...reached },
+    });
+  });
+}
+
+type RunTool = (args: unknown, ctx: ServerContext) => unknown;
+
+/** Has every tool registered from now on run through `wrap`. */
+function wrapTools(
+  server: McpServer,
+  wrap: (name: string, run: RunTool) => RunTool,
+) {
   const register = server.registerTool.bind(server) as (
     name: string,
     config: object,
-    run: Run,
+    run: RunTool,
   ) => RegisteredTool;
-  const limited: typeof register = (name, config, run) =>
-    register(name, config, async (args, ctx) => {
-      const reached =
-        name === "company_branches"
-          ? null
-          : await countLookup(ctx.mcpReq._meta);
-      if (!reached) return run(args, ctx);
-      return forHost(server, ctx, {
-        ...failure(describeLimit(reached)),
-        structuredContent: { ...reached },
-      });
-    });
-  server.registerTool = limited as McpServer["registerTool"];
+  const wrapped: typeof register = (name, config, run) =>
+    register(name, config, wrap(name, run));
+  server.registerTool = wrapped as McpServer["registerTool"];
 }
 
 /**

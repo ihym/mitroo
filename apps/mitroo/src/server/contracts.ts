@@ -4,19 +4,27 @@
 import {
   KIMDIS_PROCEDURES,
   type KimdisAward,
+  type KimdisAwardSearch,
   type KimdisContract,
   type KimdisItem,
+  type KimdisListOptions,
   type KimdisNotice,
 } from "@mitroo/sources/kimdis";
 import type { PublicBody } from "../shared/body";
 import type { OverviewPeriod } from "../shared/overview";
-import { inQuarters, unique, within } from "./periods";
+import { inQuarters, quarters, unique, within } from "./periods";
 import type { Sources } from "./sources";
 import { mergeRefiled } from "./tenders";
 import { euros, fold, plural } from "./text";
+import { rarestStem, searchStems } from "./titles";
 
 /** Up to 500 acts read per quarter; only the largest bodies file more. */
 const MAX_PAGES_PER_QUARTER = 10;
+/**
+ * After this, no further pages are read: a year of fuel awards took 65 seconds
+ * (31 December 2026), and some clients give up on a tool after a minute.
+ */
+const READ_FOR_MS = 40_000;
 /** KIMDIS refuses requests that come faster. */
 const PARALLEL_QUARTERS = 2;
 /** Three years, which is 12 quarters or more to ask KIMDIS for. */
@@ -83,15 +91,18 @@ export async function findContracts(
   sources: Sources,
   filters: ContractFilters,
   onQuarter?: () => void,
+  now: () => number = Date.now,
 ): Promise<ContractSearch> {
+  const startedAt = now();
+  const enough = () => now() - startedAt > READ_FOR_MS;
   const { kind, body, contractor, period } = filters;
   // One body's or company's acts are few enough to read and match here, in
   // the items too: many are titled only "ΑΠΟΦΑΣΗ ΔΗΜΑΡΧΟΥ".
   const titlesOnly = !body && !contractor;
+  const stems = searchStems(filters.subject);
   const search = {
     organizations: body ? [body.uid] : undefined,
     procedureType: filters.procedure && KIMDIS_PROCEDURES[filters.procedure],
-    title: titlesOnly ? filters.subject : undefined,
     cpvItems: titlesOnly ? filters.cpv : undefined,
     ...(contractor &&
       ("afm" in contractor
@@ -99,32 +110,25 @@ export async function findContracts(
         : // KIMDIS caps contractor names in searches at 30 characters.
           { contractorName: contractor.name.slice(0, 30) })),
   };
-  const pages = { maxPages: MAX_PAGES_PER_QUARTER };
+  const read = (
+    title: string | undefined,
+    quarter: { from: string; to: string },
+    maxPages: number,
+  ) =>
+    readActs(
+      sources,
+      kind,
+      { ...search, title, dateFrom: quarter.from, dateTo: quarter.to },
+      { maxPages, enough },
+    );
+  const [newest] = quarters(period.from, period.to);
+  const title = titlesOnly
+    ? await rarestStem(stems, async (word) =>
+        newest ? (await read(word, newest, 1)).total : 0,
+      )
+    : undefined;
   const lists = await inQuarters(period, PARALLEL_QUARTERS, async (quarter) => {
-    const asked = { ...search, dateFrom: quarter.from, dateTo: quarter.to };
-    const list =
-      kind === "awards"
-        ? await sources.kimdis
-            .listAwards(asked, pages)
-            .then(({ awards, ...rest }) => ({
-              ...rest,
-              acts: awards.map(fromAward),
-            }))
-        : kind === "contracts"
-          ? await sources.kimdis
-              .listContracts(asked, pages)
-              .then(({ contracts, ...rest }) => ({
-                ...rest,
-                acts: contracts.map(fromContract),
-              }))
-          : await sources.kimdis
-              .listNotices(asked, pages)
-              .then(({ notices, ...rest }) => ({
-                ...rest,
-                acts: mergeRefiled(notices).map(({ notice }) =>
-                  fromNotice(notice),
-                ),
-              }));
+    const list = await read(title, quarter, MAX_PAGES_PER_QUARTER);
     onQuarter?.();
     return list;
   });
@@ -132,7 +136,12 @@ export async function findContracts(
     lists.flatMap((list) => list.acts),
     (act) => act.referenceNumber,
   );
-  const wanted = matcher(filters, titlesOnly);
+  const wanted = matcher(
+    filters,
+    // KIMDIS has looked for one word already.
+    titlesOnly && stems.length < 2 ? [] : stems,
+    titlesOnly,
+  );
   return {
     filters,
     acts: acts
@@ -145,14 +154,45 @@ export async function findContracts(
   };
 }
 
-function matcher(filters: ContractFilters, titlesOnly: boolean) {
+/** One quarter of awards, contracts or calls for tender. */
+async function readActs(
+  sources: Sources,
+  kind: ProcurementKind,
+  search: KimdisAwardSearch,
+  options: KimdisListOptions,
+): Promise<{ acts: Act[]; total: number; complete: boolean }> {
+  if (kind === "awards") {
+    const { awards, ...rest } = await sources.kimdis.listAwards(
+      search,
+      options,
+    );
+    return { ...rest, acts: awards.map(fromAward) };
+  }
+  if (kind === "contracts") {
+    const { contracts, ...rest } = await sources.kimdis.listContracts(
+      search,
+      options,
+    );
+    return { ...rest, acts: contracts.map(fromContract) };
+  }
+  const { notices, ...rest } = await sources.kimdis.listNotices(
+    search,
+    options,
+  );
+  return {
+    ...rest,
+    acts: mergeRefiled(notices).map(({ notice }) => fromNotice(notice)),
+  };
+}
+
+function matcher(
+  filters: ContractFilters,
+  stems: string[],
+  titlesOnly: boolean,
+) {
   const { minAmount = -Infinity, maxAmount = Infinity } = filters;
   const priced = minAmount > -Infinity || maxAmount < Infinity;
-  const words = titlesOnly
-    ? []
-    : fold(filters.subject ?? "")
-        .split(/\s+/)
-        .filter(Boolean);
+  const words = stems.map(fold);
   // A code covers those under it: 09000000 is all fuel, 09134100 diesel.
   const codes = titlesOnly
     ? []
@@ -266,10 +306,10 @@ export function describeContracts(search: ContractSearch, page = 1): string {
     .join(" ");
   const partial = complete
     ? null
-    : `Only part was read: KIMDIS lists ${search.listed} and the newest ${search.read} were read, up to ${MAX_PAGES_PER_QUARTER * 50} a quarter, so every count and sum here is a lower bound. A shorter period or one more filter reads them all.`;
+    : `Only part was read: KIMDIS lists ${search.listed} and ${search.read} were read, the newest of each quarter, so every count and sum here is a lower bound. A shorter period or one more filter reads them all.`;
   const looked =
     search.titlesOnly && (filters.subject || filters.cpv?.length)
-      ? "Without a body or a contractor, KIMDIS finds the subject in titles only and CPV codes only as given, and many titles do not say what was bought: there may be more."
+      ? "Without a body or a contractor, KIMDIS finds the subject in titles only and CPV codes only as given, without those under them, and many titles do not say what was bought: there may be more."
       : null;
 
   if (!acts.length) {

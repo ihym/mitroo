@@ -67,7 +67,10 @@ const PAYMENTS = [
   payment("ΑΔΑ-3", "2026-08-21", [[OTHER, 9_000]], "REVOKED"),
 ];
 
-async function connect({ elicit }: { elicit?: string } = {}) {
+async function connect({
+  elicit,
+  payments = PAYMENTS,
+}: { elicit?: string; payments?: typeof PAYMENTS } = {}) {
   const queries: string[] = [];
   const server = createMitrooServer({
     sources: createSources({
@@ -82,20 +85,23 @@ async function connect({ elicit }: { elicit?: string } = {}) {
           /DT\((\d{4}-\d{2}-\d{2})T.* TO DT\((\d{4}-\d{2}-\d{2})T/.exec(q) ??
           [];
         const decisions = q.includes('organizationUid:"6135"')
-          ? PAYMENTS.filter((entry) => {
+          ? payments.filter((entry) => {
               const day = new Date(entry.issueDate).toISOString().slice(0, 10);
               return from <= day && day <= to;
             })
           : [];
+        const page = Number(searchParams.get("page"));
+        const size = Number(searchParams.get("size"));
+        const shown = decisions.slice(page * size, (page + 1) * size);
         return Response.json({
           info: {
             query: q,
-            page: 0,
-            size: 100,
-            actualSize: decisions.length,
+            page,
+            size,
+            actualSize: shown.length,
             total: decisions.length,
           },
-          decisions,
+          decisions: shown,
         });
       },
     }),
@@ -156,6 +162,27 @@ describe("public_body", () => {
     expect(text(result)).toContain("ΔΗΜΟΣ ΔΟΚΙΜΗΣ (ΚΡΗΤΗΣ) (uid 6137)");
   });
 
+  it("ranks by every payment of a body that makes thousands", async () => {
+    const small = Array.from({ length: 4_000 }, (_, index) =>
+      payment(`ΑΔΑ-${index}`, "2026-08-20", [[OTHER, 1]]),
+    );
+    const { client } = await connect({
+      payments: [...small, payment("ΑΔΑ-Τ", "2026-07-01", [[SUPPLIER, 9_000]])],
+    });
+
+    const result = await client.callTool({
+      name: "public_body",
+      arguments: { uid: "6135" },
+    });
+
+    const { payments } = result.structuredContent as unknown as BodyOverview;
+    expect(payments).toMatchObject({
+      complete: true,
+      read: 4_001,
+      top: [{ afm: SUPPLIER.afm }, { afm: OTHER.afm, amount: 4_000 }],
+    });
+  });
+
   it("finds a body whose name has a part in brackets", async () => {
     const { client } = await connect();
 
@@ -210,6 +237,8 @@ describe("public_body", () => {
       ["nosokomeio dokimis", "7000"],
       // Y for υ by its look beside CH for χ by its sound.
       ["ydreysi choriou ano", "8003"],
+      // The whole name of one, though others contain it.
+      ["dimos dokimis", "6135"],
     ] as const) {
       const result = await client.callTool({
         name: "public_body",

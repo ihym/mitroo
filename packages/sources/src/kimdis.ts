@@ -170,6 +170,7 @@ export interface KimdisContractSearch {
   title?: string;
   /** Diavgeia's ids: all 206 bodies compared had the same one in both. */
   organizations?: readonly string[];
+  /** Eight digits each, with or without the check digit. */
   cpvItems?: readonly string[];
   /** One of KIMDIS_PROCEDURES. */
   procedureType?: string;
@@ -235,11 +236,17 @@ export interface KimdisClientOptions extends TransportOptions {
   baseUrl?: string;
 }
 
+export interface KimdisListOptions {
+  maxPages?: number;
+  /** Asked before each further page: whether to stop with those read. */
+  enough?: () => boolean;
+}
+
 export interface KimdisContractList {
   contracts: KimdisContract[];
   /** How many contracts match, including any that were not read. */
   total: number;
-  /** False when `maxPages` stopped the read before the last page. */
+  /** False when the read stopped before the last page. */
   complete: boolean;
 }
 
@@ -255,12 +262,22 @@ export interface KimdisNoticeList {
   complete: boolean;
 }
 
+/**
+ * KIMDIS refuses a CPV code without its check digit and finds nothing for a
+ * wrong one, but takes several codes at once, so it gets all ten.
+ */
+function withCheckDigits(codes: readonly string[]): string[] {
+  return codes.flatMap((code) =>
+    Array.from({ length: 10 }, (_, digit) => `${code.slice(0, 8)}-${digit}`),
+  );
+}
+
 export function createKimdisClient(options: KimdisClientOptions = {}) {
   const baseUrl = options.baseUrl ?? KIMDIS_BASE_URL;
 
   async function searchPage<T extends z.ZodType>(
     path: string,
-    criteria: object,
+    criteria: KimdisContractSearch | KimdisNoticeSearch,
     page: number,
     schema: ReturnType<typeof pageSchema<T>>,
   ): Promise<z.infer<ReturnType<typeof pageSchema<T>>>> {
@@ -282,7 +299,10 @@ export function createKimdisClient(options: KimdisClientOptions = {}) {
           "content-type": "application/json",
           accept: "application/json",
         },
-        body: JSON.stringify(criteria),
+        body: JSON.stringify({
+          ...criteria,
+          cpvItems: criteria.cpvItems && withCheckDigits(criteria.cpvItems),
+        }),
       },
       options,
     );
@@ -300,7 +320,7 @@ export function createKimdisClient(options: KimdisClientOptions = {}) {
     return schema.parse(await readJson(SOURCE, url, response));
   }
 
-  /** Reads pages one after another, up to `maxPages` of 50. */
+  /** Reads pages of 50 one after another; the first one in any case. */
   async function listPages<T>(
     search: (page: number) => Promise<{
       content: T[];
@@ -308,10 +328,12 @@ export function createKimdisClient(options: KimdisClientOptions = {}) {
       last: boolean;
     }>,
     maxPages: number,
+    enough: () => boolean = () => false,
   ): Promise<{ items: T[]; total: number; complete: boolean }> {
     const items: T[] = [];
     let total = 0;
     for (let page = 0; page < maxPages; page++) {
+      if (page > 0 && enough()) break;
       const result = await search(page);
       items.push(...result.content);
       total = result.totalElements;
@@ -375,11 +397,12 @@ export function createKimdisClient(options: KimdisClientOptions = {}) {
 
     async listContracts(
       search: KimdisContractSearch,
-      { maxPages = 10 }: { maxPages?: number } = {},
+      { maxPages = 10, enough }: KimdisListOptions = {},
     ): Promise<KimdisContractList> {
       const { items, ...rest } = await listPages(
         (page) => searchContracts(search, page),
         maxPages,
+        enough,
       );
       return { contracts: items, ...rest };
     },
@@ -387,22 +410,24 @@ export function createKimdisClient(options: KimdisClientOptions = {}) {
     /** Award decisions, newest submission first. */
     async listAwards(
       search: KimdisAwardSearch,
-      { maxPages = 10 }: { maxPages?: number } = {},
+      { maxPages = 10, enough }: KimdisListOptions = {},
     ): Promise<KimdisAwardList> {
       const { items, ...rest } = await listPages(
         (page) => searchPage("auction", search, page, awardPageSchema),
         maxPages,
+        enough,
       );
       return { awards: items, ...rest };
     },
 
     async listNotices(
       search: KimdisNoticeSearch,
-      { maxPages = 4 }: { maxPages?: number } = {},
+      { maxPages = 4, enough }: KimdisListOptions = {},
     ): Promise<KimdisNoticeList> {
       const { items, ...rest } = await listPages(
         (page) => searchNotices(search, page),
         maxPages,
+        enough,
       );
       return { notices: items, ...rest };
     },

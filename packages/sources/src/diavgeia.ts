@@ -353,6 +353,12 @@ export interface DiavgeiaDecisionList {
   complete: boolean;
 }
 
+/**
+ * The most Diavgeia gives at once. It takes 1.2 seconds, against 0.7 for 100
+ * (measured 31 December 2026), and too many requests get a 429.
+ */
+const LIST_PAGE_SIZE = 500;
+
 export interface DiavgeiaClientOptions extends TransportOptions {
   baseUrl?: string;
 }
@@ -396,7 +402,7 @@ export function createDiavgeiaClient(options: DiavgeiaClientOptions = {}) {
 
   /**
    * Reads every decision matching `match` between two dates, window by
-   * window, up to `maxPages` requests of 100 decisions in total.
+   * window, up to `maxPages` requests of 500 decisions in total.
    */
   async function listMatching(
     match: string,
@@ -415,7 +421,11 @@ export function createDiavgeiaClient(options: DiavgeiaClientOptions = {}) {
           break;
         }
         requests++;
-        const result = await searchMatching(match, { ...window, page });
+        const result = await searchMatching(match, {
+          ...window,
+          page,
+          size: LIST_PAGE_SIZE,
+        });
         if (page === 0) total += result.info.total;
         decisions.push(...result.decisions);
         const read = page * result.info.size + result.info.actualSize;

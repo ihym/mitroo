@@ -21,7 +21,7 @@ import { describeRegister, loadRegister } from "./register";
 import type { Sources } from "./sources";
 
 /**
- * Pages read per calendar quarter and register: up to 200 contracts and 400
+ * Pages read per calendar quarter and register: up to 200 contracts and 2,000
  * decisions a quarter.
  */
 const MAX_PAGES_PER_QUARTER = 4;

@@ -95,7 +95,7 @@ List and total what Greek public bodies buy, from KIMDIS: award decisions, contr
 - `uid` (string, optional): The body's id from an earlier answer, instead of body.
 - `contractor` (string, optional, at least 3 characters): The company that sells: its tax ID (ΑΦΜ), or part of its name in Greek. Not for tenders.
 - `procedure` (string, optional): direct_award is απευθείας ανάθεση.
-- `subject` (string, optional, at least 3 characters): What is bought, in Greek: words or stems that must all appear, such as καύσιμ. Case and accents are ignored.
+- `subject` (string, optional, at least 3 characters): What is bought, in Greek: words that must all appear, such as καύσιμα. Other endings of a word match too; case and accents are ignored.
 - `cpv` (array, optional): CPV codes. With a body or contractor each covers the codes under it, so 09000000 is all fuel.
 - `minAmount` (number, optional): The smallest amount before VAT, in euros.
 - `maxAmount` (number, optional): The largest amount before VAT, in euros.
@@ -127,7 +127,7 @@ Read-only.
 
 Find calls for tender from Greek public bodies (KIMDIS) that still accept offers, closing soonest first. Give a word from the title in Greek (a stem such as καθαρισμ matches the most) or CPV codes; given both, a tender must match both, which narrows the search. Optionally a region and a value range. Direct awards are marked, as they may take offers only from invited firms.
 
-- `keywords` (string, optional, at least 3 characters): A word, stem or phrase from the tender title, in Greek; case and accents are ignored.
+- `keywords` (string, optional, at least 3 characters): Words from the tender title, in Greek, that must all appear. Other endings of a word match too; case and accents are ignored.
 - `cpv` (array, optional): CPV codes, such as 90910000-9 for cleaning services.
 - `region` (string, optional): A region (Κρήτη), a prefecture or town (Χανιά), or a NUTS code prefix (EL43).
 - `closingWithinDays` (integer, optional): Only tenders closing within this many days; 30 by default.

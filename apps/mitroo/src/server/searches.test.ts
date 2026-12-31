@@ -3,8 +3,10 @@
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { describe, expect, it } from "vite-plus/test";
+import { describeContracts, findContracts } from "./contracts";
 import { createMitrooServer } from "./server";
 import { createSources } from "./sources";
+import { fold } from "./text";
 
 const NOW = new Date("2026-11-04T12:00:00Z");
 
@@ -26,7 +28,12 @@ function award(
   number: number,
   submissionDate: string,
   amount: number,
-  extra: Record<string, unknown> = {},
+  extra: {
+    title?: string;
+    cancelled?: boolean;
+    amendPreviousAuction?: boolean;
+    objectDetailsList?: ReturnType<typeof item>[];
+  } = {},
 ) {
   return {
     referenceNumber: `26AWRD${String(number).padStart(9, "0")}`,
@@ -40,7 +47,7 @@ function award(
         { vatNumber: "094000001", name: "ΔΟΚΙΜΑΣΤΙΚΗ ΕΝΑ ΑΕ" },
       ],
     },
-    objectDetailsList: [],
+    objectDetailsList: [] as ReturnType<typeof item>[],
     ...extra,
   };
 }
@@ -67,9 +74,11 @@ const FUEL = award(1, "2026-10-20T10:00:00", 40_322.25, {
 /** `awards` by the start of their quarter; `decisions` in one list. */
 async function connect({
   awards = {},
+  busy = false,
   decisions = [],
 }: {
-  awards?: Record<string, unknown[]>;
+  awards?: Record<string, ReturnType<typeof award>[]>;
+  busy?: boolean;
   decisions?: { issueDate: number }[];
 }) {
   const asked: Record<string, unknown>[] = [];
@@ -107,7 +116,20 @@ async function connect({
         }
         const body = JSON.parse(String(init?.body)) as Record<string, string>;
         asked.push({ ...body, path: url.pathname.split("/").at(-1) });
-        const content = awards[body.dateFrom!] ?? [];
+        if (busy) return new Response("", { status: 429 });
+        const { title = "", cpvItems } = body as {
+          title?: string;
+          cpvItems?: string[];
+        };
+        // As KIMDIS: one run of letters, and codes with their check digit.
+        const content = (awards[body.dateFrom!] ?? []).filter(
+          (found) =>
+            fold(found.title).includes(fold(title)) &&
+            (!cpvItems ||
+              found.objectDetailsList.some(({ cpvs }) =>
+                cpvs.some(({ key }) => cpvItems.includes(key)),
+              )),
+        );
         return Response.json({
           content,
           totalElements: content.length,
@@ -175,6 +197,75 @@ describe("search_contracts", () => {
     expect(
       await call("search_contracts", { uid: "6320", cpv: ["09000000"] }),
     ).toContain(FUEL.referenceNumber);
+  });
+
+  it("finds the words of a title in any form and order", async () => {
+    const { call } = await connect({
+      awards: {
+        "2026-10-01": [
+          award(1, "2026-10-20T10:00:00", 100, {
+            title: "Απόφαση προμήθειας υγρών καυσίμων",
+          }),
+          award(2, "2026-10-21T10:00:00", 100, {
+            title: "Προμήθεια γραφικής ύλης",
+          }),
+          award(3, "2026-10-22T10:00:00", 100, { title: "ΚΑΥΣΙΜΑ ΣΤΟΛΟΥ" }),
+        ],
+      },
+    });
+    expect(await call("search_contracts", { subject: "καύσιμα" })).toContain(
+      "2 award decisions",
+    );
+    expect(
+      await call("search_contracts", { subject: "καύσιμα προμήθεια" }),
+    ).toContain("1 award decision about");
+  });
+
+  it("takes a CPV code without its check digit, or with a wrong one", async () => {
+    const { call } = await connect({ awards: { "2026-10-01": [FUEL] } });
+    for (const code of ["09134100", "09134100-8", "09134100-1"]) {
+      expect(await call("search_contracts", { cpv: [code] })).toContain(
+        FUEL.referenceNumber,
+      );
+    }
+  });
+
+  it("answers with what it read when KIMDIS takes too long", async () => {
+    let clock = 0;
+    const sources = createSources({
+      fetch: async () => {
+        clock += 15_000;
+        return Response.json({
+          content: [award(clock, "2026-10-20T10:00:00", 100)],
+          totalElements: 500,
+          totalPages: 10,
+          number: 0,
+          size: 50,
+          last: false,
+        });
+      },
+    });
+    const search = await findContracts(
+      sources,
+      {
+        kind: "awards",
+        body: null,
+        contractor: null,
+        subject: "καύσιμα",
+        period: { from: "2026-10-01", to: "2026-12-31", year: null },
+      },
+      undefined,
+      () => clock,
+    );
+    expect(search).toMatchObject({ read: 3, listed: 500, complete: false });
+    expect(describeContracts(search)).toContain("Only part was read");
+  });
+
+  it("says so when KIMDIS keeps refusing", async () => {
+    const { call } = await connect({ busy: true });
+    expect(await call("search_contracts", { uid: "6320" })).toBe(
+      "KIMDIS is getting too many requests to answer right now. Ask again in a minute.",
+    );
   });
 
   it("filters amounts itself, which KIMDIS gets wrong for awards", async () => {

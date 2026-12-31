@@ -188,10 +188,10 @@ describe("createDiavgeiaClient", () => {
 
   it("reads every window and page, newest window first", async () => {
     // Decisions per window: the last one is empty, the middle one needs
-    // two pages of 100.
+    // two pages of 500.
     const totals: Record<string, number> = {
       "2025-01-01": 1,
-      "2025-07-01": 150,
+      "2025-07-01": 600,
       "2025-12-29": 0,
     };
     const [decision] = receiver.decisions;
@@ -201,9 +201,10 @@ describe("createDiavgeiaClient", () => {
       const from = /DT\((\d{4}-\d{2}-\d{2})T00/.exec(q)?.[1] ?? "";
       const page = Number(params.get("page"));
       const total = totals[from] ?? 0;
-      const count = Math.max(0, Math.min(100, total - page * 100));
+      const size = Number(params.get("size"));
+      const count = Math.max(0, Math.min(size, total - page * size));
       return Response.json({
-        info: { query: q, page, size: 100, actualSize: count, total },
+        info: { query: q, page, size, actualSize: count, total },
         decisions: Array.from({ length: count }, () => decision),
       });
     });
@@ -215,13 +216,13 @@ describe("createDiavgeiaClient", () => {
     };
 
     const all = await diavgeia.listByReceiver(search);
-    expect(all).toMatchObject({ total: 151, complete: true });
-    expect(all.decisions).toHaveLength(151);
+    expect(all).toMatchObject({ total: 601, complete: true });
+    expect(all.decisions).toHaveLength(601);
     const [firstUrl] = fetch.mock.calls[0] as unknown as [string];
     expect(new URL(firstUrl).searchParams.get("q")).toContain("2025-12-29");
 
     const capped = await diavgeia.listByReceiver(search, { maxPages: 2 });
     expect(capped).toMatchObject({ complete: false });
-    expect(capped.decisions).toHaveLength(100);
+    expect(capped.decisions).toHaveLength(500);
   });
 });

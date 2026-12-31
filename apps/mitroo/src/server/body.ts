@@ -19,7 +19,7 @@ import {
   readings,
 } from "./text";
 
-/** Up to 1,000 payments read per quarter; large bodies make more. */
+/** Up to 5,000 payments read per quarter; the largest bodies make more. */
 const MAX_PAGES_PER_QUARTER = 10;
 const PARALLEL_QUARTERS = 2;
 const TOP_RECEIVERS = 25;
@@ -92,12 +92,20 @@ function byName(organizations: DiavgeiaOrganization[], query: string) {
   // many, and reading every one takes longer.
   // Word by word, as "deya chanion" has Y by look and CH by sound.
   const asked = query.trim().split(/\s+/).map(nameReadings);
+  const whole = nameReadings(query);
   return organizations
     .filter(({ label, abbreviation }) => {
       const names = nameReadings(`${label} ${abbreviation ?? ""}`);
       return hasWords(names, asked);
     })
-    .map((organization) => ({ organization, rank: 0 }));
+    .map((organization) => ({
+      organization,
+      rank: nameReadings(organization.label).some((name) =>
+        whole.includes(name),
+      )
+        ? EXACT_NAME
+        : 0,
+    }));
 }
 
 /** Whether a name, in any reading, has every word asked for, in any of its. */
