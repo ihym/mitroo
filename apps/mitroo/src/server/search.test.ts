@@ -168,6 +168,31 @@ describe("findCompanies in GEMI", () => {
     ]);
   });
 
+  it("finds the company of a tax ID", async () => {
+    const searches: GemiCompanySearch[] = [];
+    const sources = {
+      gemi: {
+        async searchCompanies(search: GemiCompanySearch) {
+          searches.push(search);
+          return { searchResults: [company(1, "800863970", "ΔΟΚΙΜΗ ΑΕ")] };
+        },
+      },
+      withSignal() {
+        return this;
+      },
+      gemiWait: (usual: number) => usual,
+      gemiAnswered() {},
+    } as unknown as Sources;
+
+    const { matches } = await findCompanies(sources, "EL 800863970");
+
+    expect(searches).toEqual([{ afm: "800863970" }]);
+    // Found by number, so not marked as a similar name.
+    expect(matches).toEqual([
+      { afm: "800863970", name: "ΔΟΚΙΜΗ ΑΕ", detail: null },
+    ]);
+  });
+
   it("searches KIMDIS instead when GEMI fails, and says why", async () => {
     const sources = {
       gemi: {

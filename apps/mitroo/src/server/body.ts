@@ -5,7 +5,7 @@ import {
   diavgeiaBeneficiaries,
   type DiavgeiaOrganization,
 } from "@mitroo/sources/diavgeia";
-import { normalizeAfm } from "@mitroo/sources/afm";
+import { isFillerAfm, normalizeAfm } from "@mitroo/sources/afm";
 import type { BodyOverview, BodyPayments, PublicBody } from "../shared/body";
 import { PAYMENT_TYPE_ID, type OverviewPeriod } from "../shared/overview";
 import { inQuarters, isoDate, unique, within } from "./periods";
@@ -191,8 +191,9 @@ export async function loadBodyPayments(
           ? entry.expenseAmount.amount
           : 0;
       const name = entry.sponsorAFMName?.name?.replace(/\s+/g, " ").trim();
-      const afm = entry.sponsorAFMName?.afm ?? null;
-      const key = afm ?? (name ? fold(name) : null);
+      const filed = entry.sponsorAFMName?.afm ?? null;
+      const afm = filed && isFillerAfm(filed) ? null : filed;
+      const key = afm ?? (name ? fold(name) : filed);
       if (!key) continue;
       counted ||= amount !== 0;
       const receiver = receivers.get(key) ?? {

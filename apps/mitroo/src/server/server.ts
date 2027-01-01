@@ -14,7 +14,7 @@ import {
   type ServerContext,
 } from "@modelcontextprotocol/server";
 import { SourceHttpError } from "@mitroo/sources/http";
-import { normalizeAfm } from "@mitroo/sources/afm";
+import { isFillerAfm, normalizeAfm } from "@mitroo/sources/afm";
 import { isDiavgeiaAda } from "@mitroo/sources/diavgeia";
 import { isKimdisReference } from "@mitroo/sources/kimdis";
 import { z } from "zod";
@@ -204,14 +204,11 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       const scoped = sources.withSignal(ctx.mcpReq.signal);
       const report = progress(ctx);
 
-      let afm: string | null;
-      if (afmInput !== undefined) {
-        afm = normalizeAfm(afmInput);
-        if (!afm) {
-          return failure(
-            `"${afmInput}" is not a valid Greek tax ID (ΑΦΜ): its check digit does not match, so no register was asked.`,
-          );
-        }
+      let afm = normalizeAfm(afmInput ?? name ?? "");
+      if (afm) {
+        // Given either way, a tax ID needs no search.
+      } else if (afmInput !== undefined) {
+        return invalidAfm(afmInput);
       } else if (name !== undefined) {
         const resolved = await resolveName(server, scoped, name, ctx, {
           report,
@@ -220,6 +217,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
         if ("ask" in resolved) return resolved.ask;
         if ("result" in resolved) return forHost(server, ctx, resolved.result);
         afm = resolved.afm;
+        if (isFillerAfm(afm)) return invalidAfm(afm);
       } else {
         return failure("Give the company's tax ID (afm) or its name.");
       }
@@ -247,7 +245,10 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       description:
         "Find Greek companies by name and return their tax IDs (ΑΦΜ), to pass to company_overview or compare_companies. Searches the GEMI register when a key is configured, otherwise the contractors named in public contracts.",
       inputSchema: z.strictObject({
-        name: z.string().min(3).describe("Part of the company's name."),
+        name: z
+          .string()
+          .min(3)
+          .describe("Part of the company's name, or its tax ID (ΑΦΜ)."),
       }),
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
@@ -435,9 +436,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
     async ({ afm: input, refresh = false }, ctx): Promise<CallToolResult> => {
       const afm = normalizeAfm(input);
       if (!afm) {
-        return failure(
-          `"${input}" is not a valid Greek tax ID (ΑΦΜ): its check digit does not match, so no register was asked.`,
-        );
+        return invalidAfm(input);
       }
       const scoped = sources.withSignal(ctx.mcpReq.signal);
       const { result, asOf } = await trackLookup(refresh, () =>
@@ -482,9 +481,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
     async ({ afm: input, refresh = false }, ctx): Promise<CallToolResult> => {
       const afm = normalizeAfm(input);
       if (!afm) {
-        return failure(
-          `"${input}" is not a valid Greek tax ID (ΑΦΜ): its check digit does not match, so no register was asked.`,
-        );
+        return invalidAfm(input);
       }
       const scoped = sources.withSignal(ctx.mcpReq.signal);
       const { result, asOf } = await trackLookup(refresh, () =>
@@ -763,13 +760,15 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       if (contractor && kind === "tenders") {
         return failure("A call for tender has no contractor yet.");
       }
+      const { minAmount = 0, maxAmount = Infinity } = filters;
+      if (minAmount > maxAmount) {
+        return failure("minAmount must not be above maxAmount.");
+      }
       const period = searchPeriod(from, to, today());
       if (typeof period === "string") return failure(period);
       const afm = contractor ? normalizeAfm(contractor) : null;
       if (contractor && !afm && /^[\d\s]+$/.test(contractor)) {
-        return failure(
-          `"${contractor}" is not a valid Greek tax ID (ΑΦΜ): its check digit does not match, so no register was asked.`,
-        );
+        return invalidAfm(contractor);
       }
       const scoped = sources.withSignal(ctx.mcpReq.signal);
       const report = progress(ctx);
@@ -888,11 +887,9 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       }
       const period = searchPeriod(from, to, today());
       if (typeof period === "string") return failure(period);
-      const receiverAfm = receiver ? normalizeAfm(receiver) : undefined;
-      if (receiverAfm === null) {
-        return failure(
-          `"${receiver}" is not a valid Greek tax ID (ΑΦΜ): its check digit does not match, so no register was asked.`,
-        );
+      const receiverAfm = normalizeAfm(receiver ?? "") ?? undefined;
+      if (receiver && !receiverAfm) {
+        return invalidAfm(receiver);
       }
       const scoped = sources.withSignal(ctx.mcpReq.signal);
       const checked = codes.length
@@ -994,6 +991,10 @@ export function createMitrooServer(options: ServerOptions): McpServer {
         return failure(
           "Give a word from the title or CPV codes: KIMDIS lists thousands of open tenders a month.",
         );
+      }
+      const { minValue = 0, maxValue = Infinity } = filters;
+      if (minValue > maxValue) {
+        return failure("minValue must not be above maxValue.");
       }
       const { result, asOf } = await trackLookup(refresh, () =>
         findOpenTenders(
@@ -1382,6 +1383,14 @@ function isComplete(overview: CompanyOverview): boolean {
 
 function text(message: string): CallToolResult {
   return { content: [{ type: "text", text: message }] };
+}
+
+function invalidAfm(input: string): CallToolResult {
+  return failure(
+    isFillerAfm(input)
+      ? `"${input}" is no one's tax ID (ΑΦΜ): public bodies and GEMI write it when they have none, so what is filed under it belongs to many. No register was asked.`
+      : `"${input}" is not a valid Greek tax ID (ΑΦΜ): its check digit does not match, so no register was asked.`,
+  );
 }
 
 function failure(text: string): CallToolResult {

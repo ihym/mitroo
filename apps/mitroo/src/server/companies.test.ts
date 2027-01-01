@@ -19,8 +19,10 @@ const LISTS: Record<string, Record<string, unknown>[]> = {
     { id: "21", descr: "ΛΑΣΙΘΙΟΥ" },
     // An old one, which no municipality is in.
     { id: "54", descr: "ΑΘΗΝΩΝ" },
+    { id: "0", descr: "Inadequate Info" },
   ],
   municipalities: [
+    { id: "0", descr: "Inadequate Info", prefectureId: "0" },
     { id: "1", descr: "ΧΙΟΥ / ΧΙΟΥ", prefectureId: "51" },
     { id: "2", descr: "ΟΙΝΟΥΣΣΩΝ / ΧΙΟΥ", prefectureId: "51" },
     { id: "3", descr: "ΑΘΗΝΑΙΩΝ / ΚΕΝΤΡΙΚΟΥ ΤΟΜΕΑ ΑΘΗΝΩΝ", prefectureId: "5" },
@@ -173,6 +175,7 @@ describe.each([
   it("names the closest places instead of using a prefecture no longer kept", async () => {
     const answer = await list(await open(), { places: ["Αθήνα"] });
     expect(answer).toContain("Close to it: ΑΘΗΝΑΙΩΝ");
+    expect(answer).not.toContain("Inadequate Info");
   });
 });
 

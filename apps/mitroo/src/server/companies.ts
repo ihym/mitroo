@@ -69,7 +69,10 @@ export async function listCompanies(
     const prefectures = (await gemi.listMetadata("prefectures")).filter(
       // Four old ones have none, and companies there are filed under both the
       // old and the new: ΑΘΗΝΩΝ has 12,000 active and ΑΤΤΙΚΗΣ 347,000.
-      ({ id }) => municipalities.some((entry) => isIn(entry, id)),
+      // One more, "Inadequate Info", is for companies whose place is unknown.
+      ({ id, descr }) =>
+        descr !== "Inadequate Info" &&
+        municipalities.some((entry) => isIn(entry, id)),
     );
     const names: string[] = [];
     for (const place of input.places) {

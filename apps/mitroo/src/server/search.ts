@@ -98,7 +98,11 @@ async function findInGemi(gemi: Gemi, name: string): Promise<CompanyMatch[]> {
   // brings Σ.ΚΡΟΜΜΥΔΑΣ, ahead of Skroutz itself. Read a full page and rank
   // it here (matchRank); of names as close, active companies come first and
   // sole traders last.
-  const { searchResults } = await gemi.searchCompanies({ name });
+  // A tax ID typed as the name finds its company.
+  const afm = normalizeAfm(name);
+  const { searchResults } = await gemi.searchCompanies(
+    afm ? { afm } : { name },
+  );
   const ranked = new Map<
     string,
     { match: CompanyMatch; rank: number; tie: number }
@@ -110,7 +114,7 @@ async function findInGemi(gemi: Gemi, name: string): Promise<CompanyMatch[]> {
     const latin = [...(company.coNamesEn ?? []), ...(company.coTitlesEn ?? [])];
     const names = [company.coNameEl, ...titles, ...latin];
     const ranks: number[] = names.map((other) => matchRank(name, other));
-    const rank = Math.min(...ranks);
+    const rank = afm ? 0 : Math.min(...ranks);
     // Show the trading name, which people know a firm by, and the name that
     // matched when it was neither: the model cannot tell otherwise why a
     // match came first.
@@ -189,17 +193,21 @@ async function findInKimdis(
   kimdis: KimdisClient,
   name: string,
 ): Promise<CompanyMatch[]> {
-  // KIMDIS caps contractor names in searches at 30 characters.
-  const page = await kimdis.searchContracts({
-    contractorName: name.slice(0, 30),
-  });
+  const asked = normalizeAfm(name);
+  const page = await kimdis.searchContracts(
+    asked
+      ? { vatNumber: asked }
+      : // KIMDIS caps contractor names in searches at 30 characters.
+        { contractorName: name.slice(0, 30) },
+  );
   const found = new Map<string, CompanyMatch>();
   for (const contract of page.content) {
     // Joint contracts list every partner, so keep only the names that match.
     for (const member of contract.contractingDataDetails
       ?.contractingMembersDataList ?? []) {
       const afm = member.vatNumber && normalizeAfm(member.vatNumber);
-      if (afm && member.name && matchRank(name, member.name) < SIMILAR) {
+      if (!afm || !member.name) continue;
+      if (asked ? afm === asked : matchRank(name, member.name) < SIMILAR) {
         found.set(afm, { name: member.name, afm, detail: null });
       }
     }

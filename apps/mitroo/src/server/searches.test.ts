@@ -33,6 +33,9 @@ function award(
     cancelled?: boolean;
     amendPreviousAuction?: boolean;
     objectDetailsList?: ReturnType<typeof item>[];
+    contractingDataDetails?: {
+      contractingMembersDataList: { vatNumber: string; name: string }[];
+    };
   } = {},
 ) {
   return {
@@ -181,6 +184,26 @@ describe("search_contracts", () => {
       organizations: ["6320"],
       procedureType: "6",
     });
+  });
+
+  it("gives no tax ID to a contractor filed under a filler", async () => {
+    const { call } = await connect({
+      awards: {
+        "2026-10-01": [
+          award(2, "2026-10-20T10:00:00", 100, {
+            contractingDataDetails: {
+              contractingMembersDataList: [
+                { vatNumber: "000000000", name: "ΔΟΚΙΜΑΣΤΙΚΗ ΔΥΟ ΑΕ" },
+              ],
+            },
+          }),
+          FUEL,
+        ],
+      },
+    });
+    const text = await call("search_contracts", { body: "Δήμος Δοκιμής" });
+    expect(text).toContain("to ΔΟΚΙΜΑΣΤΙΚΗ ΔΥΟ ΑΕ,");
+    expect(text).toContain("to ΔΟΚΙΜΑΣΤΙΚΗ ΕΝΑ ΑΕ (ΑΦΜ 094000001)");
   });
 
   it("looks for the subject in the items, as titles say little", async () => {

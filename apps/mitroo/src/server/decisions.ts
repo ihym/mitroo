@@ -1,6 +1,7 @@
 // Searching every kind of decision on Diavgeia, not only payments: by body,
 // type, receiver and words, in the subject or in the document itself.
 
+import { isFillerAfm } from "@mitroo/sources/afm";
 import {
   diavgeiaDateWindows,
   diavgeiaMoney,
@@ -166,7 +167,10 @@ export function describeDecisions(search: DecisionSearch): string {
           `to ${receivers
             .slice(0, MAX_RECEIVERS)
             .map(({ name, afm }) =>
-              [name?.replace(/\s+/g, " ").trim(), afm && `(ΑΦΜ ${afm})`]
+              [
+                name?.replace(/\s+/g, " ").trim(),
+                afm && !isFillerAfm(afm) && `(ΑΦΜ ${afm})`,
+              ]
                 .filter(Boolean)
                 .join(" "),
             )

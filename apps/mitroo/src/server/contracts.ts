@@ -1,6 +1,7 @@
 // Searching KIMDIS by who buys, who sells, how, what and for how much: award
 // decisions, contracts or calls for tender, with the price of each item.
 
+import { isFillerAfm } from "@mitroo/sources/afm";
 import {
   KIMDIS_PROCEDURES,
   type KimdisAward,
@@ -59,6 +60,8 @@ export interface ContractFilters {
 
 interface Party {
   key: string;
+  /** A contractor's tax ID, if it has one. */
+  afm?: string;
   name: string;
 }
 
@@ -271,8 +274,10 @@ function contractorsOf(act: KimdisAward | KimdisContract): Party[] {
   return unique(
     members.flatMap(({ vatNumber, name }) => {
       const label = name?.replace(/\s+/g, " ").trim();
-      const key = vatNumber?.trim() || (label && fold(label));
-      return key ? [{ key, name: label || key }] : [];
+      const filed = vatNumber?.trim();
+      const afm = filed && !isFillerAfm(filed) ? filed : undefined;
+      const key = afm ?? (label && fold(label));
+      return key ? [{ key, afm, name: label || key }] : [];
     }),
     (party) => party.key,
   );
@@ -340,7 +345,7 @@ export function describeContracts(search: ContractSearch, page = 1): string {
               ? [{ party: act.contractors[0]!, act }]
               : [],
           ),
-          (party) => `${party.name} (ΑΦΜ ${party.key})`,
+          contractorName,
         )
       : null,
     body
@@ -398,6 +403,10 @@ function topParties(
     .join("; ")}.`;
 }
 
+function contractorName({ name, afm }: Party): string {
+  return afm ? `${name} (ΑΦΜ ${afm})` : name;
+}
+
 function line(act: Act, filters: ContractFilters): string {
   const facts = [
     act.date,
@@ -406,7 +415,7 @@ function line(act: Act, filters: ContractFilters): string {
     act.contractors.length > 0 &&
       `to ${act.contractors
         .slice(0, MAX_ITEMS)
-        .map(({ name, key }) => `${name} (ΑΦΜ ${key})`)
+        .map(contractorName)
         .join(" and ")}${
         act.contractors.length > MAX_ITEMS
           ? ` and ${act.contractors.length - MAX_ITEMS} more`

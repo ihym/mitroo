@@ -447,6 +447,25 @@ describe("mitroo MCP server", () => {
     expect(text(result)).toMatch(/not a valid Greek tax ID/);
   });
 
+  it("gives no company the payments filed under a filler tax ID", async () => {
+    const client = await connect();
+    const result = await client.callTool({
+      name: "company_overview",
+      arguments: { afm: "099999999" },
+    });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toMatch(/no one's tax ID/);
+  });
+
+  it("takes a tax ID given as the name", async () => {
+    const client = await connect();
+    const result = await client.callTool({
+      name: "company_overview",
+      arguments: { name: AFM },
+    });
+    expect(result.structuredContent).toMatchObject({ afm: AFM });
+  });
+
   it("finds companies among KIMDIS contractors without a GEMI key", async () => {
     const client = await connect();
 

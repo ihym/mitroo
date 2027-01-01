@@ -153,6 +153,15 @@ describe("open_tenders", () => {
     expect(text?.text).toContain("before the region was applied");
   });
 
+  it("refuses a value range that holds nothing", async () => {
+    const { client } = await connect();
+    const result = await client.callTool({
+      name: "open_tenders",
+      arguments: { keywords: "καθαρισμ", minValue: 2, maxValue: 1 },
+    });
+    expect(result.isError).toBe(true);
+  });
+
   it("asks for keywords or CPV codes instead of listing everything", async () => {
     const { client, requests } = await connect();
 
