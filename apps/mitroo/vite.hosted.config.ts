@@ -1,18 +1,22 @@
+import { execFileSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { defineConfig, type Plugin } from "vite-plus";
 import { createAadeClient } from "../../packages/sources/src/aade";
+import packageJson from "./package.json" with { type: "json" };
 
 const OUTPUT = ".vercel/output";
+const FUNCTION = `${OUTPUT}/functions/mcp.func`;
+const CANVAS = "@napi-rs/canvas";
 
 // Builds the hosted mitroo (src/server/hosted.ts) in the layout Vercel
-// deploys as it is: https://vercel.com/docs/build-output-api. Everything is
-// bundled in, and the widget, built before it, is copied beside it.
+// deploys as it is: https://vercel.com/docs/build-output-api. Everything but
+// the canvas is bundled in, and the widget, built before it, is copied beside it.
 export default defineConfig({
   plugins: [vercelOutput()],
-  ssr: { noExternal: true },
+  ssr: { noExternal: true, external: [CANVAS] },
   build: {
     ssr: "src/server/hosted.ts",
-    outDir: `${OUTPUT}/functions/mcp.func`,
+    outDir: FUNCTION,
     target: "node24",
     emptyOutDir: true,
     rolldownOptions: { output: { entryFileNames: "index.mjs" } },
@@ -50,6 +54,17 @@ function vercelOutput(): Plugin {
       );
     },
     async closeBundle() {
+      // Native code, so it cannot be bundled, and Vercel runs Linux.
+      const version = packageJson.optionalDependencies[CANVAS];
+      execFileSync(
+        "npm",
+        [
+          ...["install", `${CANVAS}@${version}`, "--prefix", FUNCTION],
+          ...["--os=linux", "--cpu=x64", "--libc=glibc"],
+          ...["--no-save", "--ignore-scripts", "--no-audit", "--no-fund"],
+        ],
+        { stdio: "inherit" },
+      );
       await mkdir(OUTPUT, { recursive: true });
       await writeFile(
         `${OUTPUT}/config.json`,

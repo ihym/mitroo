@@ -1021,7 +1021,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
     {
       title: "Read a public document",
       description:
-        "Get the text of a public document to read, quote or summarise: a Diavgeia decision by its ΑΔΑ (such as 9ΒΨΜ46ΜΠΤΜ-ΔΡΘ), a KIMDIS act by its ΑΔΑΜ (such as 26SYMV017126952 for a contract or 26PROC020113355 for a tender notice), or a GEMI filing by the company's GEMI number and the filing's ΚΑΚ, which is how to read a company's financial statements. Other tools' answers give these ids. Long documents come in parts; ask for the next with fromPage, or pass find to get only the pages about something.",
+        "Get the text of a public document to read, quote or summarise: a Diavgeia decision by its ΑΔΑ (such as 9ΒΨΜ46ΜΠΤΜ-ΔΡΘ), a KIMDIS act by its ΑΔΑΜ (such as 26SYMV017126952 for a contract or 26PROC020113355 for a tender notice), or a GEMI filing by the company's GEMI number and the filing's ΚΑΚ, which is how to read a company's financial statements. Other tools' answers give these ids. Long documents come in parts; ask for the next with fromPage, or pass find to get only the pages about something. Pages that are scans come as pictures to read.",
       inputSchema: z.strictObject({
         ada: z.string().optional().describe("A Diavgeia decision's ΑΔΑ."),
         adam: z.string().optional().describe("A KIMDIS act's ΑΔΑΜ."),
@@ -1074,12 +1074,21 @@ export function createMitrooServer(options: ServerOptions): McpServer {
           "Give a Diavgeia ΑΔΑ (such as 9ΒΨΜ46ΜΠΤΜ-ΔΡΘ), a KIMDIS ΑΔΑΜ (such as 26SYMV017126952), or a GEMI number with a filing's ΚΑΚ.",
         );
       }
-      return text(
-        await readDocument(sources.withSignal(ctx.mcpReq.signal), document, {
-          fromPage,
-          find,
-        }),
+      const read = await readDocument(
+        sources.withSignal(ctx.mcpReq.signal),
+        document,
+        { fromPage, find },
       );
+      return {
+        content: [
+          { type: "text", text: read.text },
+          ...read.pictures.map(({ jpeg }) => ({
+            type: "image" as const,
+            data: Buffer.from(jpeg).toString("base64"),
+            mimeType: "image/jpeg",
+          })),
+        ],
+      };
     },
   );
 

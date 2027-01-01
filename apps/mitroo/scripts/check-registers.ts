@@ -27,7 +27,7 @@ const range = { from: day(60), to: day(0) };
 
 async function open(id: DocumentId | undefined) {
   if (!id) throw new Error("nothing to open");
-  const text = await readDocument(sources, id);
+  const { text } = await readDocument(sources, id);
   if (!text.includes("<<<document") && !text.includes("no text layer")) {
     throw new Error("the document did not open");
   }
