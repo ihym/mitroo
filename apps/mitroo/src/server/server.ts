@@ -169,7 +169,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       title: "Company overview",
       description:
         "Look up a Greek company by tax ID (ΑΦΜ) or name: its GEMI registration and the financial statements it filed (for turnover and profit, read one with read_document), the public contracts it signed (KIMDIS), the public payments it received (Diavgeia), and whether ΑΑΔΕ lists it with overdue debts over 150.000 € to the State or to e-ΕΦΚΑ (social security). Contracts and payments cover the last 12 months unless a year is given.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         afm: z
           .string()
           .optional()
@@ -246,7 +246,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       title: "Find a company",
       description:
         "Find Greek companies by name and return their tax IDs (ΑΦΜ), to pass to company_overview or compare_companies. Searches the GEMI register when a key is configured, otherwise the contractors named in public contracts.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         name: z.string().min(3).describe("Part of the company's name."),
       }),
       annotations: { readOnlyHint: true, openWorldHint: true },
@@ -270,7 +270,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       title: "List companies by filters",
       description:
         "Count and list the companies in GEMI, the Greek business register, by any mix of place, main activity, legal form, status and founding date, such as the active construction companies in Chios founded since 2025. To look for a company by its name use find_company. Needs a GEMI key.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         places: z
           .array(z.string().min(2))
           .max(20)
@@ -343,7 +343,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       title: "Find a person's name in companies",
       description:
         "Find the Greek companies whose GEMI record names a person, as director, manager, partner or sole trader, now or in the past. Namesakes cannot be told apart. Needs a GEMI key. Each company is checked in GEMI, 8 a minute, so a common name may take more than one call.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         name: z
           .string()
           .min(4)
@@ -377,7 +377,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       title: "Company branches",
       description:
         "The branches of a company in the GEMI register, by the GEMI numbers its overview lists.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         arGemi: z
           .array(z.number().int().positive())
           .min(1)
@@ -420,7 +420,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       title: "Company ownership",
       description:
         "Who owns a Greek company, by tax ID (ΑΦΜ): its current partners and shareholders in GEMI, and for each partner that is a company, that company's own partners, up to three levels. People end a branch; find_person looks for other companies naming them. GEMI lists partners for ΙΚΕ, ΕΠΕ and partnerships; for an ΑΕ it usually lists only the board. Use find_company first if you only have a name.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         afm: z
           .string()
           .describe("The company's nine-digit Greek tax ID (ΑΦΜ)."),
@@ -465,7 +465,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       title: "Related companies",
       description:
         "Which companies a group has: starting from one Greek company, by tax ID (ΑΦΜ), the other companies in GEMI that list the same partners, managers or partner companies, with the share each holds. GEMI does not record groups, so this is what the companies have in common. Needs a GEMI key. Each company is checked in GEMI, 8 a minute, so a large group may take more than one call.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         afm: z
           .string()
           .describe(
@@ -515,7 +515,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       title: "Compare companies",
       description:
         "Set 2 to 4 Greek companies side by side by tax ID (ΑΦΜ): GEMI registration, public contracts and their largest authority, finalised public payments and their largest payer. Covers the last 12 months unless a year is given. Use find_company first if you only have names.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         afms: z
           .array(z.string())
           .min(2)
@@ -586,7 +586,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       title: "Who a public body pays",
       description:
         "Who a Greek public body (ministry, municipality, hospital, university and so on) paid, from its finalised payments on Diavgeia, ranked by receiver. Find the body by name, abbreviation or tax ID (ΑΦΜ). Covers the last 12 months unless a year is given.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         body: z
           .string()
           .min(3)
@@ -671,7 +671,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       title: "Search public contracts and awards",
       description:
         "List and total what Greek public bodies buy, from KIMDIS: award decisions, contracts or calls for tender, by any mix of public body, contractor, procedure (such as direct awards), subject, CPV code, amount and dates. Gives the sums, the contractors with the most, and each act's items with quantity and price per unit, largest first. Covers the last 12 months unless dates are given. Use it for questions such as all the direct awards of a municipality, who sells fuel to hospitals, or prices that look out of line. For tenders still accepting offers use open_tenders.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         kind: z
           .enum(PROCUREMENT_KINDS)
           .optional()
@@ -813,7 +813,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       title: "Search public bodies' decisions",
       description:
         "Search every kind of decision Greek public bodies publish on Diavgeia, by any mix of public body, type, receiver, words and dates: hirings and appointments, awards, budgets, grants, circulars, payments and the rest. Can look inside the documents, not only in their subjects. Counts all that match and lists them latest first, with amounts and receivers. Covers the last 12 months unless dates are given. For awards and contracts with item prices use search_contracts; for totals of who a body paid use public_body.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         body: z
           .string()
           .min(3)
@@ -940,7 +940,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       title: "Open tenders",
       description:
         "Find calls for tender from Greek public bodies (KIMDIS) that still accept offers, closing soonest first. Give a word from the title in Greek (a stem such as καθαρισμ matches the most) or CPV codes; given both, a tender must match both, which narrows the search. Optionally a region and a value range. Direct awards are marked, as they may take offers only from invited firms.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         keywords: z
           .string()
           .min(3)
@@ -1017,7 +1017,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       title: "Read a public document",
       description:
         "Get the text of a public document to read, quote or summarise: a Diavgeia decision by its ΑΔΑ (such as 9ΒΨΜ46ΜΠΤΜ-ΔΡΘ), a KIMDIS act by its ΑΔΑΜ (such as 26SYMV017126952 for a contract or 26PROC020113355 for a tender notice), or a GEMI filing by the company's GEMI number and the filing's ΚΑΚ, which is how to read a company's financial statements. Other tools' answers give these ids. Long documents come in parts; ask for the next with fromPage, or pass find to get only the pages about something.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         ada: z.string().optional().describe("A Diavgeia decision's ΑΔΑ."),
         adam: z.string().optional().describe("A KIMDIS act's ΑΔΑΜ."),
         arGemi: z
@@ -1085,7 +1085,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
       title: "Follow a procurement",
       description:
         "Follow one public procurement from start to end through KIMDIS, from any of its acts' ΑΔΑΜ: the request for funds, the tender notice, the award, the contract and its amendments, and the payment orders, in date order with amounts and contractors. Other tools' answers give these ids.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         adam: z
           .string()
           .describe(

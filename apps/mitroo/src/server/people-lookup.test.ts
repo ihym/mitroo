@@ -17,7 +17,9 @@ import {
   entriesOf,
   isFullName,
   LOOKUP_ASSET,
+  namesFather,
   namesPerson,
+  sameWrittenName,
 } from "./people-lookup";
 import { createLookupLoader, createSurnamesLoader } from "./people-lookup-file";
 import { type LookupPart, readPart } from "./people-register";
@@ -105,6 +107,28 @@ describe("the people lookup", () => {
 
   it("refuses a file that is cut short", () => {
     expect(() => decodeLookup(fileOf(company(1)).subarray(0, 200))).toThrow();
+  });
+
+  it.each([
+    ["ΔΟΚΙΜΑΣΤΙΚΟΣ ΓΕΩΡΓΙΟΣ ΠΕΤΡΟΣ", "Γεώργιος Δοκιμαστικός", false],
+    ["ΔΟΚΙΜΑΣΤΙΚΟΣ ΠΕΤΡΟΣ ΓΕΩΡΓΙΟΣ", "Γεώργιος Δοκιμαστικός", true],
+    ["ΔΟΚΙΜΑΣΤΙΚΟΣ ΓΕΩΡΓΙΟΣ ΓΕΩΡΓΙΟΣ", "Δοκιμαστικός Γεώργιος", false],
+    // Nothing says whose name it is without a third word.
+    ["ΓΕΩΡΓΙΟΣ ΔΟΚΙΜΑΣΤΙΚΟΣ", "Δοκιμαστικός Γεώργιος", false],
+    // The son, when the father was asked for.
+    ["ΔΟΚΙΜΑΣΤΙΚΟΣ ΠΕΤΡΟΣ ΓΕΩΡΓΙΟΣ", "Δοκιμαστικός Γεώργιος Πέτρος", true],
+    ["ΔΟΚΙΜΑΣΤΙΚΟΣ ΓΕΩΡΓΙΟΣ ΠΕΤΡΟΣ", "Δοκιμαστικός Γεώργιος Πέτρος", false],
+    ["ΔΟΚΙΜΑΣΤΙΚΟΣ ΓΕΩΡΓΙΟΣ ΠΕΤΡΟΣ", "Γεώργιος Πέτρος Δοκιμαστικός", false],
+  ])("knows whether %s has only a father called %s", (held, asked, father) => {
+    expect(namesPerson(held, asked)).toBe(true);
+    expect(namesFather(held, asked)).toBe(father);
+  });
+
+  it("does not take a father for the son of the same names", () => {
+    const son = "ΔΟΚΙΜΑΣΤΙΚΟΣ ΓΕΩΡΓΙΟΣ ΠΕΤΡΟΣ";
+    expect(sameWrittenName(son, son)).toBe(true);
+    expect(sameWrittenName(son, "ΔΟΚΙΜΑΣΤΙΚΟΣ  ΓΕΩΡΓΙΟΣ")).toBe(true);
+    expect(sameWrittenName(son, "ΔΟΚΙΜΑΣΤΙΚΟΣ ΠΕΤΡΟΣ ΓΕΩΡΓΙΟΣ")).toBe(false);
   });
 
   it("tells a whole name from part of one", () => {

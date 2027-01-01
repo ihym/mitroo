@@ -21,7 +21,7 @@ import {
   sameName,
   shareOf,
 } from "./ownership";
-import { isFullName, namesPerson } from "./people-lookup";
+import { isFullName, sameWrittenName } from "./people-lookup";
 import type { LoadLookup } from "./people-lookup-file";
 import type { Sources } from "./sources";
 
@@ -181,7 +181,7 @@ function relate(
       (holder) =>
         holder.kind === kind &&
         (kind === "person"
-          ? namesPerson(holder.name, name)
+          ? sameWrittenName(holder.name, name)
           : companyKey(holder.name) === companyKey(name)),
     );
     return same ? [{ name, kind, share: same.share }] : [];

@@ -316,6 +316,7 @@ function roleOf(match: PersonMatch): string {
     match.current
       ? match.since && `από ${formatDate(match.since)}`
       : `παλαιότερα, έως ${until}`,
+    match.byFather && "ταιριάζει μόνο το πατρώνυμο",
   ]
     .filter(Boolean)
     .join(" · ");

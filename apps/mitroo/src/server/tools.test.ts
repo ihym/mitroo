@@ -34,6 +34,8 @@ it.each(tools.map((tool) => [tool.name, tool] as const))(
       readOnlyHint: true,
       openWorldHint: true,
     });
+    // Dropped in silence, a misnamed filter answers another question.
+    expect(tool.inputSchema.additionalProperties).toBe(false);
     const properties = Object.entries(tool.inputSchema.properties ?? {});
     for (const [name, schema] of properties) {
       expect(schema, `${name} needs a description`).toHaveProperty(

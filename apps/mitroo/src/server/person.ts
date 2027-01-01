@@ -10,7 +10,7 @@ import type { CompanyMatch } from "../shared/search";
 import { checkCompanies, deadlineIn } from "./company-checks";
 import { describeError } from "./errors";
 import { shareOf } from "./ownership";
-import { isFullName, namesPerson } from "./people-lookup";
+import { isFullName, namesFather, namesPerson } from "./people-lookup";
 import type { LoadLookup, LoadSurnames } from "./people-lookup-file";
 import type { Gemi, Sources } from "./sources";
 import { readings } from "./text";
@@ -101,12 +101,15 @@ async function findRoles(
 
     const candidates = await lookup.candidates(name);
     const matches: PersonMatch[] = [];
+    // Those who only have the father's name do not take the others' places.
+    const isFull = () =>
+      matches.filter((match) => !match.byFather).length >= MAX_MATCHES;
     const { checked, failure } = await checkCompanies(
       gemi,
       candidates,
       deadline,
       (company) => matches.push(...rolesIn(company, name, today)),
-      () => matches.length >= MAX_MATCHES,
+      isFull,
     );
     if (candidates.length) sources.gemiAnswered(checked > 0);
     if (candidates.length && !checked) {
@@ -122,11 +125,13 @@ async function findRoles(
       asOf: lookup.header.completeAsOf ?? lookup.header.startedAt,
       possible: candidates.length,
       checked,
-      full: matches.length >= MAX_MATCHES,
+      full: isFull(),
       matches: matches
+        .sort((a, b) => Number(a.byFather) - Number(b.byFather))
         .slice(0, MAX_MATCHES)
         .sort(
           (a, b) =>
+            Number(a.byFather) - Number(b.byFather) ||
             Number(b.current) - Number(a.current) ||
             a.person.localeCompare(b.person, "el") ||
             a.company.name.localeCompare(b.company.name, "el"),
@@ -160,6 +165,7 @@ function rolesIn(
       // Several roles in one company: the current ones speak for it.
       matches.set(person, {
         person,
+        byFather: namesFather(person, name),
         roles: entry.role ? [entry.role] : [],
         since,
         until,
@@ -288,14 +294,22 @@ export function describePerson(search: PersonSearch): string {
           : `Checked only in part: ${roles.checked} of the ${roles.possible} companies that may name them, since GEMI answers 8 requests a minute. Others may be missing. Tell the person; asking again in a minute checks more, and the father's name narrows it down.`,
       );
     }
+    const own = roles.matches.filter((match) => !match.byFather);
+    const byFather = roles.matches.filter((match) => match.byFather);
     lines.push(
-      ...(roles.matches.length
-        ? roles.matches.map(describeMatch)
+      ...(own.length
+        ? own.map(describeMatch)
         : [
             left
               ? "None found so far."
               : "None found. GEMI writes official first names, and may not list the father's name given.",
           ]),
+      ...(byFather.length
+        ? [
+            "Only the father's name fits here, so these are most likely other people. Leave them out unless the person asks:",
+            ...byFather.map(describeMatch),
+          ]
+        : []),
       `The companies to check come from a reading of the register from ${roles.asOf.slice(0, 10)}; someone added to a company in the last days may be missing. Roles and dates are GEMI's own.`,
     );
   }

@@ -131,6 +131,14 @@ describe("related companies", () => {
     expect(related).toEqual([]);
   });
 
+  it("does not take a father for the son of the same names", async () => {
+    const { related } = await setUp([
+      company(1, [person("ΔΟΚΙΜΑΣΤΙΚΟΣ ΝΙΚΟΛΑΟΣ ΠΕΤΡΟΣ")]),
+      company(2, [person("ΔΟΚΙΜΑΣΤΙΚΟΣ ΠΕΤΡΟΣ ΝΙΚΟΛΑΟΣ")]),
+    ]).find();
+    expect(related).toEqual([]);
+  });
+
   it("says when one company is a partner in the other", async () => {
     const { related } = await setUp([
       company(1, [person(MARIA)], { coNameEl: "ΑΛΦΑ ΔΟΚΙΜΗ Ε.Ε." }),

@@ -37,6 +37,8 @@ export interface PersonSearch {
 /** One name in one company; the same name elsewhere may be someone else. */
 export interface PersonMatch {
   person: string;
+  /** Only the father's name fits the one asked for: likely someone else. */
+  byFather: boolean;
   roles: string[];
   since: string | null;
   until: string | null;

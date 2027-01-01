@@ -6,7 +6,7 @@
 // (api-docs-key) is refused; support@uhc.gr raises a key's limit.
 
 import { z } from "zod";
-import { readJson, send, type TransportOptions } from "./http";
+import { readJson, send, SourceHttpError, type TransportOptions } from "./http";
 
 const SOURCE = "GEMI";
 export const GEMI_BASE_URL =
@@ -18,7 +18,13 @@ export const GEMI_MAX_PAGE_SIZE = 200;
 // prefecture), and one such record must not sink a whole search.
 const codeSchema = z.object({
   id: z.number().nullish(),
-  descr: z.string().nullish(),
+  // What GEMI writes for a municipality it does not know.
+  descr: z
+    .string()
+    .nullish()
+    .transform((descr) =>
+      descr?.startsWith("Inadequate Info") ? null : descr,
+    ),
 });
 
 /** GEMI fills a legal entity's personName with spaces; read as no name. */
@@ -270,6 +276,16 @@ export function createGemiClient(options: GemiClientOptions) {
       const { url, response } = await get(
         `/companies?${gemiSearchParams(search)}`,
       );
+      // An empty 404 is how GEMI says that nothing matches (checked 1 January
+      // 2027); a wrong address answers with a page.
+      if (response.status === 404) {
+        const body = await response.text();
+        if (body) throw new SourceHttpError(SOURCE, 404, url, body);
+        return {
+          searchMetadata: { totalCount: 0, resultsOffset: 0, resultsSize: 0 },
+          searchResults: [],
+        };
+      }
       return searchResultSchema.parse(await readJson(SOURCE, url, response));
     },
 

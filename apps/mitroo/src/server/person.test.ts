@@ -172,6 +172,22 @@ describe("directors, managers and partners", () => {
     expect(getCompany.mock.calls.length).toBeLessThan(60);
   });
 
+  it("keeps those whose father has the name last, and out of the 50", async () => {
+    const search = await setUp([
+      ...Array.from({ length: 60 }, (_, n) =>
+        company(n + 2, person("ΔΟΚΙΜΑΣΤΙΚΟΣ ΑΝΔΡΕΑΣ ΓΕΩΡΓΙΟΣ")),
+      ),
+      company(1, person("ΔΟΚΙΜΑΣΤΙΚΟΣ ΓΕΩΡΓΙΟΣ ΠΕΤΡΟΣ")),
+    ]).find();
+    expect(search.roles).toMatchObject({ full: false, checked: 61 });
+    const [own, others] = describePerson(search).split(
+      "Only the father's name fits",
+    );
+    expect(own).toContain("ΔΟΚΙΜΑΣΤΙΚΟΣ ΓΕΩΡΓΙΟΣ ΠΕΤΡΟΣ");
+    expect(own).not.toContain("ΑΝΔΡΕΑΣ");
+    expect(others).toContain("ΔΟΚΙΜΑΣΤΙΚΟΣ ΑΝΔΡΕΑΣ ΓΕΩΡΓΙΟΣ");
+  });
+
   it("never takes a failure for nobody by that name", async () => {
     const companies = Array.from({ length: 9 }, (_, n) =>
       company(n + 1, person("ΔΟΚΙΜΑΣΤΙΚΟΣ ΓΕΩΡΓΙΟΣ")),

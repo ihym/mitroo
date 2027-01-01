@@ -103,6 +103,41 @@ describe("createGemiClient", () => {
     expect(result.searchResults[0]?.prefecture?.descr).toBeNull();
   });
 
+  it("reads the municipality GEMI does not know as none", async () => {
+    const descr = "Inadequate Info / Inadequate Info";
+    const fetch = vi.fn(async () =>
+      Response.json({ ...company, municipality: { id: 1, descr } }),
+    );
+    const gemi = createGemiClient({ apiKey: "test-key", fetch });
+
+    const record = await gemi.getCompany(143321901000);
+
+    expect(record?.municipality?.descr).toBeNull();
+  });
+
+  it("treats GEMI's empty 404 as a search without matches", async () => {
+    const fetch = vi.fn(async () => new Response("", { status: 404 }));
+    const gemi = createGemiClient({ apiKey: "test-key", fetch });
+
+    const result = await gemi.searchCompanies({ name: "ΔΟΚΙΜΑΣΤΙΚΟΣ" });
+
+    expect(result).toMatchObject({
+      searchMetadata: { totalCount: 0 },
+      searchResults: [],
+    });
+  });
+
+  it("still fails on any other 404 to a search", async () => {
+    const fetch = vi.fn(
+      async () => new Response("Cannot GET /companies", { status: 404 }),
+    );
+    const gemi = createGemiClient({ apiKey: "test-key", fetch });
+
+    await expect(
+      gemi.searchCompanies({ name: "ΔΟΚΙΜΑΣΤΙΚΟΣ" }),
+    ).rejects.toMatchObject({ name: "SourceHttpError", status: 404 });
+  });
+
   it("returns null for an unknown GEMI number", async () => {
     const fetch = vi.fn(async () => new Response("", { status: 404 }));
     const gemi = createGemiClient({ apiKey: "test-key", fetch });

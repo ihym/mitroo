@@ -99,6 +99,44 @@ export function namesPerson(personName: string, asked: string): boolean {
   );
 }
 
+/**
+ * Whether the name fits only by the father's, which GEMI writes last: of those
+ * called "ΠΑΠΑΔΟΠΟΥΛΟΣ … ΓΕΩΡΓΙΟΣ", more are a Γεώργιος's sons than are
+ * called that (checked 1 January 2027).
+ */
+export function namesFather(personName: string, asked: string): boolean {
+  const fits = wordLists(asked).flatMap((words) =>
+    wordLists(personName)
+      .filter((all) => words.every((word) => all.includes(word)))
+      .map((all) => {
+        const own = all.slice(0, -1);
+        if (all.length < 3 || words.every((word) => own.includes(word))) {
+          return false;
+        }
+        // With the father's name given too, it comes last, or the surname does.
+        const end = words.at(-1);
+        return words.length < 3 || (end !== all.at(-1) && end !== all[0]);
+      }),
+  );
+  return fits.length > 0 && fits.every(Boolean);
+}
+
+/**
+ * Whether two names as GEMI writes them can be one person's: word for word,
+ * since a father and a son often swap the last two. One may lack the father's.
+ */
+export function sameWrittenName(one: string, other: string): boolean {
+  return wordLists(one).some((words) =>
+    wordLists(other).some((others) => {
+      const shared = Math.min(words.length, others.length);
+      return (
+        shared > 1 &&
+        words.slice(0, shared).join(" ") === others.slice(0, shared).join(" ")
+      );
+    }),
+  );
+}
+
 export function entriesOf(companies: GemiCompany[]): LookupEntries {
   const entries: LookupEntries = { codes: [], companies: [] };
   for (const company of companies) {

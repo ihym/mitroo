@@ -712,6 +712,7 @@ const personRoles: Extract<PersonSearch["roles"], { status: "ok" }> = {
   matches: [
     {
       person: "ΔΟΚΙΜΑΣΤΙΚΟΣ ΕΤΑΙΡΟΣ",
+      byFather: false,
       roles: ["Διαχειριστής", "Εταίρος"],
       since: "2019-09-02",
       until: null,
@@ -725,7 +726,8 @@ const personRoles: Extract<PersonSearch["roles"], { status: "ok" }> = {
       },
     },
     {
-      person: "ΔΟΚΙΜΑΣΤΙΚΟΣ ΕΤΑΙΡΟΣ ΤΟΥ ΔΟΚΙΜΟΥ",
+      person: "ΔΟΚΙΜΑΣΤΙΚΟΣ ΔΟΚΙΜΟΣ ΕΤΑΙΡΟΣ",
+      byFather: true,
       roles: ["Μέλος Δ.Σ."],
       since: "2012-03-01",
       until: "2018-06-30",
