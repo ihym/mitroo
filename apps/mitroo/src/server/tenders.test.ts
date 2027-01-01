@@ -125,6 +125,23 @@ describe("open_tenders", () => {
     expect(text?.text).toContain("also filed as 26PROC000000006");
   });
 
+  it.each([
+    ["EL43", 3],
+    ["Περιφέρεια Κρήτης", 3],
+    ["Χανίων", 3],
+    ["EL30", 1],
+    ["Αττικής", 1],
+    ["Ηράκλειο", 0],
+  ])("finds the tenders of %s", async (region, count) => {
+    const { client } = await connect();
+    const result = await client.callTool({
+      name: "open_tenders",
+      arguments: { keywords: "καθαρισμ", region },
+    });
+    const search = result.structuredContent as unknown as TenderSearch;
+    expect(search.items).toHaveLength(count);
+  });
+
   it("says when it found nothing but did not read them all", async () => {
     const { client } = await connect({ last: false });
     const result = await client.callTool({

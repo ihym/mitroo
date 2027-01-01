@@ -4,7 +4,7 @@
 import type { KimdisNotice } from "@mitroo/sources/kimdis";
 import type { TenderItem, TenderSearch } from "../shared/tenders";
 import type { Sources } from "./sources";
-import { euros, fold } from "./text";
+import { euros, fold, stem } from "./text";
 import { rarestStem, searchStems } from "./titles";
 
 /** KIMDIS silently cuts longer deadline ranges. */
@@ -176,19 +176,34 @@ function tenderItem(
   };
 }
 
+/** A place's words without their endings, so "Κρήτης" is also "Κρήτη". */
+function placeStems(place: string): string[] {
+  return place
+    .split(/[\s,-]+/)
+    .filter(Boolean)
+    .map((word) => fold(stem(word)));
+}
+
 /**
- * Matches a NUTS code prefix (EL43), a region name (Κρήτη) or part of a
- * prefecture or town name (Χανιά), ignoring case and accents.
+ * Matches a NUTS code prefix (EL43), a region name (Κρήτη, Περιφέρεια
+ * Κρήτης) or part of a prefecture or town name (Χανιά), ignoring case,
+ * accents and endings.
  */
 function regionMatcher(region?: string): (notice: KimdisNotice) => boolean {
   if (!region) return () => true;
-  const query = fold(region);
-  const prefix = /^EL\d*$/.test(query) ? query : REGIONS[query];
+  const code = region.trim().toUpperCase();
+  const words = placeStems(region.replace(/^\s*περιφέρεια\s+/i, ""));
+  // Not folded, which would make the code's Latin E a Greek one.
+  const prefix = /^EL\d*$/.test(code)
+    ? code
+    : Object.entries(REGIONS).find(
+        ([name]) => placeStems(name).join(" ") === words.join(" "),
+      )?.[1];
   return (notice) => {
     const code = notice.nutsCode?.key?.toUpperCase() ?? "";
     if (prefix) return code.startsWith(prefix);
     return [notice.nutsCode?.value, notice.nutsCity].some((name) =>
-      name ? fold(name).includes(query) : false,
+      name ? words.every((word) => fold(name).includes(word)) : false,
     );
   };
 }
