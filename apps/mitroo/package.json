@@ -1,6 +1,6 @@
 {
   "name": "@potmlabs/mitroo",
-  "version": "0.6.3",
+  "version": "0.7.0",
   "mcpName": "io.github.potmlabs/mitroo",
   "description": "Greek company data from public registers (GEMI, KIMDIS, Diavgeia, AADE) as an MCP server, with widgets for MCP Apps hosts.",
   "keywords": [
