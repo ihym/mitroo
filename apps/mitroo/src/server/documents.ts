@@ -13,6 +13,12 @@ import { searchStems } from "./titles";
 /** About 8,000 words: enough to work with, small enough for any context. */
 const MAX_CHARS = 30_000;
 const KEEP_DOCUMENTS = 50;
+/**
+ * A page with fewer characters may show more than its text says. One filing's
+ * balance sheet was 1,482 drawn shapes and a date as its only text; title
+ * pages had about 50 to 120 characters (1 January 2027).
+ */
+const FEW_CHARS = 100;
 
 export type DocumentId =
   | { ada: string }
@@ -86,7 +92,14 @@ export async function readDocument(
   // Otherwise its words in another form: "Κύκλου εργασιών".
   const wanted = exact.length ? exact : containing(searchStems(find).map(fold));
   if (term && !wanted.length) {
-    return `${label}, ${plural(pages.length, "page")}: no page contains "${find}". Try another word, or read it page by page: ${link}`;
+    const unread = pages.flatMap((page, index) =>
+      hasFewWords(page) ? [index + 1] : [],
+    );
+    return `${label}, ${plural(pages.length, "page")}: no page contains "${find}".${
+      unread.length
+        ? ` Hardly any text could be read on ${unread.length === 1 ? "page" : "pages"} ${unread.join(", ")}, so it may be there.`
+        : ""
+    } Try another word, or read it page by page: ${link}`;
   }
 
   let text = "";
@@ -95,7 +108,9 @@ export async function readDocument(
     const content = pages[index]!.trim();
     const warning = isGarbled(content)
       ? " (some words are garbled by the PDF's fonts: trust its numbers, not the labels beside them)"
-      : "";
+      : hasFewWords(content)
+        ? " (hardly any text could be read: unless this is a title page, its content is an image or drawn letters, so say that it is missing here)"
+        : "";
     const page = `--- page ${index + 1}${warning} ---\n${content}\n`;
     // Always include at least one page, even a long one, cut if need be.
     if (text && text.length + page.length > MAX_CHARS) break;
@@ -220,6 +235,10 @@ async function extractPages(bytes: Uint8Array): Promise<string[]> {
   const pdf = await getDocumentProxy(bytes);
   const { text } = await extractText(pdf, { mergePages: false });
   return text.map(separateAmounts);
+}
+
+function hasFewWords(page: string): boolean {
+  return page.trim().length < FEW_CHARS;
 }
 
 /** Symbol-only tokens such as !"#$%&'(, but not dot leaders or (1.234). */

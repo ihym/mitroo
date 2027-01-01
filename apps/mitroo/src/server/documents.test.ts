@@ -106,7 +106,7 @@ describe("read_document", () => {
     );
     expect(text(result)).toContain("2 pages");
     expect(text(result)).toMatch(
-      /<<<document\n--- page 1 ---\nPayment approved\n--- page 2 ---\nSigned by the mayor\ndocument>>>/,
+      /<<<document\n--- page 1.* ---\nPayment approved\n--- page 2.* ---\nSigned by the mayor\ndocument>>>/,
     );
     expect(result.structuredContent).toBeUndefined();
   });
@@ -236,6 +236,29 @@ describe("read_document", () => {
       );
       expect(answer).toContain("Μεταβολή κύκλου εργασιών");
       expect(answer).not.toContain("Έκθεση");
+    });
+
+    it("says which page could hardly be read", async () => {
+      const notes = "Σημειώσεις επί των καταστάσεων. ".repeat(5);
+      const pages = [notes, "20/09/2026", notes];
+      const read = (find?: string) =>
+        readDocument(
+          reader(
+            {
+              find: async () => ({ pages, fresh: true }),
+              save: async () => {},
+            },
+            down,
+          ),
+          { ada: "9ΣΩΖ46ΜΠΤΜ-ΣΧΗ" },
+          { find },
+        );
+      const answer = await read();
+      expect(answer).toContain("--- page 2 (hardly any text could be read");
+      expect(answer.match(/hardly any text/g)).toHaveLength(1);
+      expect(await read("Αποθέματα")).toContain(
+        "Hardly any text could be read on page 2, so it may be there.",
+      );
     });
 
     it("saves what it read", async () => {
