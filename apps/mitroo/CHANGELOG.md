@@ -1,5 +1,12 @@
 # mitroo
 
+## 0.6.1
+
+### Patch Changes
+
+- 70c3895: `find_person` puts people whose father has the name asked for last, and no longer lets them crowd out the others. `related_companies` no longer takes a father and a son with each other's names for one person. A search without matches in GEMI says so instead of reporting an error, and a misnamed parameter is refused instead of ignored.
+- cf8d0e8: `open_tenders` finds the tenders of a region given as a NUTS code such as EL43, which never matched, and as "Περιφέρεια Κρήτης" or "Χανίων".
+
 ## 0.6.0
 
 ### Minor Changes
