@@ -67,6 +67,60 @@ function text(result: { content?: unknown }): string {
   return first?.text ?? "";
 }
 
+/** GEMI with these records, in this order, under the company's tax ID. */
+function withRecords(...records: [name: string, status: string][]) {
+  return connect(async (url, init) => {
+    const response = await fakeGemi(url, init);
+    if (!new URL(url).searchParams.has("afm")) return response;
+    const found = (await response.json()) as { searchResults: object[] };
+    found.searchResults = records.map(([coNameEl, descr], index) => ({
+      ...found.searchResults[0],
+      arGemi: String((index + 1) * 1000),
+      coNameEl,
+      status: { id: 1, descr },
+    }));
+    return Response.json(found);
+  });
+}
+
+describe("a tax ID on several GEMI records", () => {
+  const overview = async (...records: [string, string][]) =>
+    (await withRecords(...records)).callTool({
+      name: "company_overview",
+      arguments: { afm: FAKE_GEMI_AFM },
+    });
+
+  it("shows the active one, though a closed one comes first", async () => {
+    const result = await overview(
+      ["(ΔΙΑΓΡΑΦΗΚΕ) ΔΟΚΙΜΟΣ ΚΩΝ/ΝΟΣ", "Διαγραφή"],
+      ["ΚΩΝΣΤΑΝΤΙΝΟΣ ΔΟΚΙΜΟΣ", "Ενεργή"],
+    );
+    const { name, register } =
+      result.structuredContent as unknown as CompanyOverview;
+    expect(name).toBe("ΚΩΝΣΤΑΝΤΙΝΟΣ ΔΟΚΙΜΟΣ");
+    expect(register).toMatchObject({ company: { sameAfm: [] } });
+  });
+
+  it("names a closed one of another name", async () => {
+    const result = await overview(
+      ["ΔΟΚΙΜΟΣ ΚΑΙ ΣΙΑ ΟΕ", "Ενεργή"],
+      ["ΥΠΟΔΕΙΓΜΑ ΕΕ", "Διαγραφή"],
+    );
+    expect(text(result)).toContain(
+      "GEMI also has this tax ID on ΥΠΟΔΕΙΓΜΑ ΕΕ (Διαγραφή)",
+    );
+  });
+
+  it("gives no one the payments when several active ones have it", async () => {
+    const result = await overview(
+      ["ΔΟΚΙΜΟΣ ΚΑΙ ΣΙΑ ΟΕ", "Ενεργή"],
+      ["ΥΠΟΔΕΙΓΜΑ ΕΕ", "Ενεργή"],
+    );
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain("2 active companies of different names");
+  });
+});
+
 describe("the GEMI register in a company overview", () => {
   it("says when GEMI kept the filings back, and asks again next time", async () => {
     let down = true;

@@ -106,7 +106,7 @@ describe("createGemiClient", () => {
   it("reads the municipality GEMI does not know as none", async () => {
     const descr = "Inadequate Info / Inadequate Info";
     const fetch = vi.fn(async () =>
-      Response.json({ ...company, municipality: { id: 1, descr } }),
+      Response.json({ ...company, municipality: { id: 0, descr } }),
     );
     const gemi = createGemiClient({ apiKey: "test-key", fetch });
 

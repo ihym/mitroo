@@ -5,11 +5,12 @@ import {
   diavgeiaBeneficiaries,
   type DiavgeiaOrganization,
 } from "@mitroo/sources/diavgeia";
-import { isFillerAfm, normalizeAfm } from "@mitroo/sources/afm";
+import { isBlankAfm, normalizeAfm } from "@mitroo/sources/afm";
 import type { BodyOverview, BodyPayments, PublicBody } from "../shared/body";
 import { PAYMENT_TYPE_ID, type OverviewPeriod } from "../shared/overview";
 import { inQuarters, isoDate, unique, within } from "./periods";
 import type { Sources } from "./sources";
+import { commonName } from "./tax-id";
 import {
   euros,
   fold,
@@ -192,7 +193,7 @@ export async function loadBodyPayments(
           : 0;
       const name = entry.sponsorAFMName?.name?.replace(/\s+/g, " ").trim();
       const filed = entry.sponsorAFMName?.afm ?? null;
-      const afm = filed && isFillerAfm(filed) ? null : filed;
+      const afm = filed && isBlankAfm(filed) ? null : filed;
       const key = afm ?? (name ? fold(name) : filed);
       if (!key) continue;
       counted ||= amount !== 0;
@@ -226,8 +227,7 @@ export async function loadBodyPayments(
     withoutAmount,
     receivers: ranked.length,
     top: ranked.slice(0, TOP_RECEIVERS).map((receiver) => {
-      const name =
-        [...receiver.names].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+      const name = commonName(receiver.names);
       const person = likelyPerson(name ?? "", receiver.afm);
       return {
         afm: person ? null : receiver.afm,

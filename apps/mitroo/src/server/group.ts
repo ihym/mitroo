@@ -24,6 +24,7 @@ import {
 import { isFullName, sameWrittenName } from "./people-lookup";
 import type { LoadLookup } from "./people-lookup-file";
 import type { Sources } from "./sources";
+import { companyOf } from "./tax-id";
 
 /**
  * People whose other companies are looked for, partners first. A longer list
@@ -59,8 +60,7 @@ export async function loadGroup(
     sources.gemiAnswered(search !== "late");
     if (search === "late") return { status: "error", message: tooLate };
     const { searchResults } = search;
-    const record =
-      searchResults.find((result) => !result.isBranch) ?? searchResults[0];
+    const record = companyOf(searchResults);
     if (!record) return { status: "not-found" };
 
     const holders = holdersOf(record, today);

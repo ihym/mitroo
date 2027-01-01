@@ -14,6 +14,7 @@ import type { CompanyMatch } from "../shared/search";
 import { GEMI_KEY_HELP } from "../shared/gemi-key";
 import { describeError } from "./errors";
 import type { Gemi, Sources } from "./sources";
+import { companyOf } from "./tax-id";
 import { fold } from "./text";
 
 /** Levels of partner companies one call looks up above the company asked about. */
@@ -66,8 +67,7 @@ export async function loadOwnership(
       gemi.searchCompanies({ afm }),
       deadline,
     );
-    record =
-      searchResults.find((result) => !result.isBranch) ?? searchResults[0];
+    record = companyOf(searchResults);
   } catch (error) {
     return { status: "error", message: describeError(error) };
   }

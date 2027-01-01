@@ -126,7 +126,7 @@ export function readings(text: string): string[] {
 }
 
 /** Initials as one word: GEMI has ΔΕΗ as "Δ.Ε.Η." and ΕΥΔΑΠ as "Ε.ΥΔ.Α.Π.". */
-function joinInitials(name: string): string {
+export function joinInitials(name: string): string {
   return name.replace(
     /(?<![\p{L}\p{N}])\p{L}{1,2}(?:\.\p{L}{1,2})+(?![\p{L}\p{N}])/gu,
     // A space, since a word can follow without one: "Κ.Δ.ΔΟΚΙΜΗ".

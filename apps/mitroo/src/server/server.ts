@@ -14,7 +14,7 @@ import {
   type ServerContext,
 } from "@modelcontextprotocol/server";
 import { SourceHttpError } from "@mitroo/sources/http";
-import { isFillerAfm, normalizeAfm } from "@mitroo/sources/afm";
+import { normalizeAfm } from "@mitroo/sources/afm";
 import { isDiavgeiaAda } from "@mitroo/sources/diavgeia";
 import { isKimdisReference } from "@mitroo/sources/kimdis";
 import { z } from "zod";
@@ -65,6 +65,7 @@ import { branchOf, MAX_BRANCHES } from "./register";
 import { describeSearch, findCompanies } from "./search";
 import { describeTenders, findOpenTenders, MAX_CLOSING_DAYS } from "./tenders";
 import type { Sources } from "./sources";
+import { sharedAfm } from "./tax-id";
 
 const INSTRUCTIONS = `mitroo answers questions about Greek companies from public registers: GEMI (the business register), KIMDIS (public contracts), Diavgeia (decisions and payments of public bodies) and ΑΑΔΕ's published list of debtors.
 - Call company_overview with the company's tax ID (ΑΦΜ) when you have it, otherwise with its name. When several companies match a name, the person is asked to pick one, or you get the list and should ask them.
@@ -217,7 +218,6 @@ export function createMitrooServer(options: ServerOptions): McpServer {
         if ("ask" in resolved) return resolved.ask;
         if ("result" in resolved) return forHost(server, ctx, resolved.result);
         afm = resolved.afm;
-        if (isFillerAfm(afm)) return invalidAfm(afm);
       } else {
         return failure("Give the company's tax ID (afm) or its name.");
       }
@@ -229,6 +229,8 @@ export function createMitrooServer(options: ServerOptions): McpServer {
         refresh,
         report && ((register) => report(`${register} read`)),
       );
+      const shared = sharedAfm(overview);
+      if (shared) return failure(shared);
       return forHost(server, ctx, {
         content: [{ type: "text", text: summarizeOverview(overview, refresh) }],
         structuredContent: { ...overview },
@@ -563,6 +565,8 @@ export function createMitrooServer(options: ServerOptions): McpServer {
         );
         report?.(`${overviews.length} of ${afms.length} companies read`);
       }
+      const shared = overviews.map(sharedAfm).find(Boolean);
+      if (shared) return failure(shared);
       const comparison: CompanyComparison = {
         view: "compare",
         period,
@@ -1387,9 +1391,7 @@ function text(message: string): CallToolResult {
 
 function invalidAfm(input: string): CallToolResult {
   return failure(
-    isFillerAfm(input)
-      ? `"${input}" is no one's tax ID (ΑΦΜ): public bodies and GEMI write it when they have none, so what is filed under it belongs to many. No register was asked.`
-      : `"${input}" is not a valid Greek tax ID (ΑΦΜ): its check digit does not match, so no register was asked.`,
+    `"${input}" is not a valid Greek tax ID (ΑΦΜ): its check digit does not match, so no register was asked.`,
   );
 }
 

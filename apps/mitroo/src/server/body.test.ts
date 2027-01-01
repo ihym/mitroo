@@ -176,12 +176,12 @@ describe("public_body", () => {
     expect(text(result)).toContain("1 of them name no receiver or amount");
   });
 
-  it("tells apart the receivers filed under a filler tax ID", async () => {
-    const filler = (name: string) => ({ afm: "099999999", name });
+  it("names several receivers filed under one tax ID", async () => {
+    const shared = (name: string) => ({ afm: "099999999", name });
     const { client } = await connect({
       payments: [
-        payment("ΑΔΑ-5", "2026-09-01", [[filler("Δ.Ο.Υ. ΔΟΚΙΜΗΣ"), 40]]),
-        payment("ΑΔΑ-6", "2026-09-02", [[filler("ΤΑΞΙ"), 30]]),
+        payment("ΑΔΑ-5", "2026-09-01", [[shared("Δ.Ο.Υ. ΔΟΚΙΜΗΣ"), 40]]),
+        payment("ΑΔΑ-6", "2026-09-02", [[shared("ΤΑΞΙ"), 30]]),
       ],
     });
     const result = await client.callTool({
@@ -191,14 +191,10 @@ describe("public_body", () => {
     expect(result.structuredContent).toMatchObject({
       payments: {
         paid: 70,
-        receivers: 2,
-        top: [
-          { afm: null, name: "Δ.Ο.Υ. ΔΟΚΙΜΗΣ", amount: 40 },
-          { afm: null, name: "ΤΑΞΙ", amount: 30 },
-        ],
+        receivers: 1,
+        top: [{ name: "Δ.Ο.Υ. ΔΟΚΙΜΗΣ / ΤΑΞΙ", amount: 70 }],
       },
     });
-    expect(text(result)).not.toContain("099999999");
   });
 
   it("ranks by every payment of a body that makes thousands", async () => {

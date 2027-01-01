@@ -33,6 +33,9 @@
 
 - **Comments give the reason**: the register's quirk, or the measurement behind a
   number, with the day it was checked.
+- **Hardcode only what is fixed by nature**, like Greece's regions. For anything
+  else, measure the register and write the rule that tells such cases apart
+  (`tax-id.ts`).
 - **Pass in the clock, `sleep` and `fetch`** as options with real defaults. Tests
   hand over fakes that way, not with module mocks.
 - **Tests ask what a user would notice**: call the tool's function with a fake

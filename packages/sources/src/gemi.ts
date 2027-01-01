@@ -18,14 +18,16 @@ export const GEMI_MAX_PAGE_SIZE = 200;
 // prefecture), and one such record must not sink a whole search.
 const codeSchema = z.object({
   id: z.number().nullish(),
-  // What GEMI writes for a municipality it does not know.
-  descr: z
-    .string()
-    .nullish()
-    .transform((descr) =>
-      descr?.startsWith("Inadequate Info") ? null : descr,
-    ),
+  descr: z.string().nullish(),
 });
+
+/** In GEMI's places and legal forms, code 0 says that it does not know. */
+export function isUnknownCode(id: string | number | null | undefined) {
+  return id != null && Number(id) === 0;
+}
+const knownCodeSchema = codeSchema.transform((code) =>
+  isUnknownCode(code.id) ? { ...code, descr: null } : code,
+);
 
 /** GEMI fills a legal entity's personName with spaces; read as no name. */
 const nameSchema = z
@@ -86,8 +88,8 @@ export const gemiCompanySchema = z.object({
   coNamesEn: z.array(z.string()).nullish(),
   coTitlesEl: z.array(z.string()).nullish(),
   coTitlesEn: z.array(z.string()).nullish(),
-  municipality: codeSchema.nullish(),
-  prefecture: codeSchema.nullish(),
+  municipality: knownCodeSchema.nullish(),
+  prefecture: knownCodeSchema.nullish(),
   city: z.string().nullish(),
   street: z.string().nullish(),
   streetNumber: z.string().nullish(),
@@ -97,7 +99,7 @@ export const gemiCompanySchema = z.object({
   email: z.string().nullish(),
   isBranch: z.boolean().nullish(),
   objective: z.string().nullish(),
-  legalType: codeSchema.nullish(),
+  legalType: knownCodeSchema.nullish(),
   gemiOffice: codeSchema.nullish(),
   incorporationDate: z.string().nullish(),
   lastStatusChange: z.string().nullish(),

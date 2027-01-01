@@ -1,7 +1,7 @@
 // Searching KIMDIS by who buys, who sells, how, what and for how much: award
 // decisions, contracts or calls for tender, with the price of each item.
 
-import { isFillerAfm } from "@mitroo/sources/afm";
+import { isBlankAfm } from "@mitroo/sources/afm";
 import {
   KIMDIS_PROCEDURES,
   type KimdisAward,
@@ -15,6 +15,7 @@ import type { PublicBody } from "../shared/body";
 import type { OverviewPeriod } from "../shared/overview";
 import { inQuarters, quarters, unique, within } from "./periods";
 import type { Sources } from "./sources";
+import { commonName } from "./tax-id";
 import { mergeRefiled } from "./tenders";
 import { euros, fold, plural } from "./text";
 import { rarestStem, searchStems } from "./titles";
@@ -275,7 +276,7 @@ function contractorsOf(act: KimdisAward | KimdisContract): Party[] {
     members.flatMap(({ vatNumber, name }) => {
       const label = name?.replace(/\s+/g, " ").trim();
       const filed = vatNumber?.trim();
-      const afm = filed && !isFillerAfm(filed) ? filed : undefined;
+      const afm = filed && !isBlankAfm(filed) ? filed : undefined;
       const key = afm ?? (label && fold(label));
       return key ? [{ key, afm, name: label || key }] : [];
     }),
@@ -384,9 +385,17 @@ function topParties(
   pairs: { party: Party; act: Act }[],
   label: (party: Party) => string,
 ): string | null {
-  const byParty = new Map<string, { party: Party; acts: Act[] }>();
+  const byParty = new Map<
+    string,
+    { party: Party; names: Map<string, number>; acts: Act[] }
+  >();
   for (const { party, act } of pairs) {
-    const entry = byParty.get(party.key) ?? { party, acts: [] };
+    const entry = byParty.get(party.key) ?? {
+      party,
+      names: new Map<string, number>(),
+      acts: [],
+    };
+    entry.names.set(party.name, (entry.names.get(party.name) ?? 0) + 1);
     entry.acts.push(act);
     byParty.set(party.key, entry);
   }
@@ -397,8 +406,8 @@ function topParties(
   return `${heading}, of ${ranked.length}: ${ranked
     .slice(0, TOP_PARTIES)
     .map(
-      ({ party, acts }) =>
-        `${label(party)} ${euros(sum(acts))} in ${acts.length}`,
+      ({ party, names, acts }) =>
+        `${label({ ...party, name: commonName(names) ?? party.name })} ${euros(sum(acts))} in ${acts.length}`,
     )
     .join("; ")}.`;
 }

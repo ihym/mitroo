@@ -101,6 +101,12 @@ export function RegisterPanel({
     ],
     ["Υπηρεσία ΓΕΜΗ", company.gemiOffice],
     [
+      "Στο ίδιο ΑΦΜ",
+      company.sameAfm
+        .map(({ name, status }) => (status ? `${name} (${status})` : name))
+        .join(", "),
+    ],
+    [
       "Διεύθυνση",
       company.address && (
         <span className="flex flex-wrap items-center gap-x-2">

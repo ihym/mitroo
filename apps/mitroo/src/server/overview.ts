@@ -19,6 +19,7 @@ import { euros, fold } from "./text";
 import { inQuarters, isoDate, unique, within } from "./periods";
 import { describeRegister, loadRegister } from "./register";
 import type { Sources } from "./sources";
+import { commonName } from "./tax-id";
 
 /**
  * Pages read per calendar quarter and register: up to 200 contracts and 2,000
@@ -163,7 +164,7 @@ export async function loadCompanyOverview(
   ]);
   const name =
     (register.status === "found" ? register.company.name : null) ??
-    commonest(contracts.names, payments.names) ??
+    commonName(added(contracts.names, payments.names)) ??
     (debts.status === "listed" ? debts.name : null);
 
   return {
@@ -358,15 +359,14 @@ async function loadPayments(
   };
 }
 
-/** The spelling used most, across every register's counts. */
-function commonest(...counts: Map<string, number>[]): string | null {
+function added(...counts: Map<string, number>[]): Map<string, number> {
   const total = new Map<string, number>();
   for (const names of counts) {
     for (const [name, count] of names) {
       total.set(name, (total.get(name) ?? 0) + count);
     }
   }
-  return [...total].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  return total;
 }
 
 async function settle<T>(

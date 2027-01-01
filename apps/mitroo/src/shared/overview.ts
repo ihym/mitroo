@@ -68,6 +68,8 @@ export interface PublishedDebts {
 export interface RegisterCompany {
   arGemi: number;
   name: string;
+  /** Companies of other names that GEMI has under the same tax ID. */
+  sameAfm: { name: string; status: string | null }[];
   /** English names and distinctive titles, Greek and English. */
   otherNames: string[];
   legalType: string | null;

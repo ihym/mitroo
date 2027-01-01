@@ -18,6 +18,7 @@ import { GEMI_KEY_HELP } from "../shared/gemi-key";
 import { describeError } from "./errors";
 import { isCurrent, isPartner, shareOf } from "./ownership";
 import type { Sources } from "./sources";
+import { companyOf, isCompany, MAX_SHARED, namesAgree } from "./tax-id";
 
 const MAX_FILINGS = 50;
 /** Branches the widget may load at once. */
@@ -33,8 +34,7 @@ export async function loadRegister(
     // A full page: the search also brings some of the company's branches
     // as records of their own (4 of OTE's 18), saving a request each.
     const { searchResults } = await gemi.searchCompanies({ afm });
-    const company =
-      searchResults.find((result) => !result.isBranch) ?? searchResults[0];
+    const company = companyOf(searchResults);
     if (!company) return { status: "not-found" };
     // Losing the filings costs only the history panel, which says so.
     let filingsError: string | null = null;
@@ -50,6 +50,15 @@ export async function loadRegister(
       company: {
         ...registerCompany(company, documents),
         filingsError,
+        sameAfm: searchResults
+          .filter(
+            (other) =>
+              isCompany(other) && !namesAgree(other.coNameEl, company.coNameEl),
+          )
+          .map(({ coNameEl, status }) => ({
+            name: coNameEl,
+            status: status?.descr ?? null,
+          })),
         branchDetails: searchResults
           .filter((result) => result.isBranch && branches.has(result.arGemi))
           .map(branchOf),
@@ -69,6 +78,7 @@ export function registerCompany(
   return {
     arGemi: company.arGemi,
     name,
+    sameAfm: [],
     otherNames: [
       ...new Set([
         ...(company.coNamesEn ?? []),
@@ -302,6 +312,16 @@ export function describeRegister(register: RegisterSection): string[] {
   if (current.some((person) => person.kind === "company")) {
     lines.push(
       "Some partners are companies: company_ownership follows them to who owns them.",
+    );
+  }
+  if (company.sameAfm.length) {
+    lines.push(
+      `GEMI also has this tax ID on ${company.sameAfm
+        .slice(0, MAX_SHARED)
+        .map(({ name, status }) => `${name}${status ? ` (${status})` : ""}`)
+        .join(
+          "; ",
+        )}${company.sameAfm.length > MAX_SHARED ? "; and more" : ""}. Contracts and payments are filed by tax ID, so some may be theirs.`,
     );
   }
   if (company.branches.length) {

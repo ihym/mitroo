@@ -1,6 +1,7 @@
 // Lists of companies in GEMI by place, activity, legal form, status and
 // founding date, for questions that name no company.
 
+import { isUnknownCode } from "@mitroo/sources/gemi";
 import type {
   GemiClient,
   GemiMetadataEntry,
@@ -69,10 +70,8 @@ export async function listCompanies(
     const prefectures = (await gemi.listMetadata("prefectures")).filter(
       // Four old ones have none, and companies there are filed under both the
       // old and the new: ΑΘΗΝΩΝ has 12,000 active and ΑΤΤΙΚΗΣ 347,000.
-      // One more, "Inadequate Info", is for companies whose place is unknown.
-      ({ id, descr }) =>
-        descr !== "Inadequate Info" &&
-        municipalities.some((entry) => isIn(entry, id)),
+      ({ id }) =>
+        !isUnknownCode(id) && municipalities.some((entry) => isIn(entry, id)),
     );
     const names: string[] = [];
     for (const place of input.places) {
@@ -93,7 +92,9 @@ export async function listCompanies(
     scope.push(`with main activity ${filters.activities.join(" or ")}…`);
   }
   if (input.legalForms?.length) {
-    const forms = await gemi.listMetadata("legalTypes");
+    const forms = (await gemi.listMetadata("legalTypes")).filter(
+      ({ id }) => !isUnknownCode(id),
+    );
     const plain = (text: string) => fold(text).replace(/[^\p{L}]/gu, "");
     for (const asked of input.legalForms) {
       const form = forms.find(({ descr }) => plain(descr) === plain(asked));

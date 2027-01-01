@@ -22,7 +22,7 @@ export const LOOKUP_ASSET = "people-lookup-2.bin";
  */
 const CODES = 262_144;
 /** Companies' GEMI numbers end in 000; the last digits number branches. */
-const BRANCHES = 1_000;
+export const BRANCHES = 1_000;
 
 const headerSchema = z.object({
   /** Where in the register the next reading starts. */
