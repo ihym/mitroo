@@ -1,5 +1,15 @@
 # mitroo
 
+## 0.8.0
+
+### Minor Changes
+
+- 4fd685d: `find_company` finds a company by any word of its name, also without a GEMI key. mitroo downloads the names of GEMI's companies, without sole traders, when a search first needs them (about 30 MB).
+
+### Patch Changes
+
+- eeaabf9: `find_company` says when GEMI may have left out companies with a longer name than the one searched for, and how to find them.
+
 ## 0.7.0
 
 ### Minor Changes
