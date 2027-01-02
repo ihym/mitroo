@@ -24,6 +24,13 @@ export interface Gemi extends Pick<
     filters: CompanyFilters,
     page: { offset: number; size: number },
   ): Promise<CompanyPage>;
+  /**
+   * GEMI's own search compares whole names, so one word misses companies with
+   * much longer ones: the first words of 14 trading names brought 27 of the 78
+   * companies starting with them, and the first two words 6 of 7 (checked 2
+   * January 2027). Searching a copy finds any word.
+   */
+  comparesWholeNames?: boolean;
 }
 
 export interface Sources {
@@ -205,6 +212,7 @@ export function createSources(options: {
         options.gemiCopy ??
         (liveGemi && {
           ...liveGemi,
+          comparesWholeNames: true,
           listCompanies: (filters, page) =>
             listLiveCompanies(liveGemi, filters, page),
         }),

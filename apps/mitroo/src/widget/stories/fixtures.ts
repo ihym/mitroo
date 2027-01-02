@@ -677,6 +677,7 @@ export const searchInGemi: CompanySearch = {
   query: "δοκιμ",
   source: "gemi",
   gemiError: null,
+  longNamesMissing: true,
   matches: [
     { name: alfa.name!, afm: AFM.alfa, detail: "Ενεργή, ΔΟΚΙΜΗΣ" },
     { name: beta.name!, afm: AFM.beta, detail: "Ενεργή, ΔΟΚΙΜΗΣ" },
@@ -687,6 +688,7 @@ export const searchInGemi: CompanySearch = {
 export const searchInKimdis: CompanySearch = {
   ...searchInGemi,
   source: "kimdis",
+  longNamesMissing: false,
   matches: searchInGemi.matches
     .slice(0, 2)
     .map((match) => ({ ...match, detail: null })),

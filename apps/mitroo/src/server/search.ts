@@ -46,6 +46,8 @@ export async function findCompanies(
           query: name,
           source: "gemi",
           gemiError,
+          longNamesMissing:
+            !normalizeAfm(name) && Boolean(sources.gemi.comparesWholeNames),
           matches,
         };
       }
@@ -68,6 +70,7 @@ export async function findCompanies(
     query: name,
     source: "kimdis",
     gemiError,
+    longNamesMissing: false,
     matches: await findInKimdis(sources.kimdis, name),
   };
 }
@@ -79,9 +82,12 @@ export function describeSearch(search: CompanySearch): string {
       : search.gemiError
         ? `KIMDIS contractors, since ${search.gemiError}; companies without public contracts are missing, so search again later for the full register`
         : "KIMDIS contractors (GEMI search needs an API key, so companies without public contracts are missing)";
+  const longer = search.longNamesMissing
+    ? `GEMI compares whole names, so a company with a much longer name than "${search.query}" may be missing. If the right one is not here, search again with more words of its name, asking the person for them if need be.`
+    : null;
   const noKey = search.source === "kimdis" && !search.gemiError;
   if (!search.matches.length) {
-    return `No company matches "${search.query}" in the ${origin}.${noKey ? ` ${GEMI_KEY_HELP}` : ""}`;
+    return `No company matches "${search.query}" in the ${origin}.${longer ? ` ${longer}` : ""}${noKey ? ` ${GEMI_KEY_HELP}` : ""}`;
   }
   return [
     `Matches from the ${origin}:`,
@@ -89,6 +95,7 @@ export function describeSearch(search: CompanySearch): string {
       (match) =>
         `- ${match.name}, ΑΦΜ ${match.afm}${match.detail ? ` (${match.detail})` : ""}`,
     ),
+    ...(longer ? [longer] : []),
     ...(noKey ? [GEMI_KEY_HELP] : []),
   ].join("\n");
 }

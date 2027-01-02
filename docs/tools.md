@@ -12,7 +12,7 @@ assistant reads it; answers come in the language you ask in.
 Look up a Greek company by tax ID (ΑΦΜ) or name: its GEMI registration and the financial statements it filed (for turnover and profit, read one with read_document), the public contracts it signed (KIMDIS), the public payments it received (Diavgeia), and whether ΑΑΔΕ lists it with overdue debts over 150.000 € to the State or to e-ΕΦΚΑ (social security). Contracts and payments cover the last 12 months unless a year is given.
 
 - `afm` (string, optional): The company's nine-digit Greek tax ID (ΑΦΜ), if known.
-- `name` (string, optional, at least 3 characters): Part of the company's name, when the tax ID is unknown.
+- `name` (string, optional, at least 3 characters): The company's name, as much of it as is known, when the tax ID is not.
 - `year` (integer, optional): A calendar year to cover instead of the last 12 months.
 - `refresh` (boolean, optional): Fetch everything again instead of using cached answers, when the person wants the very latest.
 
@@ -22,7 +22,7 @@ Read-only. Shows the mitroo widget in hosts that support MCP Apps.
 
 Find Greek companies by name and return their tax IDs (ΑΦΜ), to pass to company_overview or compare_companies. Searches the GEMI register when a key is configured, otherwise the contractors named in public contracts.
 
-- `name` (string, required, at least 3 characters): Part of the company's name, or its tax ID (ΑΦΜ).
+- `name` (string, required, at least 3 characters): The company's name, as much of it as is known, or its tax ID (ΑΦΜ).
 
 Read-only.
 

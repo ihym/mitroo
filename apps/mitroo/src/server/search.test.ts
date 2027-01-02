@@ -168,6 +168,21 @@ describe("findCompanies in GEMI", () => {
     ]);
   });
 
+  it("says when GEMI may have left out longer names", async () => {
+    const found = answering([company(1, "099000001", "ΔΟΚΙΜΗ ΑΕ")]);
+    const live = {
+      ...found,
+      gemi: { ...found.gemi, comparesWholeNames: true },
+    } as Sources;
+    const ask = async (sources: Sources, name: string) =>
+      describeSearch(await findCompanies(sources, name));
+
+    expect(await ask(live, "δοκιμή")).toContain("more words of its name");
+    // A copy finds any word, and a tax ID needs no name.
+    expect(await ask(found, "δοκιμή")).not.toContain("more words");
+    expect(await ask(live, "800863970")).not.toContain("more words");
+  });
+
   it("finds the company of a tax ID", async () => {
     const searches: GemiCompanySearch[] = [];
     const sources = {

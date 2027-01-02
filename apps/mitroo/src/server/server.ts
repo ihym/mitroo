@@ -179,7 +179,9 @@ export function createMitrooServer(options: ServerOptions): McpServer {
           .string()
           .min(3)
           .optional()
-          .describe("Part of the company's name, when the tax ID is unknown."),
+          .describe(
+            "The company's name, as much of it as is known, when the tax ID is not.",
+          ),
         year: z
           .number()
           .int()
@@ -250,7 +252,9 @@ export function createMitrooServer(options: ServerOptions): McpServer {
         name: z
           .string()
           .min(3)
-          .describe("Part of the company's name, or its tax ID (ΑΦΜ)."),
+          .describe(
+            "The company's name, as much of it as is known, or its tax ID (ΑΦΜ).",
+          ),
       }),
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
