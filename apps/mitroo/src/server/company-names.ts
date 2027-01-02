@@ -35,8 +35,11 @@ const ENTITY_AFM = /^(0[89]|[789])\d+$/;
 /** At 30 MB, asked for less often than the people lookup's 8. */
 const FRESH_MS = 7 * 24 * 60 * 60_000;
 const RETRY_MS = 5 * 60_000;
-/** A search waits this long for the first download, which then goes on. */
-const FIRST_WAIT_MS = 10_000;
+/**
+ * A search waits this long for the first download, which then goes on. It took
+ * 6 to 14 seconds (2 January 2027), and a client waits about a minute.
+ */
+const FIRST_WAIT_MS = 20_000;
 const DOWNLOAD_TIMEOUT_MS = 5 * 60_000;
 /** Five times its size on 2 January 2027. */
 const MAX_BYTES = 400 * 1024 * 1024;
@@ -50,8 +53,8 @@ const MAX_WITH_WORDS = 2_000;
 const MAX_WITH_BEGINNINGS = 1_000;
 
 export interface CompanyNames {
-  /** Null while there is no file at hand, which a search starts to get. */
-  search(name: string): Promise<GemiCompany[] | null>;
+  /** The first search starts the download; null when there is no file. */
+  search(name: string): Promise<GemiCompany[] | "downloading" | null>;
 }
 
 /** Companies just read, in place of all known from `first` to `last`. */
@@ -268,7 +271,8 @@ export function createCompanyNames({
         await Promise.race([download, waited]);
         clearTimeout(timer);
       }
-      return held && searchFile(held.db, name);
+      if (held) return searchFile(held.db, name);
+      return download && "downloading";
     },
   };
 }

@@ -13,8 +13,10 @@ import { nameReadings, nameSpelling } from "./text";
 
 /** Enough to choose from in a list or an elicitation form. */
 const MAX_MATCHES = 20;
+/** The rank of a name with the query's words in another order. */
+const REORDERED = 6;
 /** The rank of a name that neither spells nor sounds like the query. */
-const SIMILAR = 6;
+const SIMILAR = 7;
 
 /**
  * How long a name search waits for GEMI before searching KIMDIS instead:
@@ -38,15 +40,17 @@ export async function findCompanies(
   const afm = normalizeAfm(name);
   const started = Date.now();
   const live = gemi && askGemi(sources, gemi, afm ? { afm } : { name });
-  const names =
+  const held =
     (!afm && (await sources.companyNames?.search(name).catch(() => null))) ||
     null;
+  const namesDownloading = held === "downloading";
+  const names = held === "downloading" ? null : held;
   const known = names ? rankCompanies(names, name) : [];
   const found = known.some(({ rank }) => rank < SIMILAR);
 
   const answer = live && (await live(started, found));
   const gemiError = answer && "error" in answer ? answer.error : null;
-  if (found || (answer && "companies" in answer)) {
+  if (known.length || (answer && "companies" in answer)) {
     // GEMI adds sole traders, similar spellings and the newest companies.
     const companies = answer && "companies" in answer ? answer.companies : [];
     return {
@@ -55,6 +59,7 @@ export async function findCompanies(
       source: "gemi",
       gemiError,
       longNamesMissing: !afm && !names && Boolean(gemi?.comparesWholeNames),
+      namesDownloading,
       soleTradersMissing: !(answer && "companies" in answer),
       ...listed(bestOf(rankCompanies([...companies, ...(names ?? [])], name))),
     };
@@ -65,6 +70,7 @@ export async function findCompanies(
     source: "kimdis",
     gemiError,
     longNamesMissing: false,
+    namesDownloading,
     soleTradersMissing: false,
     ...listed(await findInKimdis(sources.kimdis, name)),
   };
@@ -115,15 +121,20 @@ export function describeSearch(search: CompanySearch): string {
       ? "GEMI register"
       : search.gemiError
         ? `KIMDIS contractors, since ${search.gemiError}; companies without public contracts are missing, so search again later for the full register`
-        : "KIMDIS contractors (GEMI search needs an API key, so companies without public contracts are missing)";
-  const missing = search.longNamesMissing
-    ? `GEMI compares whole names, so a company with a much longer name than "${search.query}" may be missing. If the right one is not here, search again with more words of its name, asking the person for them if need be.`
-    : search.soleTradersMissing
-      ? search.gemiError
-        ? `Sole traders and companies of the last days may be missing, since ${search.gemiError}.`
-        : "Sole traders are missing: finding them needs a GEMI API key."
-      : null;
-  const noKey = search.source === "kimdis" && !search.gemiError;
+        : search.namesDownloading
+          ? "KIMDIS contractors"
+          : "KIMDIS contractors (GEMI search needs an API key, so companies without public contracts are missing)";
+  const missing = search.namesDownloading
+    ? "mitroo is still downloading the list of company names, which takes a minute the first time, so companies are missing here. Search again in a minute."
+    : search.longNamesMissing
+      ? `GEMI compares whole names, so a company with a much longer name than "${search.query}" may be missing. If the right one is not here, search again with more words of its name, asking the person for them if need be.`
+      : search.soleTradersMissing
+        ? search.gemiError
+          ? `Sole traders and companies of the last days may be missing, since ${search.gemiError}.`
+          : "Sole traders are missing: finding them needs a GEMI API key."
+        : null;
+  const noKey =
+    search.source === "kimdis" && !search.gemiError && !search.namesDownloading;
   if (!search.matches.length) {
     return `No company matches "${search.query}" in the ${origin}.${missing ? ` ${missing}` : ""}${noKey ? ` ${GEMI_KEY_HELP}` : ""}`;
   }
@@ -216,7 +227,8 @@ function listed(matches: CompanyMatch[]) {
 
 /**
  * 0 for the whole name, 1 for a name starting with it, 2 for one containing
- * it, all as spelled; 3 to 5 for the same by sound; SIMILAR for none.
+ * it, all as spelled; 3 to 5 for the same by sound; REORDERED for its words in
+ * any order; SIMILAR for none.
  */
 function matchRank(query: string, name: string): number {
   const ranks = [SIMILAR];
@@ -239,6 +251,14 @@ function matchRank(query: string, name: string): number {
         for (const otherSound of nameReadings(another)) {
           const close = closeness(sound, otherSound);
           if (close !== null) ranks.push(3 + close);
+          const held = otherSound.split(" ");
+          if (
+            sound
+              .split(" ")
+              .every((word) => held.some((other) => other.startsWith(word)))
+          ) {
+            ranks.push(REORDERED);
+          }
         }
       }
     }

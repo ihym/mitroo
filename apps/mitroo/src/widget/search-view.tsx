@@ -22,8 +22,9 @@ export function SearchView({
   search: CompanySearch;
   onOpen: (afm: string) => void;
 }) {
-  const source =
-    search.source === "gemi"
+  const source = search.namesDownloading
+    ? "Η λίστα με τα ονόματα των εταιρειών κατεβαίνει ακόμα, οπότε εδώ λείπουν εταιρείες. Ψάξτε ξανά σε ένα λεπτό."
+    : search.source === "gemi"
       ? `Από το Γενικό Εμπορικό Μητρώο (ΓΕΜΗ).${
           search.longNamesMissing && search.matches.length
             ? " Ίσως λείπουν εταιρείες με πολύ μεγαλύτερη επωνυμία· αν δεν είναι εδώ αυτή που ψάχνετε, γράψτε περισσότερες λέξεις της."

@@ -9,6 +9,8 @@ export interface CompanySearch {
   gemiError: string | null;
   /** GEMI compared whole names, so longer ones may be missing. */
   longNamesMissing: boolean;
+  /** mitroo is still getting its names file, so the next search finds more. */
+  namesDownloading: boolean;
   /** From the names file alone (company-names.ts), which leaves them out. */
   soleTradersMissing: boolean;
   matches: CompanyMatch[];

@@ -213,6 +213,28 @@ describe("findCompanies in GEMI", () => {
       expect(describeSearch(search)).not.toContain("missing");
     });
 
+    it("finds the words in any order", async () => {
+      const noKey = { ...answering([]), gemi: null, companyNames: names };
+      const search = await findCompanies(
+        noKey as Sources,
+        "τεχνολογίες δοκιμή",
+      );
+      expect(search.matches.map(({ name }) => name)).toEqual([
+        "ΔΟΚΙΜΗ ΤΕΧΝΟΛΟΓΙΕΣ ΑΕ",
+      ]);
+    });
+
+    it("says to search again while the file is being downloaded", async () => {
+      const noKey = {
+        gemi: null,
+        kimdis: { searchContracts: async () => ({ content: [] }) },
+        companyNames: { search: async () => "downloading" },
+      } as unknown as Sources;
+      const text = describeSearch(await findCompanies(noKey, "δοκιμή"));
+      expect(text).toContain("Search again in a minute");
+      expect(text).not.toContain("API key");
+    });
+
     it("says when more match than it lists", async () => {
       const many = Array.from({ length: 30 }, (_, n) =>
         company(n, String(99000100 + n).padStart(9, "0"), `ΔΟΚΙΜΗ ${n}`),

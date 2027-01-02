@@ -52,8 +52,8 @@ function published(...companies: GemiCompany[]) {
   return vi.fn(async () => new Response(bytes));
 }
 
-const namesIn = (found: GemiCompany[] | null) =>
-  found && found.map(({ coNameEl }) => coNameEl);
+const namesIn = (found: GemiCompany[] | "downloading" | null) =>
+  Array.isArray(found) ? found.map(({ coNameEl }) => coNameEl) : found;
 
 describe("the companies' names", () => {
   it("finds a company by any word of its name, as people type it", async () => {
@@ -158,6 +158,19 @@ describe("the companies' names", () => {
       expect(namesIn(await later.search("δοκιμη"))).toEqual(["ΔΟΚΙΜΗ ΔΥΟ"]),
     );
     expect(newer).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not keep a search waiting for a slow download", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const fetch = () => new Promise<Response>(() => {});
+      const search = createCompanyNames({ dir, fetch }).search("δοκιμη");
+      await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1));
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(await search).toBe("downloading");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("has nothing while GitHub fails, and gets past a damaged file", async () => {
