@@ -1,5 +1,11 @@
 # mitroo
 
+## 0.8.1
+
+### Patch Changes
+
+- 0351c03: `find_company` finds a name whose words are typed in another order without a GEMI key too. The first search waits longer for the list of company names and, if it is still downloading, says to search again.
+
 ## 0.8.0
 
 ### Minor Changes
