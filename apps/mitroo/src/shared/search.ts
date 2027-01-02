@@ -9,7 +9,11 @@ export interface CompanySearch {
   gemiError: string | null;
   /** GEMI compared whole names, so longer ones may be missing. */
   longNamesMissing: boolean;
+  /** From the names file alone (company-names.ts), which leaves them out. */
+  soleTradersMissing: boolean;
   matches: CompanyMatch[];
+  /** More companies match than are listed. */
+  more: boolean;
 }
 
 export interface CompanyMatch {

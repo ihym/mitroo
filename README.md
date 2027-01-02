@@ -151,14 +151,14 @@ business register, which each person gets for themselves:
 3. Set it as `GEMI_API_KEY` in your client's settings, as above, and restart the
    client.
 
-| Without a key                                              | With a key                                   |
-| ---------------------------------------------------------- | -------------------------------------------- |
-| Public contracts, payments and tenders                     | The same                                     |
-| AADE's published debts                                     | The same                                     |
-| Name search finds only companies named in public contracts | Name search covers the whole register        |
-| –                                                          | Registration, people, ownership and branches |
-| –                                                          | Search by a person's name                    |
-| –                                                          | Financial statements and other GEMI filings  |
+| Without a key                                     | With a key                                   |
+| ------------------------------------------------- | -------------------------------------------- |
+| Public contracts, payments and tenders            | The same                                     |
+| AADE's published debts                            | The same                                     |
+| Name search finds companies, without sole traders | Name search covers the whole register        |
+| –                                                 | Registration, people, ownership and branches |
+| –                                                 | Search by a person's name                    |
+| –                                                 | Financial statements and other GEMI filings  |
 
 A key may make 8 requests a minute, so some lookups take a while. Keep the key
 private: do not commit it or paste it in a chat.

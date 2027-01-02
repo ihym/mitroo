@@ -12,6 +12,7 @@ import {
 import { send, SourceHttpError, type FetchLike } from "@mitroo/sources/http";
 import { createKimdisClient, type KimdisClient } from "@mitroo/sources/kimdis";
 import { listLiveCompanies } from "./companies";
+import type { CompanyNames } from "./company-names";
 import type { DocumentTexts } from "./document-texts";
 import type { CompanyFilters, CompanyPage } from "./gemi-filters";
 
@@ -36,6 +37,8 @@ export interface Gemi extends Pick<
 export interface Sources {
   /** Null without a GEMI API key or a copy of the register. */
   gemi: Gemi | null;
+  /** Finds companies by any word of their name, without asking GEMI. */
+  companyNames?: CompanyNames;
   /** GEMI itself, for jobs that read the whole register. */
   liveGemi: GemiClient | null;
   kimdis: KimdisClient;
@@ -91,6 +94,7 @@ export function createSources(options: {
   gemiApiKey?: string;
   /** Answers in place of GEMI. */
   gemiCopy?: Gemi;
+  companyNames?: CompanyNames;
   /** A saved list of debtors, in place of asking ΑΑΔΕ. */
   savedDebtors?: () => Promise<AadeDebtorList>;
   documentTexts?: DocumentTexts;
@@ -216,6 +220,7 @@ export function createSources(options: {
           listCompanies: (filters, page) =>
             listLiveCompanies(liveGemi, filters, page),
         }),
+      companyNames: options.companyNames,
       liveGemi,
       kimdis: createKimdisClient(transport),
       diavgeia: createDiavgeiaClient(transport),

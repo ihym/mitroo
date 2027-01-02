@@ -1,11 +1,13 @@
 name: People lookup
 
-# Keeps the two files find_person uses. One says which companies to ask GEMI
-# about, in codes and GEMI numbers, never names (people-lookup.ts). The other
-# lists the surnames several people share, to suggest one for a typo
-# (surnames.ts, both in apps/mitroo/src/server). Each night reads a seventh of
-# the register and the newest companies. Start it once by hand with "whole" ticked
-# to read all of it, in about 8 hours: until then the nights do nothing.
+# Keeps the files mitroo downloads to search by name (apps/mitroo/src/server).
+# find_person has two: one says which companies to ask GEMI about, in codes and
+# GEMI numbers, never names (people-lookup.ts); the other lists the surnames
+# several people share, to suggest one for a typo (surnames.ts). find_company
+# has the companies' names, without sole traders (company-names.ts). Each night
+# reads a seventh of the register and the newest companies. Start it once by
+# hand with "whole" ticked to read all of it, in about 8 hours: until then the
+# nights do nothing.
 # Needs the secret GEMI_API_KEY. GitHub pauses the schedule after 60 days
 # without a commit; the Actions tab turns it on again.
 
@@ -27,6 +29,7 @@ concurrency:
 env:
   ASSET: people-lookup-2.bin
   SURNAMES: surnames-1.gz
+  NAMES: company-names-1.sqlite.br
 
 jobs:
   night:
@@ -51,6 +54,11 @@ jobs:
             assets=$(gh release view people-lookup --json assets --jq '.assets[].name')
             if grep -qx "$SURNAMES" <<< "$assets"; then
               gh release download people-lookup --pattern "$SURNAMES" --dir people
+            fi
+            if grep -qx "$NAMES" <<< "$assets"; then
+              gh release download people-lookup --pattern "$NAMES" --dir people
+            else
+              echo "::warning::No company names yet. Run this workflow with \"whole\" ticked."
             fi
           else
             echo "::warning::No people lookup yet. Run this workflow with \"whole\" ticked."
@@ -142,8 +150,10 @@ jobs:
             gh release create people-lookup --prerelease --latest=false \
               --title "People lookup" --notes "$NOTES"
           # Replacing deletes the old file first, so do not give up at once.
+          files=("people/$ASSET" "people/$SURNAMES")
+          [ ! -f "people/$NAMES" ] || files+=("people/$NAMES")
           for wait in 5 30 120 0; do
-            gh release upload people-lookup "people/$ASSET" "people/$SURNAMES" --clobber && exit 0
+            gh release upload people-lookup "${files[@]}" --clobber && exit 0
             sleep "$wait"
           done
           exit 1
@@ -153,6 +163,8 @@ jobs:
             person, and which surnames to suggest for a misspelled one. The
             first file holds codes and GEMI numbers, not names; the second only
             surnames that several people share, without first names or
-            companies. Both are updated every night. Contains information from the GEMI business register
+            companies. The third holds the names, tax IDs and status of
+            companies, without sole traders, to find one by any word of its
+            name. All are updated every night. Contains information from the GEMI business register
             (https://opendata.businessportal.gr), made available under the
             Open Data Commons Attribution License (ODC-BY 1.0).

@@ -1,5 +1,5 @@
-// Reads GEMI's register into the people lookup and the surname list, a part at
-// a time. The job in .github/workflows/people-lookup.yml runs it every night;
+// Reads GEMI's register for the people lookup, the surname list and the
+// companies' names, a part at a time. The job in .github/workflows/people-lookup.yml runs it every night;
 // mitroo itself only downloads the result. People's names stay in memory: they
 // are never written down or logged, since anyone can read that job's logs and
 // files. Surnames that several people share are the one exception.
@@ -10,6 +10,7 @@ import {
   type LookupEntries,
   type LookupHeader,
 } from "./people-lookup";
+import type { NamesPart } from "./company-names";
 import { registerPages, type Register } from "./register-pages";
 import { sharedSurnames } from "./surnames";
 
@@ -38,7 +39,7 @@ export async function readPart({
   onPage?: (read: number, total: number) => void;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
-}): Promise<LookupPart & { surnames: string[] }> {
+}): Promise<LookupPart & { surnames: string[]; names: NamesPart[] }> {
   // A sole trader lists no people: the company's name is the person's, and
   // GEMI searches those itself. They are two thirds of the register.
   const readPage = await registerPages({
@@ -79,7 +80,8 @@ export async function readPart({
     header = { ...header, next: offset, total };
     onPage?.(offset, total);
   }
-  entries = replace(entries, read, from === 0, done);
+  const parts = partOf(read, from === 0, done);
+  entries = replace(entries, parts);
   if (done) {
     header = { ...header, next: 0, completeAsOf: header.startedAt };
   } else if (header.completeAsOf) {
@@ -92,7 +94,9 @@ export async function readPart({
         at += count;
         end = at >= total;
       }
-      entries = replace(entries, newest, false, true);
+      const last = partOf(newest, false, true);
+      entries = replace(entries, last);
+      parts.push(...last);
     } catch {
       // They wait for tomorrow; the part itself is still worth keeping.
     }
@@ -102,7 +106,29 @@ export async function readPart({
   if (last && entries.codes.length < last.entries.codes.length * 0.9) {
     throw new Error("The lookup lost over a tenth of its entries.");
   }
-  return { header, entries, surnames: sharedSurnames(read) };
+  return { header, entries, surnames: sharedSurnames(read), names: parts };
+}
+
+/**
+ * What was just read, and the stretch of the register it is all of. One part,
+ * or none when nothing was read.
+ */
+function partOf(
+  read: GemiCompany[],
+  fromStart: boolean,
+  toEnd: boolean,
+): NamesPart[] {
+  if (!read.length) return [];
+  return [
+    {
+      // A page may repeat companies the one before it held.
+      companies: [
+        ...new Map(read.map((company) => [company.arGemi, company])).values(),
+      ],
+      first: fromStart ? 0 : read[0]!.arGemi,
+      last: toEnd ? Number.MAX_SAFE_INTEGER : read.at(-1)!.arGemi,
+    },
+  ];
 }
 
 /**
@@ -111,17 +137,11 @@ export async function readPart({
  */
 function replace(
   { codes, companies }: LookupEntries,
-  read: GemiCompany[],
-  fromStart: boolean,
-  toEnd: boolean,
+  [part]: NamesPart[],
 ): LookupEntries {
-  if (!read.length) return { codes, companies };
-  const first = fromStart ? 0 : read[0]!.arGemi;
-  const last = toEnd ? Number.POSITIVE_INFINITY : read.at(-1)!.arGemi;
-  // A page may repeat companies the one before it held.
-  const fresh = entriesOf([
-    ...new Map(read.map((company) => [company.arGemi, company])).values(),
-  ]);
+  if (!part) return { codes, companies };
+  const { first, last } = part;
+  const fresh = entriesOf(part.companies);
   const kept: LookupEntries = { codes: [], companies: [] };
   for (let i = 0; i < codes.length; i++) {
     if (companies[i]! >= first && companies[i]! <= last) continue;

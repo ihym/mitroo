@@ -247,7 +247,7 @@ export function createMitrooServer(options: ServerOptions): McpServer {
     {
       title: "Find a company",
       description:
-        "Find Greek companies by name and return their tax IDs (ΑΦΜ), to pass to company_overview or compare_companies. Searches the GEMI register when a key is configured, otherwise the contractors named in public contracts.",
+        "Find Greek companies by name and return their tax IDs (ΑΦΜ), to pass to company_overview or compare_companies. Searches the GEMI register; sole traders are found only when a GEMI key is configured.",
       inputSchema: z.strictObject({
         name: z
           .string()

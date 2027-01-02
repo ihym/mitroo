@@ -13,6 +13,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { FetchLike } from "@mitroo/sources/http";
+import { NAMES_FILE } from "./company-names";
 import { LOOKUP_ASSET } from "./people-lookup";
 import { SURNAMES_ASSET } from "./surnames";
 
@@ -437,4 +438,5 @@ export function clearCache(dir: string): void {
   }
   rmSync(join(dir, LOOKUP_ASSET), { force: true });
   rmSync(join(dir, SURNAMES_ASSET), { force: true });
+  rmSync(join(dir, NAMES_FILE), { force: true });
 }

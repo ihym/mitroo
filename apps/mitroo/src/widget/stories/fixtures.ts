@@ -678,11 +678,13 @@ export const searchInGemi: CompanySearch = {
   source: "gemi",
   gemiError: null,
   longNamesMissing: true,
+  soleTradersMissing: false,
   matches: [
     { name: alfa.name!, afm: AFM.alfa, detail: "Ενεργή, ΔΟΚΙΜΗΣ" },
     { name: beta.name!, afm: AFM.beta, detail: "Ενεργή, ΔΟΚΙΜΗΣ" },
     { name: gamma.name!, afm: AFM.gamma, detail: "Διαγραμμένη, ΔΟΚΙΜΗΣ" },
   ],
+  more: false,
 };
 
 export const searchInKimdis: CompanySearch = {

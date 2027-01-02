@@ -15,6 +15,7 @@ import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
 import packageJson from "../../package.json" with { type: "json" };
 import { cacheDir, clearCache, createResponseCache } from "./cache";
+import { createCompanyNames } from "./company-names";
 import { createDocumentTexts } from "./document-texts";
 import { createCopiedGemi } from "./gemi-copy";
 import { openDatabaseFile } from "./gemi-db";
@@ -106,6 +107,11 @@ function start() {
   const sources = createSources({
     ...settings,
     gemiCopy: copy,
+    // A copy finds any word itself, and a fake GEMI has companies of its own.
+    companyNames:
+      dir && !copy && !env.GEMI_BASE_URL
+        ? createCompanyNames({ dir })
+        : undefined,
     documentTexts: db && createDocumentTexts({ db }),
   });
   const overviews = createOverviewCache();

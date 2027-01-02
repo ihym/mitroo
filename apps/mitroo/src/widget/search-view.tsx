@@ -27,7 +27,9 @@ export function SearchView({
       ? `Από το Γενικό Εμπορικό Μητρώο (ΓΕΜΗ).${
           search.longNamesMissing && search.matches.length
             ? " Ίσως λείπουν εταιρείες με πολύ μεγαλύτερη επωνυμία· αν δεν είναι εδώ αυτή που ψάχνετε, γράψτε περισσότερες λέξεις της."
-            : ""
+            : search.soleTradersMissing
+              ? " Λείπουν οι ατομικές επιχειρήσεις."
+              : ""
         }`
       : search.gemiError
         ? "Το ΓΕΜΗ δεν απάντησε εγκαίρως, οπότε εδώ είναι μόνο ανάδοχοι δημόσιων συμβάσεων (ΚΗΜΔΗΣ). Λείπουν οι εταιρείες που δεν έχουν υπογράψει καμία· ψάξτε ξανά αργότερα για ολόκληρο το μητρώο."
@@ -38,7 +40,11 @@ export function SearchView({
         <h1 className="text-lg leading-tight font-semibold text-balance">
           Εταιρείες για «{search.query}»
         </h1>
-        <p className="text-sm text-pretty text-muted-foreground">{source}</p>
+        <p className="text-sm text-pretty text-muted-foreground">
+          {source}
+          {search.more &&
+            " Ταιριάζουν κι άλλες· γράψτε περισσότερες λέξεις για να τις δείτε."}
+        </p>
       </header>
       {search.matches.length ? (
         <Table>

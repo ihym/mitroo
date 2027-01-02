@@ -1,8 +1,9 @@
-// Finding companies by name: GEMI when a key is configured, otherwise the
-// contractors named in KIMDIS contracts.
+// Finding companies by name: in the names file (company-names.ts) and, when a
+// key is configured, in GEMI; without either, among the contractors named in
+// KIMDIS contracts.
 
 import { normalizeAfm } from "@mitroo/sources/afm";
-import { GEMI_SOLE_TRADER } from "@mitroo/sources/gemi";
+import { GEMI_SOLE_TRADER, type GemiCompany } from "@mitroo/sources/gemi";
 import type { KimdisClient } from "@mitroo/sources/kimdis";
 import { GEMI_KEY_HELP } from "../shared/gemi-key";
 import type { CompanyMatch, CompanySearch } from "../shared/search";
@@ -11,7 +12,7 @@ import type { Gemi, Sources } from "./sources";
 import { nameReadings, nameSpelling } from "./text";
 
 /** Enough to choose from in a list or an elicitation form. */
-const MAX_MATCHES = 10;
+const MAX_MATCHES = 20;
 /** The rank of a name that neither spells nor sounds like the query. */
 const SIMILAR = 6;
 
@@ -23,47 +24,40 @@ const SIMILAR = 6;
  */
 const GEMI_DEADLINE_MS = 25_000;
 
+/**
+ * How long GEMI gets to add to what the names file found: it mostly answers a
+ * search in 2 to 4 seconds (2 January 2027).
+ */
+const GEMI_BESIDE_NAMES_MS = 8_000;
+
 export async function findCompanies(
   sources: Sources,
   name: string,
 ): Promise<CompanySearch> {
-  let gemiError: string | null = null;
-  if (sources.gemi) {
-    const wait = sources.gemiWait(GEMI_DEADLINE_MS);
-    const gemi = findInGemi(sources.gemi, name).then((matches) => {
-      sources.gemiAnswered(true);
-      return matches;
-    });
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const late = new Promise<"late">((resolve) => {
-      timer = setTimeout(() => resolve("late"), wait);
-    });
-    try {
-      const matches = await Promise.race([gemi, late]);
-      if (matches !== "late") {
-        return {
-          view: "search",
-          query: name,
-          source: "gemi",
-          gemiError,
-          longNamesMissing:
-            !normalizeAfm(name) && Boolean(sources.gemi.comparesWholeNames),
-          matches,
-        };
-      }
-      sources.gemiAnswered(false);
-      gemiError = `GEMI did not answer within ${wait / 1000} seconds${
-        wait < GEMI_DEADLINE_MS
-          ? ", having missed its deadline a moment ago"
-          : ""
-      }`;
-      // Still running for the cache; its outcome no longer matters here.
-      gemi.catch(() => {});
-    } catch (error) {
-      gemiError = describeError(error);
-    } finally {
-      clearTimeout(timer);
-    }
+  const { gemi } = sources;
+  const afm = normalizeAfm(name);
+  const started = Date.now();
+  const live = gemi && askGemi(sources, gemi, afm ? { afm } : { name });
+  const names =
+    (!afm && (await sources.companyNames?.search(name).catch(() => null))) ||
+    null;
+  const known = names ? rankCompanies(names, name) : [];
+  const found = known.some(({ rank }) => rank < SIMILAR);
+
+  const answer = live && (await live(started, found));
+  const gemiError = answer && "error" in answer ? answer.error : null;
+  if (found || (answer && "companies" in answer)) {
+    // GEMI adds sole traders, similar spellings and the newest companies.
+    const companies = answer && "companies" in answer ? answer.companies : [];
+    return {
+      view: "search",
+      query: name,
+      source: "gemi",
+      gemiError,
+      longNamesMissing: !afm && !names && Boolean(gemi?.comparesWholeNames),
+      soleTradersMissing: !(answer && "companies" in answer),
+      ...listed(bestOf(rankCompanies([...companies, ...(names ?? [])], name))),
+    };
   }
   return {
     view: "search",
@@ -71,7 +65,47 @@ export async function findCompanies(
     source: "kimdis",
     gemiError,
     longNamesMissing: false,
-    matches: await findInKimdis(sources.kimdis, name),
+    soleTradersMissing: false,
+    ...listed(await findInKimdis(sources.kimdis, name)),
+  };
+}
+
+/** Asks GEMI at once; how long to wait for it is known only later. */
+function askGemi(
+  sources: Sources,
+  gemi: Gemi,
+  search: { afm: string } | { name: string },
+) {
+  const usual = sources.gemiWait(GEMI_DEADLINE_MS);
+  const asked = gemi.searchCompanies(search).then(
+    ({ searchResults }) => {
+      sources.gemiAnswered(true);
+      return { companies: searchResults };
+    },
+    (error: unknown) => ({ error: describeError(error) }),
+  );
+  return async (started: number, besideNames: boolean) => {
+    const wait = besideNames ? Math.min(usual, GEMI_BESIDE_NAMES_MS) : usual;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<"late">((resolve) => {
+      timer = setTimeout(
+        () => resolve("late"),
+        Math.max(0, started + wait - Date.now()),
+      );
+    });
+    // Left running when late, so its answer is cached for the next try.
+    const answer = await Promise.race([asked, late]);
+    clearTimeout(timer);
+    if (answer !== "late") return answer;
+    // Only its whole deadline says GEMI is down.
+    if (wait === usual) sources.gemiAnswered(false);
+    return {
+      error: `GEMI did not answer within ${wait / 1000} seconds${
+        usual < GEMI_DEADLINE_MS
+          ? ", having missed its deadline a moment ago"
+          : ""
+      }`,
+    };
   };
 }
 
@@ -82,12 +116,16 @@ export function describeSearch(search: CompanySearch): string {
       : search.gemiError
         ? `KIMDIS contractors, since ${search.gemiError}; companies without public contracts are missing, so search again later for the full register`
         : "KIMDIS contractors (GEMI search needs an API key, so companies without public contracts are missing)";
-  const longer = search.longNamesMissing
+  const missing = search.longNamesMissing
     ? `GEMI compares whole names, so a company with a much longer name than "${search.query}" may be missing. If the right one is not here, search again with more words of its name, asking the person for them if need be.`
-    : null;
+    : search.soleTradersMissing
+      ? search.gemiError
+        ? `Sole traders and companies of the last days may be missing, since ${search.gemiError}.`
+        : "Sole traders are missing: finding them needs a GEMI API key."
+      : null;
   const noKey = search.source === "kimdis" && !search.gemiError;
   if (!search.matches.length) {
-    return `No company matches "${search.query}" in the ${origin}.${longer ? ` ${longer}` : ""}${noKey ? ` ${GEMI_KEY_HELP}` : ""}`;
+    return `No company matches "${search.query}" in the ${origin}.${missing ? ` ${missing}` : ""}${noKey ? ` ${GEMI_KEY_HELP}` : ""}`;
   }
   return [
     `Matches from the ${origin}:`,
@@ -95,26 +133,31 @@ export function describeSearch(search: CompanySearch): string {
       (match) =>
         `- ${match.name}, ΑΦΜ ${match.afm}${match.detail ? ` (${match.detail})` : ""}`,
     ),
-    ...(longer ? [longer] : []),
+    ...(search.more
+      ? ["More companies match: search with more of the name to see them."]
+      : []),
+    ...(missing ? [missing] : []),
     ...(noKey ? [GEMI_KEY_HELP] : []),
   ].join("\n");
 }
 
-async function findInGemi(gemi: Gemi, name: string): Promise<CompanyMatch[]> {
-  // GEMI's name search is fuzzy and sorted by GEMI number, so ΣΚΡΟΥΤΖ also
-  // brings Σ.ΚΡΟΜΜΥΔΑΣ, ahead of Skroutz itself. Read a full page and rank
-  // it here (matchRank); of names as close, active companies come first and
-  // sole traders last.
+interface Ranked {
+  match: CompanyMatch;
+  rank: number;
+  tie: number;
+}
+
+/**
+ * GEMI's name search is fuzzy and sorted by GEMI number, so ΣΚΡΟΥΤΖ also
+ * brings Σ.ΚΡΟΜΜΥΔΑΣ, ahead of Skroutz itself. Everything found is ranked
+ * here (matchRank); of names as close, active companies come first and sole
+ * traders last.
+ */
+function rankCompanies(companies: GemiCompany[], name: string): Ranked[] {
   // A tax ID typed as the name finds its company.
   const afm = normalizeAfm(name);
-  const { searchResults } = await gemi.searchCompanies(
-    afm ? { afm } : { name },
-  );
-  const ranked = new Map<
-    string,
-    { match: CompanyMatch; rank: number; tie: number }
-  >();
-  for (const company of searchResults) {
+  const ranked = new Map<string, Ranked>();
+  for (const company of companies) {
     // A branch has its company's tax ID and adds nothing to choose from.
     if (!company.afm || company.isBranch || ranked.has(company.afm)) continue;
     const titles = company.coTitlesEl ?? [];
@@ -152,15 +195,23 @@ async function findInGemi(gemi: Gemi, name: string): Promise<CompanyMatch[]> {
       },
     });
   }
-  const sorted = [...ranked.values()].sort(
-    (a, b) => a.rank - b.rank || a.tie - b.tie,
-  );
+  return [...ranked.values()].sort((a, b) => a.rank - b.rank || a.tie - b.tie);
+}
+
+function bestOf(ranked: Ranked[]): CompanyMatch[] {
   // Similar spellings only when nothing contains the name: they bring in
   // unrelated firms, sole traders under their own names among them.
-  const best = sorted.some((entry) => entry.rank < SIMILAR)
-    ? sorted.filter((entry) => entry.rank < SIMILAR)
-    : sorted;
-  return best.slice(0, MAX_MATCHES).map(({ match }) => match);
+  const best = ranked.some((entry) => entry.rank < SIMILAR)
+    ? ranked.filter((entry) => entry.rank < SIMILAR)
+    : ranked;
+  return best.map(({ match }) => match);
+}
+
+function listed(matches: CompanyMatch[]) {
+  return {
+    matches: matches.slice(0, MAX_MATCHES),
+    more: matches.length > MAX_MATCHES,
+  };
 }
 
 /**
@@ -177,13 +228,18 @@ function matchRank(query: string, name: string): number {
       ` ${nameSpelling(other)} `,
     );
     if (spelled !== null) ranks.push(spelled);
-    for (const sound of nameReadings(query)) {
-      for (const otherSound of nameReadings(other)) {
-        const close =
-          closeness(sound, otherSound) ??
-          // Spaces aside: "open council" is OPENCOUNCIL.
-          closeness(sound.replaceAll(" ", ""), otherSound.replaceAll(" ", ""));
-        if (close !== null) ranks.push(3 + close);
+    const pairs: [string, string][] = [
+      [query, other],
+      // Spaces aside: "open council" is OPENCOUNCIL. Read without them, since
+      // letters on both sides of one may sound as one.
+      [query.replace(/\s+/g, ""), other.replace(/\s+/g, "")],
+    ];
+    for (const [one, another] of pairs) {
+      for (const sound of nameReadings(one)) {
+        for (const otherSound of nameReadings(another)) {
+          const close = closeness(sound, otherSound);
+          if (close !== null) ranks.push(3 + close);
+        }
       }
     }
   }
@@ -219,5 +275,5 @@ async function findInKimdis(
       }
     }
   }
-  return [...found.values()].slice(0, MAX_MATCHES);
+  return [...found.values()];
 }

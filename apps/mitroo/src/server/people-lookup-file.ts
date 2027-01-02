@@ -9,7 +9,7 @@ import { SourceHttpError, type FetchLike } from "@mitroo/sources/http";
 import { decodeLookup, LOOKUP_ASSET, type LookupHeader } from "./people-lookup";
 import { decodeSurnames, SURNAMES_ASSET, type SurnameList } from "./surnames";
 
-const RELEASE_URL =
+export const RELEASE_URL =
   "https://github.com/potmlabs/mitroo/releases/download/people-lookup";
 const FRESH_MS = 24 * 60 * 60_000;
 /** After a failed download, the copy at hand serves this long. */

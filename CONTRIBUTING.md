@@ -41,13 +41,15 @@ a `.env` file at the repository root, as `GEMI_API_KEY=your-key`.
 | `pnpm --filter mitroo fake-gemi` | Stands in for GEMI while you have no key |
 | `pnpm --filter mitroo readme`    | Regenerates docs/tools.md                |
 
-## The people lookup
+## The files mitroo downloads
 
 `find_person` depends on a file that `.github/workflows/people-lookup.yml`
 publishes every night as the release `people-lookup`. It holds codes and GEMI
 numbers, never names. A second file there lists surnames alone, only those that
 at least five people in five companies share, to suggest one for a typo; each
-night adds the ones from its part of the register. The workflow
+night adds the ones from its part of the register. A third holds the companies'
+names, without sole traders, since GEMI's own search misses long names when
+asked for one word of them. The workflow
 needs the secret `GEMI_API_KEY`, and one run by hand with "whole" ticked, about
 8 hours, before the nights take over.
 

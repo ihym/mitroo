@@ -1,6 +1,6 @@
 import type { GemiCompany, GemiCompanySearch } from "@mitroo/sources/gemi";
 import { SourceHttpError } from "@mitroo/sources/http";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { describeSearch, findCompanies } from "./search";
 import type { Sources } from "./sources";
 
@@ -181,6 +181,90 @@ describe("findCompanies in GEMI", () => {
     // A copy finds any word, and a tax ID needs no name.
     expect(await ask(found, "δοκιμή")).not.toContain("more words");
     expect(await ask(live, "800863970")).not.toContain("more words");
+  });
+
+  describe("with the names file", () => {
+    const names = {
+      search: async () => [
+        company(1, "099000001", "ΔΟΚΙΜΗ ΤΕΧΝΟΛΟΓΙΕΣ ΑΕ"),
+        company(2, "099000002", "ΔΟΚΙΜΗ ΕΝΕΡΓΕΙΑ ΑΕ"),
+      ],
+    };
+    const trader = {
+      ...company(3, "099000003", "ΔΟΚΙΜΑΣΤΙΚΟΣ ΓΕΩΡΓΙΟΣ"),
+      coTitlesEl: ["ΔΟΚΙΜΗ"],
+    };
+
+    it("adds the longer names GEMI leaves out", async () => {
+      const live = answering([trader, company(1, "099000001", "ΔΟΚΙΜΗ ΝΕΑ")]);
+      const sources = {
+        ...live,
+        gemi: { ...live.gemi, comparesWholeNames: true },
+        companyNames: names,
+      } as Sources;
+      const search = await findCompanies(sources, "δοκιμή");
+
+      expect(search.matches.map(({ name }) => name)).toEqual([
+        "ΔΟΚΙΜΑΣΤΙΚΟΣ ΓΕΩΡΓΙΟΣ",
+        // GEMI's own record is the newer.
+        "ΔΟΚΙΜΗ ΝΕΑ",
+        "ΔΟΚΙΜΗ ΕΝΕΡΓΕΙΑ ΑΕ",
+      ]);
+      expect(describeSearch(search)).not.toContain("missing");
+    });
+
+    it("says when more match than it lists", async () => {
+      const many = Array.from({ length: 30 }, (_, n) =>
+        company(n, String(99000100 + n).padStart(9, "0"), `ΔΟΚΙΜΗ ${n}`),
+      );
+      const sources = {
+        ...answering([]),
+        companyNames: { search: async () => many },
+      } as Sources;
+      const search = await findCompanies(sources, "δοκιμή");
+      expect(search.matches).toHaveLength(20);
+      expect(describeSearch(search)).toContain("More companies match");
+    });
+
+    it("answers without GEMI, and says who is missing", async () => {
+      const down = {
+        ...answering([]),
+        gemi: {
+          async searchCompanies() {
+            throw new SourceHttpError("GEMI", 500, "https://gemi.example", "");
+          },
+        },
+        companyNames: names,
+      } as unknown as Sources;
+      const text = describeSearch(await findCompanies(down, "δοκιμή"));
+      expect(text).toContain("ΔΟΚΙΜΗ ΕΝΕΡΓΕΙΑ ΑΕ");
+      expect(text).toContain("since GEMI answered HTTP 500");
+
+      const noKey = { ...down, gemi: null } as Sources;
+      const without = await findCompanies(noKey, "δοκιμή");
+      expect(without.matches).toHaveLength(2);
+      expect(describeSearch(without)).toContain("needs a GEMI API key");
+    });
+
+    it("waits less for a GEMI that only adds to them", async () => {
+      vi.useFakeTimers();
+      try {
+        const answered = vi.fn();
+        const slow = {
+          ...answering([]),
+          gemi: { searchCompanies: () => new Promise(() => {}) },
+          gemiAnswered: answered,
+          companyNames: names,
+        } as unknown as Sources;
+        const search = findCompanies(slow, "δοκιμή");
+        await vi.advanceTimersByTimeAsync(8_000);
+        expect((await search).matches).toHaveLength(2);
+        // Too soon to call GEMI down.
+        expect(answered).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   it("finds the company of a tax ID", async () => {

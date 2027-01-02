@@ -2,7 +2,8 @@
 // `pnpm --filter mitroo people:update <folder> [pages]`. The folder keeps the
 // published file, or while the first reading is under way, an encrypted one:
 // until most companies are in, too few names share a code to hide behind.
-// Beside it goes the surname list, which each part adds to.
+// Beside it go the surname list, which each part adds to, and the companies'
+// names (src/server/company-names.ts).
 // Prints counts only; see src/server/people-register.ts.
 
 import {
@@ -19,7 +20,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { brotliCompressSync, brotliDecompressSync, constants } from "node:zlib";
 import { SourceHttpError } from "@mitroo/sources/http";
+import {
+  NAMES_ASSET,
+  NAMES_FILE,
+  updateNames,
+} from "../src/server/company-names";
 import {
   decodeLookup,
   encodeLookup,
@@ -44,6 +51,8 @@ if (!key) throw new Error("Set GEMI_API_KEY.");
 const finished = join(folder, LOOKUP_ASSET);
 const unfinished = join(folder, "unfinished.enc");
 const surnameFile = join(folder, SURNAMES_ASSET);
+const namesAsset = join(folder, NAMES_ASSET);
+const namesFile = join(folder, NAMES_FILE);
 
 try {
   mkdirSync(folder, { recursive: true });
@@ -55,7 +64,7 @@ try {
   const last = file && decodeLookup(file);
   const { liveGemi } = createSources({ gemiApiKey: key });
   let page = 0;
-  const { header, entries, surnames } = await readPart({
+  const { header, entries, surnames, names } = await readPart({
     gemi: liveGemi!,
     last: last && { header: last.header, entries: last.entries() },
     pages: Number(pages),
@@ -82,6 +91,22 @@ try {
   console.log(
     `${readSurnames(surnameBytes).length} shared surnames, ${known.length} before`,
   );
+  // A night reads too little to start the names with, so a first reading does.
+  if (existsSync(namesAsset) || !last) {
+    if (existsSync(namesAsset)) {
+      writeFileSync(namesFile, brotliDecompressSync(readFileSync(namesAsset)));
+    }
+    const count = updateNames(namesFile, names);
+    const packed = brotliCompressSync(readFileSync(namesFile), {
+      params: {
+        [constants.BROTLI_PARAM_QUALITY]: 9,
+        [constants.BROTLI_PARAM_LGWIN]: 24,
+      },
+    });
+    writeFileSync(namesAsset, packed);
+    rmSync(namesFile);
+    console.log(`${count} names, ${(packed.length / 1e6).toFixed(1)} MB`);
+  }
 } catch (error) {
   // Never the error itself: it could quote a record, and so a name.
   console.error(
